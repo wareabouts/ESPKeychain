@@ -30,12 +30,12 @@ canvas{cursor:crosshair;image-rendering:pixelated;display:block;width:100%;heigh
 button{background:#effaf1;border:1px solid #377564;color:var(--ink);padding:10px 14px;border-radius:6px;cursor:pointer}button:hover{background:white}button:active{transform:translateY(2px)}
 #pen[aria-pressed=true]{background:var(--ink);color:var(--mint);border-color:var(--ink)}
 .hint,.caption{font-size:.9rem}.hint{color:#1e4d40;max-width:44ch;text-align:center}
-.games{padding-block:58px}.lineup{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+.games{padding-block:58px}.controls{margin:0 0 28px;max-width:66ch}.scores{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:24px;align-items:center;padding:32px 0 16px;border-top:1px solid var(--line);margin-top:38px}.scores img{width:100%;border-radius:10px;background:#0a1e23;image-rendering:pixelated;padding:7%;display:block}.scores p+p{margin-top:12px}.lineup{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
 article img{width:100%;display:block;aspect-ratio:1;object-fit:contain;background:#0a1e23;border-radius:9px;padding:10%;image-rendering:pixelated;margin-bottom:16px}
 article p{margin-top:6px;font-size:.95rem}.build{grid-template-columns:1.1fr 1fr}.build img{width:100%;border-radius:10px}.build figure{margin:0}
 .caption{margin-top:10px;color:var(--muted)}.build .buttons{margin-block:16px 0}
 footer{font-size:.9rem;margin-bottom:24px}
-@media(max-width:820px){.hero,.build{grid-template-columns:1fr;gap:36px}.hero .intro,.build p{max-width:55ch}#shell{padding:32px 32px 38px}.play{width:100%}nav{gap:16px}header{gap:14px}.lineup{gap:14px}.build figure{order:2}}
+@media(max-width:820px){.hero,.build{grid-template-columns:1fr;gap:36px}.hero .intro,.build p{max-width:55ch}#shell{padding:32px 32px 38px}.play{width:100%}nav{gap:16px}header{gap:14px}.scores{grid-template-columns:1fr 1fr;gap:14px}.scores div{grid-column:span 2}.lineup{gap:14px}.build figure{order:2}}
 @media(max-width:580px){.lineup{grid-template-columns:1fr;gap:28px}article{display:grid;grid-template-columns:36% 1fr;align-items:center;gap:16px}article img{margin:0}nav{font-size:.84rem}.tools button{font-size:.7rem;padding:10px}#shell{padding:22px 22px 26px}.hint{font-size:.85rem}.playhead{font-size:.7rem}.buttons{gap:15px}h1{font-size:clamp(2.9rem,12vw,4.4rem)}}
 </style>
 </head>
@@ -55,25 +55,34 @@ footer{font-size:.9rem;margin-bottom:24px}
 <div id="shell"><canvas id="ink" width="128" height="128" aria-label="Ink drawing board. Drag or use arrow keys. Space lifts the pen. C clears the drawing." tabindex="0">Ink requires a canvas-capable browser. Download the example below.</canvas></div>
 <div class="tools"><button id="pen" type="button" aria-pressed="true">Lift pen</button><button id="clear" type="button">Clear</button><button id="restore" type="button">Reset</button></div>
 <p class="hint">Drag or use the arrow keys to simulate tilt. On the keychain, tap to lift the pen and double-tap to clear.</p>
-<noscript>Enable JavaScript for the drawing board or <a href="https://github.com/wareabouts/ESPKeychain/blob/main/examples/Ink.h">read the Ink example</a>.</noscript>
+<noscript>Enable JavaScript for the drawing board or <a href="https://github.com/wareabouts/ESPKeychain/blob/main/firmware/ESPKeychain/Ink.h">read the Ink example</a>.</noscript>
 </div>
 </section>
-<section id="play" class="games"><small>Inside the firmware</small><h2>Hold to switch.</h2>
+<section id="play" class="games"><small>Six apps on the keychain</small><h2>Hold to switch.</h2>
+<p class="controls">Hold for 0.7 seconds, then release. Tap to move, hold to select and double-tap to go back. Pause briefly between taps to step through the list.</p>
 <div class="lineup">
 <article><img alt="Moving sand on the OLED" src="firmware/Sand-preview.png"><div><h3>01 &nbsp; Sand</h3><p>Pour 1,024 grains from corner to corner. Tap to scatter them, or double-tap to turn the screen off and on.</p></div></article>
-<article><img alt="Ball rolling around two walls toward the finish line" src="firmware/Labyrinth-preview.png"><div><h3>02 &nbsp; Labyrinth</h3><p>Avoid the holes and reach the flag on six boards. Tap for precision steering. Double-tap to retry.</p></div></article>
-<article><img alt="App menu, Wi-Fi and diagnostics" src="firmware/Games.png"><div><h3>03 &nbsp; Menu</h3><p>Hold for 0.7 seconds and release. Tap to move, hold to select, double-tap to go back. Try live tilt or start a local Wi-Fi network.</p></div></article>
-</div><p class="caption">Firmware previews use simulated motion and menu data.</p></section>
+<article><img alt="Ball rolling around two walls toward the finish line" src="firmware/Labyrinth-preview.png"><div><h3>02 &nbsp; Labyrinth</h3><p>Roll the marble to the flag on 16 boards. Each course keeps its fastest time. Tap for precision steering. Double-tap to retry.</p></div></article>
+<article><img alt="Ink sketching a loop" src="firmware/Ink-preview.png"><div><h3>03 &nbsp; Ink</h3><p>Draw a line with gravity. Tap to lift the pen and tap again to draw. Double-tap for a clean page.</p></div></article>
+<article><img alt="A little jelly drop squashing against the walls" src="firmware/Jelly-preview.png"><div><h3>04 &nbsp; Jelly</h3><p>Tip the screen to squash a soft drop into a corner. Tap for a bounce or double-tap to bring it back to the center.</p></div></article>
+<article><img alt="Bullseyes in three different landscapes" src="firmware/Hunter-preview.png"><div><h3>05 &nbsp; Hunter</h3><p>One minute, three stages and 32 moving targets. Tilt to aim and tap to fire. Hit the center for a bonus.</p></div></article>
+<article><img alt="Rocket dodging a descending fleet" src="firmware/Orbit-preview.png"><div><h3>06 &nbsp; Orbit</h3><p>Steer left and right. Tap to fire, dodge diving ships and try to survive eight waves on three lives.</p></div></article>
+</div>
+<section class="scores" id="scores"><div><small>Best / Scoreboards</small><h2>Sign with a tilt.</h2>
+<p>Point the arrow at a letter, then tap. Double-tap to undo. Your third letter saves the score on the keychain.</p>
+<p>Open <strong>Best</strong> for the top five runs in Hunter and Orbit, plus each maze record. Open <strong>Tests</strong> to see how the tilt, accelerometer and gyroscope respond.</p></div>
+<img src="firmware/Scores-preview.png" alt="A circular initials picker selecting I, N and K"><img src="firmware/Games.png" alt="Launcher and live diagnostic screens"></section>
+<p class="caption">Firmware previews use simulated motion and menu data.</p></section>
 <section class="build">
 <figure><a href="Wiring.html"><img alt="Assembled and separated circuit boards from the OLED wiring study" src="docs/images/stack.png"></a><figcaption class="caption">Wiring study · Rear view and separated layers</figcaption></figure>
 <div><small>On the bench</small><h2>Follow the wires.</h2>
-<p>The OLED and motion sensor share four posts. Explore the stack, trace the switch or see what changes with a round SPI display.</p>
-<div class="buttons"><a class="cta" href="Wiring.html">Explore in 3D →</a><a href="Wiring.html#v2">Round TFT study</a></div>
+<p>The OLED and motion sensor share four posts. Explore the OLED stack, trace the optional battery divider or rotate the round SPI display to see how its seven wires connect.</p>
+<div class="buttons"><a class="cta" href="Wiring.html">Explore in 3D →</a><a href="Wiring.html#battery">Battery sensing</a><a href="Wiring.html#v2">Round TFT in 3D</a></div>
 <div class="buttons"><a href="https://github.com/wareabouts/ESPKeychain#parts">Parts list</a><a href="Fit-check.html">Fit sheet</a><a href="case/Preview.html">Print a case</a></div>
 </div>
 </section>
 </main>
-<footer><span>ESPKeychain &nbsp; / &nbsp; OLED edition</span><a href="https://github.com/wareabouts/ESPKeychain/blob/main/examples/Ink.h">Read the Ink source ↗</a></footer>
+<footer><span>ESPKeychain &nbsp; / &nbsp; OLED edition</span><a href="https://github.com/wareabouts/ESPKeychain/blob/main/firmware/ESPKeychain/Ink.h">Read the Ink source ↗</a></footer>
 <script>
 const canvas=document.getElementById('ink'), ctx=canvas.getContext('2d');
 const pen=document.getElementById('pen'), statusNode=document.getElementById('state');

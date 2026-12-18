@@ -1,5 +1,5 @@
 // Play through each maze by reading the OLED image and supplying tilt.
-// No access to internal ball state, timers or level selection.
+// Observe the public score events without accessing game internals.
 #include "Labyrinth.h"
 #include <algorithm>
 #include <cassert>
@@ -14,12 +14,13 @@ static bool lit(const Screen& s, int x, int y) {
 }
 
 static bool marble(const Screen& s, int x, int y) {
-  if (!lit(s,x,y) || !lit(s,x+1,y) || !lit(s,x,y+1) || !lit(s,x-1,y)) return false;
-  for (int j=-4; j<=4; ++j)
-    for (int i=-4; i<=4; ++i) {
-      if (i*i+j*j > 27) continue;
-      const bool dimple = (i == -2 && j == -2) || (i >= 0 && j >= 0 && i+j == 3);
-      if (lit(s, x+i, y+j) != (i*i+j*j <= 18 && !dimple)) return false;
+  // Detect the silhouette. The spots inside move with the ball.
+  if (!lit(s,x-4,y) || !lit(s,x+4,y) || !lit(s,x,y-4) || !lit(s,x,y+4)) return false;
+  for (int j=-5; j<=5; ++j)
+    for (int i=-5; i<=5; ++i) {
+      const int d = i*i+j*j;
+      if (d < 16 || d > 27) continue;
+      if (lit(s, x+i, y+j) != (d <= 18)) return false;
     }
   return true;
 }
@@ -68,7 +69,11 @@ struct Simulation {
     for (unsigned ms=0; ms<4600; ms+=dt) {
       if (flag && card(screen)) return;
       Point ball = findBall(screen);
-      assert(ball.x > 0);
+      if (ball.x < 0) {
+        std::fprintf(stderr, "Fell after %d,%d aiming at %d,%d (%u ms)\n",
+                     previous.x,previous.y,target.x,target.y,dt);
+        std::abort();
+      }
       const int dx = target.x-ball.x, dy = target.y-ball.y;
       if (!flag && std::abs(dx) <= 2 && std::abs(dy) <= 2) return;
       tick(tilt(dx,ball.x-previous.x), tilt(dy,ball.y-previous.y), dt);
@@ -80,8 +85,11 @@ struct Simulation {
   }
 };
 
-static constexpr Point starts[] = {{14,27},{16,30},{15,69},{14,107},{14,27},{13,113}};
-static constexpr Point routes[][14] = {
+static constexpr Point starts[] = {
+  {14,27},{16,30},{15,69},{14,107},{14,27},{13,113},{13,113},{112,30},
+  {13,24},{62,71},{13,113},{13,25},{13,25},{30,53},{13,24},{63,114}
+};
+static constexpr Point routes[][26] = {
   {{110,27},{110,68},{16,68},{16,108},{111,108}},
   {{20,105},{44,105},{44,33},{86,33},{86,114},{115,114},{115,80},{106,74},{106,40},{112,30}},
   {{15,23},{45,23},{45,61},{75,61},{75,27},{108,27},{112,69}},
@@ -89,7 +97,26 @@ static constexpr Point routes[][14] = {
   {{14,30},{75,30},{75,45},{109,45},{109,73},{63,73},{61,67},{34,67},
    {34,96},{93,96},{93,111},{15,115}},
   {{13,87},{42,91},{42,64},{34,64},{34,23},{68,23},{68,50},
-   {108,50},{108,80},{116,84},{116,107},{89,107},{86,72}}
+   {108,50},{108,80},{116,84},{116,107},{89,107},{86,72}},
+  {{10,67},{35,67},{34,112},{58,119},{99,119},{109,94},{62,97},
+   {61,25},{78,29},{113,29},{113,70}},
+  {{84,26},{84,55},{33,55},{33,81},{55,81},{55,101},{76,101},{76,118},{107,118},{113,108}},
+  {{58,22},{68,29},{110,29},{110,43},{38,43},{34,50},{18,50},{18,73},{62,73},{70,65},
+   {109,65},{109,95},{67,95},{47,95},{46,87},{22,87},{15,94},{15,112},{46,112},{55,120},
+   {68,111},{112,115}},
+  {{91,70},{91,41},{36,41},{36,70},{10,70},{10,25},{72,29},{90,29},{108,29},{113,26}},
+  {{47,112},{50,79},{11,79},{10,46},{47,46},{47,30},{78,30},{78,53},
+   {113,53},{113,72},{75,72},{74,88},{74,101},{84,114},{94,111},{113,113}},
+  {{57,29},{82,24},{82,44},{74,47},{74,76},{111,76},{111,116},{86,116},{83,91},
+   {57,91},{57,71},{52,51}},
+  {{7,25},{8,57},{31,57},{31,93},{47,96},{66,95},{66,81},{59,75},{60,36},{84,36},{84,63},
+   {92,68},{93,86},{111,86},{110,108},{114,114}},
+  {{30,65},{39,69},{39,91},{44,118},{9,118},{8,23},{38,23},{62,21},{86,22},
+   {89,40},{97,50},{97,63},{102,72},{98,86}},
+  {{42,24},{42,54},{37,72},{58,72},{68,64},{92,64},{92,95},{110,95},{110,112},
+   {65,111},{65,87},{53,87},{46,101},{12,100},{12,114}},
+  {{66,89},{34,89},{34,119},{19,119},{18,57},{18,23},{31,22},
+   {43,23},{43,71},{60,71},{60,50},{66,43},{64,26}}
 };
 
 static void solve(bool slow, bool boards) {
@@ -97,8 +124,15 @@ static void solve(bool slow, bool boards) {
   assert(card(sim.screen));
   sim.tick(0,0,32,1);
   if (slow) sim.tick(0,0,32,1);
-  for (int i=0; i<6; ++i) {
+  for (int i=0; i<16; ++i) {
     assert(marble(sim.screen, starts[i].x, starts[i].y));
+    char label[6];
+    snprintf(label,sizeof label,"%02d/16",i+1);
+    Screen expected;
+    pixel::fill(expected,0,0,33,11);
+    pixel::text(expected,2,2,label,1,false);
+    for (int y=0; y<11; ++y)
+      for (int x=0; x<33; ++x) assert(lit(expected,x,y) == lit(sim.screen,x,y));
     if (boards) fwrite(sim.screen.pixels, 1, sizeof sim.screen.pixels, stdout);
     // Forks has an alternate path. Take the lower route on the second run.
     static constexpr Point lower[] = {
@@ -108,7 +142,16 @@ static void solve(bool slow, bool boards) {
     const Point* route = i == 2 && slow ? lower : routes[i];
     for (unsigned k=0; route[k].x; ++k) sim.aim(route[k], !route[k+1].x, slow);
     assert(card(sim.screen));
+    const auto score = sim.game.takeScore();
+    assert(score.value > 0 && score.category == i);
+    const auto win = sim.screen;
+    sim.screen.clear();
+    sim.f.redraw = true;
+    sim.tick(0,0,0);
+    sim.f.redraw = false;
+    assert(!memcmp(sim.screen.pixels,win.pixels,sizeof win.pixels));
     for (int j=0; j<60; ++j) sim.tick();
+    assert(!sim.game.takeScore().value);
   }
   // Final celebration stays put until replay. A clean run reads PERFECT RUN!
   assert(card(sim.screen));
@@ -129,6 +172,7 @@ static void pitAndRecovery(bool preview) {
   sim.aim({52,27});
   for (int i=0; i<20; ++i) sim.tick(0,.36f);
   assert(findBall(sim.screen).x == -1);
+  assert(!sim.game.takeScore().value);
   for (int i=0; i<30; ++i) sim.tick();
   assert(marble(sim.screen,14,27));
   if (!preview) return;
@@ -168,14 +212,72 @@ static void controlsAndPhysics() {
   assert(marble(normal.screen,6,45));
 }
 
+static void rollingSpots() {
+  for (bool horizontal : {true,false}) {
+    Simulation sim;
+    sim.tick(0,0,32,1);
+    auto step = [&](float g) { sim.tick(horizontal ? g : 0, horizontal ? 0 : g, 8); };
+    auto distance = [&]() {
+      Point p = findBall(sim.screen);
+      assert(p.x >= 0);
+      return horizontal ? p.x-14 : p.y-27;
+    };
+    auto texture = [&]() {
+      Point p = findBall(sim.screen);
+      uint64_t bits = 0;
+      for (int y=p.y-3; y<=p.y+3; ++y)
+        for (int x=p.x-3; x<=p.x+3; ++x) bits = bits*2 + lit(sim.screen,x,y);
+      return bits;
+    };
+    // Follow one dark spot for the first four pixels of travel. Reverse
+    // tilt and confirm that the ball rolls back through those same poses.
+    uint64_t pose[5] = {texture()};
+    int changes = 0;
+    for (int n=0; n<50 && changes<4; ++n) {
+      step(.4f);
+      if (distance() == changes) continue;
+      ++changes;
+      pose[changes] = texture();
+      // Foreshortening near the rim moves the spot less than a pixel.
+      const int offset = changes + (changes < 3 ? changes : changes - 1);
+      assert(!lit(sim.screen,14+(horizontal?offset:0),27+(horizontal?0:offset)));
+    }
+    assert(changes == 4);
+    assert(pose[1] != pose[0] && pose[2] != pose[1] && pose[4] != pose[2]);
+    for (int n=0; n<60 && changes>=0; ++n) {
+      step(-.4f);
+      if (distance() == changes) {
+        assert(texture() == pose[changes]);
+        --changes;
+      }
+    }
+    assert(changes == -1);
+  }
+}
+
+static void bestTime() {
+  Simulation sim;
+  sim.tick(0,0,32,1);
+  sim.tick(0,0,5000);  // Discard this aborted attempt.
+  sim.tick(0,0,32,2);
+  for (int i=0; i<12; ++i) sim.tick(0,0,30);  // 360 ms countdown.
+  const unsigned start = sim.f.nowMs;
+  sim.tick(0,0,200);  // Count even the time beyond the 96 ms physics cap.
+  for (int i=0; routes[0][i].x; ++i) sim.aim(routes[0][i], !routes[0][i+1].x);
+  assert(sim.game.takeScore().value == sim.f.nowMs-start);
+  assert(!sim.game.takeScore().value);
+}
+
 int main(int argc, char** argv) {
   if (argc > 1 && !strcmp(argv[1],"--frames")) pitAndRecovery(true);
   else if (argc > 1 && !strcmp(argv[1],"--boards")) solve(false,true);
   else {
     controlsAndPhysics();
+    rollingSpots();
+    bestTime();
     pitAndRecovery(false);
     solve(false,false);
     solve(true,false);
-    puts("Labyrinth passed: 6 boards at both speeds, pit, retry, replay, resume, walls and timing");
+    puts("Labyrinth passed: 16 boards at both speeds, scores, pit, retry, replay, resume, walls and timing");
   }
 }

@@ -1,11 +1,25 @@
-#include "../examples/Ink.h"
+#include "Ink.h"
 #include "Launcher.h"
 #include <cassert>
 #include <cstdio>
-int main() {
+#include <cmath>
+int main(int argc, char**) {
   Ink ink;
   keychain::Frame f{};
   keychain::Screen screen;
+  if (argc>1) {
+    // Tilt a continuous figure-eight, lift the pen, add an underline.
+    f.deltaMs=40;
+    for (int i=0; i<180; ++i) {
+      float angle=i*6.2831853f/116;
+      f.gravityX=i<116 ? .55f*std::cos(angle) : i<139 ? -.45f : .51f;
+      f.gravityY=i<116 ? .71f*std::cos(angle*2) : i<139 ? .33f : 0;
+      f.singleTap=i==116 || i==139;
+      ink.update(f,screen);
+      fwrite(screen.pixels,1,sizeof screen.pixels,stdout);
+    }
+    return 0;
+  }
   auto at = [&](int x) { return screen.pixels[8*128+x]&1; };
   f.redraw = true;
   ink.update(f, screen);

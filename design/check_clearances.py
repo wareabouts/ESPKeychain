@@ -8,7 +8,7 @@ outside this test. Always check real parts with an unpowered dry fit.
 from itertools import combinations
 from math import dist, hypot
 
-from build import bounds, routes, sub, mul, vadd
+from build import bounds, routes, sub, mul, vadd, round_scene
 
 
 def dot(a, b):
@@ -105,12 +105,21 @@ def check(results):
     return sum(value < -1e-6 for value, p in issues.values())
 
 
-if __name__ == "__main__":
+def check_study(name):
+    print(name)
     pairs = list(wire_pairs())
     print(f"Minimum separate wire gap {min(pairs)[0]:.3f} mm")
-    print("Measure nominal gaps below 0.25 mm during a dry fit. Coordinates are in mm from the upper left of the rear PCB.")
+    print("Measure gaps below 0.25 mm during a dry fit. Coordinates use the V1 rear PCB origin in mm.")
     count = check(pairs) + check(wire_boxes()) + check(box_pairs())
     print(f"{count} modeled overlaps. Verify all close fits on actual parts.")
+    return count
+
+
+if __name__ == "__main__":
+    count = check_study("V1 / OLED")
+    _, scene, bounds = round_scene()
+    routes = scene['routes']
+    count += check_study("V2 / round TFT concept · circular faces excluded")
     if count:
         print("Adjust the listed parts or wire points in design/build.py, then rerun this check before assembling.")
     raise SystemExit(bool(count))

@@ -1,6 +1,6 @@
 # What would SPI buy us?
 
-[Open the V2 schematic and clock calculator](https://wareabouts.github.io/ESPKeychain/Wiring.html#v2) · [Measured V1 timing](../firmware/Benchmarks.md)
+[Open the V2 3D assembly, schematic and clock calculator](https://wareabouts.github.io/ESPKeychain/Wiring.html#v2) · [Measured V1 timing](../firmware/Benchmarks.md)
 
 The installed [GME128128-01-IIC](https://goldenmorninglcd.com/oled-display-module/1.5-inch-128x128-sh1107-gme128128-01-iic/) has four posts. They expose power, ground, SDA and SCL. The SH1107 controller also supports SPI, but this module does not expose the necessary signals. A [different SH1107 breakout](https://goldenmorninglcd.com/oled-display-module/1.5-inch-128x128-sh1107-gme128128-01/) or a round TFT needs new wiring and a driver.
 
@@ -15,6 +15,8 @@ The installed [GME128128-01-IIC](https://goldenmorninglcd.com/oled-display-modul
 SPI entries are theoretical wire times. At 40 MHz, 115,200 bytes × 8 bits takes 23.04 ms, before commands, color conversion, gaps and panel scanning. That limits full writes to about 43 per second. A full RGB565 square at 60 writes/s needs at least 55.3 Mbit/s just for color data. The [controller timing](https://files.waveshare.com/wiki/common/GC9A01A.pdf#page=190), [SH1107 timing](https://goldenmorninglcd.com/wp-content/uploads/2025/06/SH1107.pdf#page=52) and [C6 limits](https://documentation.espressif.com/esp32-c6_datasheet_en.pdf#page=51) describe individual devices. The complete assembly still needs a bench test.
 
 ## Building a round version
+
+The [round GLB model](../ESPKeychain-round.glb) illustrates the wiring with a 38 mm example carrier. The 1.28-inch size describes the active display. Check the outer PCB, header and supports on your actual module. Use the Front view to see how the original game canvas fits inside the dial.
 
 Keep the existing 128 × 128 logical canvas centered at (56, 56). Its corners fit inside the circle. Translate only changed rectangles to RGB565, preferably with a reusable line buffer. A 168 × 168 centered square would also fit, but would need resampling. A full 240 × 240 image clips the corners of square games. Use the outer ring for a timer, score or compass.
 

@@ -12,7 +12,7 @@ using pixel::text;
 using keychain::Screen;
 using Status = MenuServices::Status;
 using Wifi = MenuServices::Wifi;
-enum class Icon { App, Sand, Maze };
+enum class Icon { App, Sand, Maze, Pen, Jelly, Target, Ship };
 
 inline void center(Screen& s, int y, const char* word, int size=1, bool ink=true) {
   text(s, (128-(int(strlen(word))*6-1)*size)/2, y, word, size, ink);
@@ -82,7 +82,20 @@ inline void header(Screen& s, const Status& info) {
   }
 }
 
-inline void tabs(Screen& s, int active) {
+inline void tabs(Screen& s, int active, bool hasScores) {
+  if (hasScores) {
+    static constexpr const char* names[] = {"APPS","BEST","WIFI","TESTS"};
+    for (int i=0; i<4; ++i) {
+      const int x=i*32;
+      fill(s,x,28,31,1);
+      if (i==active) {
+        fill(s,x,17,31,12);
+        fill(s,x+2,15,27,2);
+      }
+      text(s,x+(i==3 ? 1 : 4),19,names[i],1,i!=active);
+    }
+    return;
+  }
   static constexpr const char* names[] = {"APPS","WI-FI","TESTS"};
   for (int i=0; i<3; ++i) {
     const int x = 1+i*43;
@@ -122,6 +135,42 @@ inline void icon(Screen& s, Icon which, int x, int y, bool ink) {
     fill(s,x+3,y+4,4,2,ink);
     fill(s,x+4,y+3,2,4,ink);
     fill(s,x+18,y+17,3,3,ink);
+  } else if (which == Icon::Pen) {
+    for (int i=0; i<15; ++i) {
+      fill(s,x+15-i,y+i+1,3,3,ink);
+      fill(s,x+19-i,y+i+5,3,3,ink);
+    }
+    for (int i=0; i<5; ++i) {
+      fill(s,x+16+i,y+1+i,3,3,ink);
+      fill(s,x+12+i,y+5+i,2,2,ink);
+      fill(s,x+1,y+16+i,5-i,1,ink);
+    }
+    fill(s,x,y+22,22,2,ink);
+  } else if (which == Icon::Jelly) {
+    for (int j=-9; j<=9; ++j)
+      for (int i=-11; i<=11; ++i)
+        if (i*i*81 + j*j*121 <= 9801) dot(s,x+11+i,y+13+j,ink);
+    fill(s,x+6,y+8,4,2,!ink);
+    fill(s,x+4,y+10,2,2,!ink);
+    fill(s,x+9,y+13,2,3,!ink);
+    fill(s,x+16,y+13,2,3,!ink);
+    fill(s,x+12,y+17,3,1,!ink);
+  } else if (which == Icon::Target) {
+    for (int j=-11; j<=11; ++j) for (int i=-11; i<=11; ++i) {
+      const int r2=i*i+j*j;
+      if ((r2>=56 && r2<=90) || r2<=5 || ((!i || !j) && r2>=25))
+        dot(s,x+11+i,y+11+j,ink);
+    }
+  } else if (which == Icon::Ship) {
+    for (int i=0; i<11; ++i) {
+      const int top=i<4 ? i*2 : i>8 ? 9 : i+5;
+      fill(s,x+11-i,y+top,1,18-top,ink);
+      fill(s,x+11+i,y+top,1,18-top,ink);
+    }
+    fill(s,x+10,y+7,3,5,!ink);
+    fill(s,x+7,y+19,2,3,ink);
+    fill(s,x+14,y+19,2,3,ink);
+    fill(s,x+11,y+20,1,4,ink);
   } else {
     for (int j=0; j<=12; j+=12)
       for (int i=0; i<=12; i+=12) fill(s,x+1+i,y+1+j,9,9,ink);
@@ -208,8 +257,8 @@ inline void tests(Screen& s, const Status& info) {
     text(s,42,54,"XIAO ESP32-C6");
   }
   fill(s,3,70,122,1);
-  center(s,79,"TILT / OLED / POWER");
-  center(s,94,"SYSTEM / RADIOS");
+  center(s,79,"TILT / ACCEL / GYRO");
+  center(s,94,"OLED / POWER / MORE");
   gestures(s,"NEXT","OPEN");
 }
 
@@ -255,9 +304,47 @@ inline void pattern(Screen& s) {
     }
 }
 
-constexpr unsigned probeCount = 5;
+// X and Y share the same reticle on both live sensor pages. The narrow
+// strip is a separate bipolar Z gauge. Values use native GY-521 axes.
+inline void axes(Screen& s, const keychain::Frame& f, bool gyro) {
+  if (gyro && !f.gyroReady) {
+    center(s,58,"GYRO WAKING");
+    center(s,76,"TURN TO TEST");
+    return;
+  }
+  const float v[] = {gyro ? f.gyroX : f.accelX, gyro ? f.gyroY : f.accelY,
+                     gyro ? f.gyroZ : f.accelZ};
+  auto pos = [&](float value) {
+    const int p = int(value*(gyro ? .2f : 24.f));
+    return p > 24 ? 24 : p < -24 ? -24 : p;
+  };
+  frame(s,2,36,57,57);
+  for (int i=-24; i<=24; i+=4) {
+    dot(s,30+i,64);
+    dot(s,30,64+i);
+  }
+  const int x=30+pos(v[0]), y=64-pos(v[1]);
+  fill(s,x-3,y-2,7,5);
+  fill(s,x-2,y-3,5,7);
+  dot(s,x,y,false);
+  fill(s,65,40,1,49);
+  fill(s,62,64,7,1);
+  fill(s,62,63-pos(v[2]),7,3);
+  center(s,99,gyro ? "DEGREES / SECOND" : "ACCELERATION / G");
+  for(int i=0;i<3;++i) {
+    char line[16];
+    int n=int(v[i]*(gyro ? 10 : 1000));
+    const char sign=n<0 ? '-' : '+';
+    if (n<0) n=-n;
+    snprintf(line,sizeof line,gyro ? "%c %c%d.%d" : "%c %c%d.%03d",
+             'X'+i,sign,n/(gyro ? 10 : 1000),n%(gyro ? 10 : 1000));
+    text(s,77,40+i*21,line);
+  }
+}
+
+constexpr unsigned gyroProbe = 2, probeCount = 7;
 inline void diagnostics(Screen& s, unsigned probe, const keychain::Frame& f, const Status& info) {
-  static constexpr const char* names[probeCount] = {"LIVE TILT","OLED CHECK","POWER","SYSTEM","RADIOS"};
+  static constexpr const char* names[probeCount] = {"LIVE TILT","ACCELEROMETER","GYROSCOPE","OLED CHECK","POWER","SYSTEM","RADIOS"};
   char value[28];
   fill(s,1,15,126,15);
   bold(s,5,19,names[probe],false);
@@ -265,8 +352,10 @@ inline void diagnostics(Screen& s, unsigned probe, const keychain::Frame& f, con
   text(s,105,19,value,1,false);
   switch (probe) {
     case 0: tilt(s,f); break;
-    case 1: pattern(s); break;
-    case 2:
+    case 1: axes(s,f,false); break;
+    case gyroProbe: axes(s,f,true); break;
+    case 3: pattern(s); break;
+    case 4:
       if (info.batteryMv) {
         snprintf(value,sizeof value,"%u MV",info.batteryMv);
         center(s,42,value,2);
@@ -278,7 +367,7 @@ inline void diagnostics(Screen& s, unsigned probe, const keychain::Frame& f, con
         center(s,86,"D0 DIVIDER REQUIRED");
       }
       break;
-    case 3:
+    case 5:
       center(s,39,"XIAO ESP32-C6");
       snprintf(value,sizeof value,"%u MHZ",info.cpuMHz);
       metric(s,56,"CPU",info.cpuMHz ? value : "N/A");
@@ -288,7 +377,7 @@ inline void diagnostics(Screen& s, unsigned probe, const keychain::Frame& f, con
                info.uptimeSec/60%60,info.uptimeSec%60);
       metric(s,92,"UPTIME",info.cpuMHz ? value : "N/A");
       break;
-    case 4:
+    case 6:
       metric(s,40,"WI-FI AP",info.wifi == Wifi::Ready ? "ON" :
           info.wifi == Wifi::StopError ? "STILL ON" : info.wifi == Wifi::Error ? "ERROR" : "OFF");
       metric(s,55,"BLUETOOTH LE","UNUSED");

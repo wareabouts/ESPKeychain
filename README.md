@@ -2,34 +2,55 @@
 
 **What can you make with 128 × 128 pixels, one button and gravity?**
 
-A pocket-sized game platform built around a Seeed Studio XIAO ESP32-C6. Tilt it to pour a thousand grains of sand or steer a ball through six mazes. Add your own app with a C++ class and one entry in the launcher.
+A pocket-sized game platform built around a Seeed Studio XIAO ESP32-C6. Tilt it to pour sand, roll a marble, draw, squish a drop of jelly, line up a bullseye or pilot a starfighter. Add your own app with a C++ class and one entry in the launcher.
 
 [**Try Ink in your browser**](https://wareabouts.github.io/ESPKeychain/) · [**Make an app**](docs/apps.md) · [**Explore the wiring**](https://wareabouts.github.io/ESPKeychain/Wiring.html) · [**Download the sketch**](https://wareabouts.github.io/ESPKeychain/firmware/ESPKeychain.zip)
 
-| Sand | Apps | Labyrinth |
+| Sand | Labyrinth | Ink |
 |:---:|:---:|:---:|
-| ![1,024 grains flowing across the OLED](firmware/Sand-preview.png) | ![Menu and test screens](firmware/Games.png) | ![The ball rolling toward the first flag](firmware/Labyrinth-preview.png) |
+| ![1,024 grains flowing across the OLED](firmware/Sand-preview.png) | ![Marble rolling toward a flag](firmware/Labyrinth-preview.png) | ![A tilt sketch](firmware/Ink-preview.png) |
+| **Jelly** | **Hunter** | **Orbit** |
+| ![A squishy drop bouncing off walls](firmware/Jelly-preview.png) | ![Three timed shooting galleries](firmware/Hunter-preview.png) | ![A spaceship dodging enemies](firmware/Orbit-preview.png) |
 
 *Previews captured from the firmware with simulated tilt and menu data.*
 
 ## Play
 
-Slide ON to start Sand. **Hold the button for 0.7 seconds**, then release. Pause briefly between taps to move through the apps, Wi-Fi and Tests. Hold to select. Double-tap to go back.
+Slide ON to start Sand. **Hold the button for 0.7 seconds**, then release. Pause briefly between taps to move through six apps, Best, Wi-Fi and Tests. Hold to select. Double-tap to go back.
 
 | Screen | Tap | Double-tap |
 |---|---|---|
 | Sand | Scatter the pile | Turn the OLED off or on while the simulation continues |
 | Labyrinth | Toggle precision steering, skip the intro or advance after a win | Restart the current board |
+| Ink | Lift or lower the pen | Clear the drawing |
+| Jelly | Bounce away from the wall | Recenter the drop |
+| Hunter | Start, fire at the crosshairs or retry | Two shots during play |
+| Orbit | Start, fire, enter the next wave or retry | Two shots during play |
+| Best | Cycle through the scoreboards | Back to the tabs |
 | Apps | Highlight the next entry | Return to the paused app |
-| Tests | Cycle through live tilt, OLED patterns, power, system and radios | Back to the tabs |
+| Tests | Cycle through live tilt, accelerometer, gyroscope, OLED patterns, power, system and radios | Back to the tabs |
 
-Both games keep their place while you switch apps. Slide OFF puts the XIAO to sleep and disconnects the display and sensor supply. Wake or reset starts fresh. USB charging stays available.
+All six apps keep their place while you switch apps. Slide OFF puts the XIAO to sleep and disconnects the display and sensor supply. Wake or reset starts fresh. USB charging stays available.
+
+**[Labyrinth](firmware/Labyrinth-boards.png)** has 16 courses. The markings on the marble rotate as you roll it. The clock starts when the ball is released and resets on each attempt. In **Hunter**, take on 32 moving targets across Ridge, Tide and Moon. Each stage lasts 20 seconds. A hit scores 10, 20 or 30 by stage, with 10 extra for the center. In **Orbit**, tilt left and right through eight waves. Watch for diving enemies and finish quickly for bonus points. Both shooters fire on each short release.
+
+### Leave your initials
+
+| Enter a record | Find it later |
+|:---:|:---:|
+| ![Arrow pointing at letters on a tilt wheel](firmware/Scores-preview.png) | ![App list and live instrument panels](firmware/Games.png) |
+
+**Tilt toward a letter and tap.** The arrow holds its position when you lay the screen flat. Pause briefly between letters. Double-tap to undo, or double-tap with no letters to return to Apps. The third confirmed letter saves the record. Tap to return to the game.
+
+**Best** keeps the top five positive scores for each shooter and the fastest successful attempt on each Labyrinth board. Hold to open, then tap to page through the tables. Names and records are stored locally in flash and survive sleep and reset. Erasing all flash removes them. A failed write keeps the entry on screen for another attempt.
+
+### Connections
 
 **Local Wi-Fi** starts only when you hold on Wi-Fi. Scan the code to join from one phone, or tap to see the network, password and IP. Hold on that details screen to stop. The access point shuts down on sleep or after ten minutes without a client. It provides a local network for future games, with no internet, game server or firmware upload service. Bluetooth LE and Matter are unused.
 
 ## Make something
 
-Try [Ink](examples/Ink.h), a tiny tilt sketchbook. Tap to lift the pen, draw a second shape, then double-tap to clear. The [app guide](docs/apps.md) walks through installing it, drawing pixels, reading motion and getting the timing right.
+Try the bundled [Ink](firmware/ESPKeychain/Ink.h), a tiny tilt sketchbook. Tap to lift the pen, draw a second shape, then double-tap to clear. The [app guide](docs/apps.md) walks through adding a seventh app, drawing pixels, reading motion and getting the timing right.
 
 **A first challenge** — make a game someone can understand in one tilt and finish in a minute. Keep the background still and let a handful of moving pixels do the work. The [hardware benchmarks](https://wareabouts.github.io/ESPKeychain/firmware/Benchmarks.html) measure a 32 × 32 OLED write at 4.02 ms and a full rewrite at 51.31 ms.
 
@@ -45,7 +66,7 @@ Try [Ink](examples/Ink.h), a tiny tilt sketchbook. Tap to lift the pen, draw a s
 | 1 | Protected 1S 3.7 V LiPo | Prototype size LP502030, 250 mAh. Check 4.2 V charge, charge current and radio peak load |
 | 1 set | Insulated hookup wire, flexible leads, insulation, spacers and strain relief | Use a USB-C data cable for uploads |
 | Optional | [Printed case](case/README.md), four M2 × 10 mm screws and keyring | First-fit design. Check the actual stack before printing |
-| Optional | Two 200 kΩ 1% resistors and a 100 nF ceramic capacitor | [Battery voltage on D0](docs/battery.md). Stock wiring shows N/A |
+| Optional | Two 200 kΩ 1% resistors and a 100 nF ceramic capacitor | [Battery voltage on D0](docs/battery.md). [See the pads and circuit](https://wareabouts.github.io/ESPKeychain/Wiring.html#battery). Stock wiring shows N/A |
 
 ## Build the OLED version
 
@@ -62,4 +83,4 @@ Try [Ink](examples/Ink.h), a tiny tilt sketchbook. Tap to lift the pen, draw a s
 
 ### Round-screen experiment
 
-The [V2 wiring study](https://wareabouts.github.io/ESPKeychain/Wiring.html#v2) maps a seven-pin 240 × 240 GC9A01 TFT to SPI while keeping the accelerometer and button. [Compare transfer times](docs/displays.md) before choosing a module. The released sketch and enclosure target the square OLED.
+The [V2 3D wiring study](https://wareabouts.github.io/ESPKeychain/Wiring.html#v2) maps a seven-pin 240 × 240 GC9A01 TFT to SPI while keeping the accelerometer and button. [Compare transfer times](docs/displays.md) before choosing a module. Download the [round model](ESPKeychain-round.glb) to check the layout against your own parts. The released sketch and enclosure target the square OLED.

@@ -77,6 +77,23 @@ aside{padding:20px;display:flex;flex-direction:column}
 #detail{padding:15px 0 12px;border-top:1px solid var(--line)}
 #detail p,.steps p{font-size:14px;color:#3c5154;line-height:1.48;margin-top:6px}
 #detail .mono{display:block;color:var(--accent);line-height:1.6;margin-top:9px}
+#detail a{display:inline-block;font-size:14px;margin-top:6px}
+#battery{scroll-margin-top:16px;margin:20px 0;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);border:1px solid var(--line);border-radius:15px;overflow:hidden;background:white;align-items:center}
+.divider{align-self:stretch;display:flex;flex-direction:column;justify-content:space-between;background:radial-gradient(#50898026 1px,transparent 1px) center/17px 17px,#eef4f1}
+.divider .row{padding:16px 18px 0;gap:8px}
+.divider svg{width:100%;display:block;max-width:660px;margin:auto;padding:8px 10px;font:600 16px -apple-system,sans-serif;fill:var(--ink)}
+.divider .meter{padding:13px 18px;background:#e3f1ec;border-top:1px solid var(--line);font-size:14px}
+.meter label{display:flex;align-items:center;gap:10px}
+.meter output{font-weight:650;font-size:15px}
+.meter p{font-size:13px;margin-top:4px}
+.sensing{padding:20px 24px;font-size:14px}
+.sensing p{margin:6px 0 12px}
+.sensing ol{padding-left:19px}
+.sensing li{margin:7px 0;padding-left:3px}
+.sensing code{overflow-wrap:anywhere;color:#006057}
+.sensing .flex{gap:7px 14px;font-size:13px}
+@media(max-width:970px){#battery{grid-template-columns:minmax(0,1fr)}.sensing{padding:16px}.divider svg{padding:10px 2px}}
+@media print{#battery{break-inside:avoid}.divider svg{max-width:470px}.divider button,.meter input{display:none}}
 .warning{margin-top:auto;border-radius:10px;background:#fcf1df;color:#71400c;padding:12px 14px;font-size:13px;line-height:1.4}
 .warning b{display:block;margin-bottom:4px}
 .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin:28px 2px 22px}
@@ -97,6 +114,18 @@ footer{padding:15px 0 0;border-top:1px solid var(--line);font-size:13px;justify-
 #tftStudy .eyebrow{margin-bottom:5px}
 .schematic{background:radial-gradient(#50898026 1px,transparent 1px) center/17px 17px,#eef4f1}
 .schematic .buttons{gap:6px}.schematic .buttons button{padding:7px 10px}
+#tftPick{padding-bottom:12px;border-bottom:1px solid var(--line)}
+#tftPick [aria-pressed=true]{color:#fff;background:var(--accent);border-color:var(--accent)}
+#tftModes{display:flex;gap:4px;border:1px solid var(--line);border-radius:10px;padding:3px;background:white}
+#tftModes button{border-color:transparent;font-weight:600}
+#tftModes button[aria-pressed=false]{color:#3d5555}
+#tftModel,#tftModel #modelFrame{display:flex;flex-direction:column;flex:1}
+#tftModel #modelFrame{border:0;border-radius:0}
+#tftModel .gap{background:white}
+#tftModel .panel{grid-template-rows:auto minmax(360px,1fr) auto}
+#tftModel .figure{min-height:clamp(360px,57vw,492px)}
+#tftModel .camera button{padding:0 9px}
+#tftModel .camera button.step{padding:0}
 .tftSketch{overflow:auto;margin-block:auto;padding-block:12px}
 .tftSketch svg{display:block;width:100%;min-width:610px;font-size:15px;font-weight:580;fill:#243d40}
 .tftSketch svg .part{fill:white;stroke:#b2cec4;stroke-width:1.4}
@@ -140,16 +169,16 @@ footer{padding:15px 0 0;border-top:1px solid var(--line);font-size:13px;justify-
   <div class="flex"><svg viewBox="0 0 38 46" fill="none" aria-hidden="true"><path d="M6 1h26a5 5 0 0 1 5 5v34a5 5 0 0 1-5 5H6a5 5 0 0 1-5-5V6a5 5 0 0 1 5-5" fill="#143d3a"/><rect x="6" y="6" width="26" height="25" rx="2" fill="#aff0d7"/><path d="M11 12h4v4h-4zm12 0h4v4h-4zm-8 10h8v3h-8zm-3-3h3v3h-3zm11 0h3v3h-3z" fill="#143d3a"/><circle cx="28" cy="38" r="3" fill="#fbc364"/><path d="M7 38h9" stroke="#aff0d7" stroke-width="2"/></svg>
     <div><div class="eyebrow">ESPKeychain · Wiring study</div><h1>Keychain console</h1></div>
   </div>
-  <div class="flex" id="oledLinks"><a href="Fit-check.html">1∶1 fit sheet ↗</a><a href="ESPKeychain.glb" download>Blender model ↓</a></div>
-  <div id="tftLinks" hidden><a href="firmware/Benchmarks.html">Measured OLED timings ↗</a></div>
+  <div class="flex" id="oledLinks"><a href="Wiring.html#battery">Battery sensing ↓</a><a href="Fit-check.html">1∶1 fit sheet ↗</a><a href="ESPKeychain.glb" download>Blender model ↓</a></div>
+  <div class="flex" id="tftLinks" hidden><a href="firmware/Benchmarks.html">Measured OLED timings ↗</a><a href="ESPKeychain-round.glb" download>Round Blender model ↓</a></div>
 </header>
 <div class="studies" role="tablist" aria-label="Display version" hidden>
   <button id="oledTab" role="tab" aria-controls="oledStudy" aria-selected="true">V1 · I²C OLED</button>
   <button id="tftTab" role="tab" aria-controls="tftStudy" aria-selected="false" tabindex="-1">V2 · Round TFT</button>
 </div>
 <div id="oledStudy" role="tabpanel" aria-labelledby="oledTab">
-<div class="layout">
- <section class="viewport" aria-label="Assembly viewer">
+<div class="layout" id="oledLayout">
+ <section class="viewport" id="modelFrame" aria-label="Assembly viewer">
   <div class="panel">
    <div class="buttons" id="views">
     <button data-view="3d" aria-pressed="true">3D</button><button data-view="rear" aria-pressed="false">Rear</button><button data-view="side" aria-pressed="false">Side</button><button data-view="front" aria-pressed="false">Front</button>
@@ -167,12 +196,13 @@ footer{padding:15px 0 0;border-top:1px solid var(--line);font-size:13px;justify-
    <div id="fail" role="status">
     <h3 id="modelStatus">Opening the 3D assembly…</h3>
     <p>If this preview blocks scripts, open <a href="Wiring.html">Wiring.html</a> in Safari or Chrome with JavaScript enabled.</p>
-    <p>The <a href="Fit-check.html">printable wiring map</a> works without JavaScript. You can also open <a href="ESPKeychain.glb">the model</a> in Blender.</p>
+    <p id="oledFallback">The <a href="Fit-check.html">printable OLED wiring map</a> works without JavaScript. You can also open <a href="ESPKeychain.glb">the model</a> in Blender.</p>
+    <p id="roundFallback" hidden>Choose <b>Schematic</b> above to trace the pins, or open <a href="ESPKeychain-round.glb">the round display model</a> in Blender.</p>
     <button id="retry" hidden>Retry drawing</button>
    </div></div>
    <div class="hint">
     <div id="cameraHelp"><span id="dragHint">Drag to rotate · Shift-drag to pan</span> · Scroll or pinch to zoom</div>
-    <span class="mono">34 × 47 mm PCB</span>
+    <span class="mono" id="modelSize">34 × 47 mm PCB</span>
     <span id="keyboardHelp" hidden>Use arrow keys to rotate, Shift and arrow keys to pan, plus or minus to zoom, P to toggle pan and zero to fit.</span>
    </div>
   </div>
@@ -185,6 +215,64 @@ footer{padding:15px 0 0;border-top:1px solid var(--line);font-size:13px;justify-
   <div class="warning"><b>USB only for the first test</b>Check pack protection, polarity and 4.2 V / 120 mA compatibility before hardwiring. Keep battery current off the slide contacts. OFF still permits charging and draws some current. Unplug USB and isolate the pack for any rework.</div>
  </aside>
 </div>
+<section id="battery" aria-labelledby="batteryTitle">
+ <div class="divider">
+  <div class="row"><span class="eyebrow">V1 / Optional battery sensing</span><button id="showPads" hidden>Locate the three pads in 3D ↑</button></div>
+  <svg viewBox="0 0 544 288" role="img" aria-labelledby="senseTitle senseDesc">
+   <title id="senseTitle">Battery voltage divider for the XIAO ESP32-C6</title>
+   <desc id="senseDesc">Rear assembly, USB-C on the right. The underside BAT+ pad near D5 feeds R1. Connect the far end of R1 to D0, the upper right pad, after testing. R2 and C1 each connect this junction to GND, the second pad from the right on the bottom edge.</desc>
+   <rect x="14" y="52" width="236" height="206" rx="16" fill="#193b3e"/>
+   <path d="M52 68h169M52 242h169" stroke="#e2c587" stroke-width="14" stroke-linecap="round" stroke-dasharray="0.01 28.14"/>
+   <path d="M52 68h169M52 242h169" stroke="#193b3e" stroke-width="7" stroke-linecap="round" stroke-dasharray="0.01 28.14"/>
+   <path d="M58 110h99v92H58z" stroke="#829e9b" fill="#264a4e" stroke-dasharray="4 3"/>
+   <rect x="182" y="107" width="94" height="96" rx="8" fill="#c6d8d4" stroke="#829e9b"/>
+   <text x="202" y="161">USB-C</text>
+   <g fill="#ebfffb" text-anchor="middle">
+    <text x="80" y="96">D5</text><text x="221" y="96">D0</text>
+    <text x="193" y="227">GND</text><text x="114" y="148">BAT+</text>
+    <text x="108" y="178" font-size="14" fill="#b2dbd2">underside</text>
+   </g>
+   <text x="22" y="280" font-size="14">Rear · XIAO ESP32-C6</text>
+   <g fill="none" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M71 142H33V30H345V56" stroke="#d83042"/>
+    <path d="M221 68H298V136H460V182M345 108V164" stroke="#00786b"/>
+    <path d="M193 242H460V196M345 216V263M329 263H361M335 270H355M341 277H349" stroke="#424b62"/>
+    <g stroke="#193b3e" stroke-width="3" fill="white">
+     <rect x="335" y="56" width="20" height="52" rx="2"/>
+     <rect x="335" y="164" width="20" height="52" rx="2"/>
+     <path d="M444 182H476M444 196H476"/>
+    </g>
+    <g stroke="white" stroke-width="2.5">
+     <circle cx="71" cy="142" r="7" fill="#d83042"/>
+     <circle cx="221" cy="68" r="8" fill="#00786b"/>
+     <circle cx="193" cy="242" r="8" fill="#424b62"/>
+    </g>
+   </g>
+   <circle cx="345" cy="136" r="6" fill="#00786b"/><circle cx="345" cy="242" r="6" fill="#424b62"/>
+   <text id="batIn" x="168" y="21" text-anchor="middle" fill="#af2535">BAT+ · 3.70 V</text>
+   <text x="371" y="87">R1 · 200 kΩ</text>
+   <text id="batMid" x="366" y="125" fill="#006357">D0 / A0 · 1.85 V</text>
+   <text x="369" y="185">R2</text><text x="369" y="205">200 kΩ</text>
+   <text x="484" y="185">C1</text><text x="484" y="205">100 nF</text>
+  </svg>
+  <div class="meter">
+   <label>Example pack <input type="range" id="packVolts" min="300" max="420" step="2" value="370" aria-valuetext="3.70 volts"><output id="batValue" for="packVolts">3.70 V</output></label>
+   <p id="batTest" aria-live="polite">Expect 1.85 V at the junction. The divider adds 9.3 µA even in sleep.</p>
+  </div>
+ </div>
+ <div class="sensing">
+  <h2 id="batteryTitle">See pack voltage in Apps</h2>
+  <p>Add two <b>200 kΩ, 1%</b> resistors and one <b>100 nF ceramic</b> capacitor. Charging and the slide switch stay as wired.</p>
+  <div class="warning"><b>Never connect BAT+ directly to D0.</b>Unplug USB and isolate the pack before soldering. OFF leaves BAT+ live. If you can’t safely isolate a hardwired cell, leave the circuit out.</div>
+  <ol>
+   <li><b>Build the divider.</b> On an insulated support clear of the pouch, wire R1 from board BAT+ to the junction. Wire R2 and C1 in parallel from that junction to GND. Leave D0 disconnected.</li>
+   <li><b>Measure first.</b> Check values and shorts unpowered. With the pack connected, meter the junction to GND. Expect half the pack voltage. If different, isolate power and recheck both resistors and ground.</li>
+   <li><b>Connect D0.</b> Isolate power again. Solder the tested junction to D0. Confirm the pads against your board’s markings.</li>
+   <li><b>Enable the reading.</b> Set <code>KEYCHAIN_BATTERY_DIVIDER</code> to <code>1</code> in <b>Console.h</b> and upload. Compare <b>Tests → Power</b> to the meter off USB. Keep <code>0</code> for stock wiring. Apps then shows N/A.</li>
+  </ol>
+  <div class="flex"><a href="docs/battery.md">Full instructions ↗</a><a href="https://wiki.seeedstudio.com/xiao_esp32c6_getting_started/#reading-battery-voltage">Seeed pin guide ↗</a><a href="https://docs.espressif.com/projects/esp-idf/en/v5.5.5/esp32c6/api-reference/peripherals/adc_calibration.html#minimize-noise">ADC filtering ↗</a></div>
+ </div>
+</section>
 <section class="switch" aria-label="Two-pole slide switch">
  <div><h2>Charging in both positions</h2><div class="flex"><button id="off" aria-pressed="true">OFF</button><button id="on" aria-pressed="false">ON</button><small>MSS-22D18G2</small></div></div>
  <div aria-live="polite"><small>Pole A · Common to D1 / GPIO1</small><strong id="as">Open · D1 reads HIGH</strong><p id="an">Firmware requests deep sleep. The USB data port disappears during sleep.</p></div>
@@ -192,16 +280,16 @@ footer{padding:15px 0 0;border-top:1px solid var(--line);font-size:13px;justify-
 </section>
 <section class="upload" aria-label="USB programming">
  <div class="firmware"><a href="firmware/Games.png"><img src="data:image/png;base64,/*GAMES*/" width="104" height="104" alt="Apps menu with Sand, Labyrinth, Wi-Fi and Tests"></a>
-  <div><div class="eyebrow">Apps / Hold D8</div><h3>Hold for 0.7 seconds, then release</h3><p>Tap through Sand, Labyrinth, Wi-Fi and Tests. Hold to select or double-tap to go back. Wi-Fi shows a hotspot QR code. Tests opens diagnostics.</p><p><a href="firmware/Benchmarks.html">Explore the hardware benchmarks →</a></p></div>
+  <div><div class="eyebrow">Apps / Hold D8</div><h3>Hold for 0.7 seconds, then release</h3><p>Tap to browse apps, records, Wi-Fi and Tests. Hold to select or double-tap to go back. Wi-Fi shows a hotspot QR code. Tests opens sensor and system diagnostics.</p><p><a href="firmware/Benchmarks.html">Explore the hardware benchmarks →</a></p></div>
  </div>
  <div class="firmware"><a href="firmware/Labyrinth-preview.png"><img src="data:image/png;base64,/*MAZE*/" width="104" height="104" alt="Labyrinth preview with scripted tilt"></a>
-  <div><div class="eyebrow">Game 2 / Labyrinth</div><h3>Roll to the flag</h3><p>Steer around the holes on six boards. Tap during play for slow, precise control. Double-tap to retry the board.</p><p><a href="firmware/Labyrinth-boards.png">Preview the six boards →</a></p></div>
+  <div><div class="eyebrow">Game 2 / Labyrinth</div><h3>Roll to the flag</h3><p>Steer around the holes on 16 boards. Tap during play for slow, precise control. Double-tap to retry the board.</p><p><a href="firmware/Labyrinth-boards.png">Preview the boards →</a></p></div>
  </div>
  <div class="firmware"><a href="firmware/Sand-preview.png" title="Open the simulated tilt preview"><img src="data:image/png;base64,/*PREVIEW*/" width="104" height="104" alt="Sand game preview with simulated tilt"></a>
   <div><div class="eyebrow">Default game / Sand</div><h3>Tilt to pour the sand</h3><p>Tap D8 once to scatter. Double-tap to turn the screen off or on. Sand keeps running in the dark.</p><p><a href="firmware/ESPKeychain.zip" download>Download the Arduino sketch ↓</a></p></div>
  </div>
  <div><div class="eyebrow">USB-C / Normal update</div><h3>Slide ON and upload</h3><p>Unzip and open <b>ESPKeychain.ino</b> in its folder. Connect a data cable, select <b>XIAO_ESP32C6</b> and the port, then upload. Leave ON until verification finishes. EN stays unwired.</p></div>
- <div><div class="eyebrow">First test / USB only</div><h3>Check the switch before adding the battery</h3><p>For a test without the OLED or sensor, replace the launcher declaration with <code>SleepCheck game;</code> and upload. The LED should blink in ON and stop in OFF. Restore the launcher when the modules are ready.</p><p><a href="docs/battery.md">Optional battery sensing on D0 →</a></p></div>
+ <div><div class="eyebrow">First test / USB only</div><h3>Check the switch before adding the battery</h3><p>For a test without the OLED or sensor, replace the launcher declaration with <code>SleepCheck game;</code> and upload. The LED should blink in ON and stop in OFF. Restore the launcher when the modules are ready.</p><p><a href="Wiring.html#battery">Optional battery sensing on D0 →</a></p></div>
  <div><div class="eyebrow">Recovery / No USB port</div><h3>Keep both onboard buttons reachable</h3><p>With USB connected and the slide ON, hold <b>BOOT (B)</b>, tap <b>RESET (R)</b>, then release B. Select the new port and upload. Tap R with B released to run. Check both buttons with the cable seated.</p></div>
  <details><summary>Blank screen or flashing user LED?</summary>
   <p><b>Blank during play?</b> Leave the slide ON and double-tap D8 to restore the screen. If the panel was off, your current game returns. Switching the slide OFF and ON starts a new game.</p>
@@ -221,13 +309,19 @@ footer{padding:15px 0 0;border-top:1px solid var(--line);font-size:13px;justify-
 <div id="tftStudy" role="tabpanel" aria-labelledby="tftTab">
  <div class="layout">
   <section class="viewport schematic" aria-label="Round TFT connection diagram">
-   <div class="buttons" role="group" aria-label="Highlight circuits">
+   <div class="buttons" id="tftPick">
+    <div id="tftModes" role="group" aria-label="Display view" hidden>
+     <button id="showRound" aria-pressed="true">3D stack</button>
+     <button id="showSchema" aria-pressed="false">Schematic</button>
+    </div>
     <button data-trace="all" aria-pressed="true">All circuits</button>
     <button data-trace="spi" aria-pressed="false">SPI display</button>
     <button data-trace="imu" aria-pressed="false">I²C tilt</button>
     <button data-trace="key" aria-pressed="false">Controls</button>
     <button data-trace="power" aria-pressed="false">Power</button>
+    <button data-trace="cell" aria-pressed="false" hidden>BAT ±</button>
    </div>
+   <div id="tftModel"></div>
    <small class="tftScroll">Scroll the diagram sideways to see all terminals.</small>
    <div class="tftSketch" tabindex="0" aria-label="Wiring schematic, scroll horizontally on small screens">
     <svg viewBox="0 0 760 478" role="img" aria-labelledby="tftTitle tftDesc">
@@ -311,7 +405,7 @@ footer{padding:15px 0 0;border-top:1px solid var(--line);font-size:13px;justify-
      </g>
     </svg>
    </div>
-   <p id="netInfo" aria-live="polite">Match labels across the diagram. SW+ connects both VCC pins to switched 3.3 V. Every GND returns to XIAO GND. Pin positions are schematic.</p>
+   <p id="netInfo" aria-live="polite">Trace a circuit above or choose a TFT pin. SW+ feeds both VCC pins. The example order is GND, VCC, SCL, SDA, RES, DC, CS. Match the labels on your module.</p>
   </section>
   <aside aria-label="Round display pin table">
    <div><div class="eyebrow">V2 / Proposed wiring</div><h2>1.28″ round TFT</h2>
@@ -329,7 +423,8 @@ footer{padding:15px 0 0;border-top:1px solid var(--line);font-size:13px;justify-
     </tbody>
    </table>
    <div class="warning"><b>Check the actual seven labels</b>Use this map only for a module rated for 3.3 V supply and logic. Header order varies. If yours has BLK, lacks CS or has different markings, check its schematic first. Disconnect USB and isolate the pack before rewiring.</div>
-   <div><h3>Keep the two SCL and SDA pairs apart</h3><p>The TFT uses those names for SPI clock and pixels. Wire the GY-521 separately with SCL on D5, SDA on D4, VCC on SW+ and GND on common ground. It needs its own support once the OLED header is gone.</p></div>
+   <div><h3>Keep the two SCL and SDA pairs apart</h3><p>The TFT uses those names for SPI clock and pixels. Wire the GY-521 separately with SCL on D5, SDA on D4, VCC on SW+ and GND on common ground.</p></div>
+   <div><h3>Check the fit on your parts</h3><p>The 3D concept uses a <a href="https://techtonics.in/product/1-28-inch-round-display-module-gc9a01-7p-240x240-spi/">38 mm example</a>, short solder tails and separate sensor supports. The pack extends past the round display. Allow room for a new case, wiring and insulation.</p></div>
   </aside>
  </div>
  <div class="steps">
@@ -365,7 +460,7 @@ footer{padding:15px 0 0;border-top:1px solid var(--line);font-size:13px;justify-
   <a href="https://documentation.espressif.com/esp32-c6_datasheet_en.pdf#page=51">SPI2 limits</a>
   <a href="https://github.com/espressif/arduino-esp32/blob/3.3.12/libraries/SPI/src/SPI.cpp#L60-L118">Arduino pin remapping</a>
  </details>
- <footer><span>V2 concept · Electrical schematic only · Round module fit and performance unverified</span><a href="docs/hardware.md">Hardware guide ↗</a></footer>
+ <footer><span>V2 concept · Example geometry and wire routes · Round module fit and performance unverified</span><a href="docs/hardware.md">Hardware guide ↗</a></footer>
 </div>
 </main>
 <script>
@@ -389,7 +484,7 @@ if (location.hostname === 'wareabouts.github.io') {
   });
   byId('oledLinks').hidden = v2;
   byId('tftLinks').hidden = !v2;
-  if (!v2 && typeof window.drawSoon === 'function') window.drawSoon();
+  if (typeof window.displayAssembly === 'function') window.displayAssembly(v2);
  }
  tabs.forEach((tab,i)=>{
   tab.onclick = () => {
@@ -410,11 +505,24 @@ if (location.hostname === 'wareabouts.github.io') {
  document.querySelector('.studies').hidden = false;
 
  const info = byId('netInfo'), diagram = document.querySelector('.tftSketch');
+ const cell = document.querySelector('[data-trace="cell"]');
+ function roundMode(model){
+  byId('showRound').setAttribute('aria-pressed',model);
+  byId('showSchema').setAttribute('aria-pressed',!model);
+  byId('tftModel').hidden = cell.hidden = !model;
+  document.querySelector('.tftScroll').hidden = diagram.hidden = model;
+  if (!model && cell.getAttribute('aria-pressed') === 'true')
+   document.querySelector('[data-trace="all"]').click();
+  if (model && typeof window.drawSoon === 'function') window.drawSoon();
+ }
+ byId('showRound').onclick = () => roundMode(true);
+ byId('showSchema').onclick = () => roundMode(false);
  const hint = {
   all:info.textContent,
   spi:'Use five independent signals. The XIAO sends pixels on D10 and clock pulses on D9. D2 resets the display, D7 selects command or data and D3 selects the chip.',
   imu:'Keep SCL on D5 and SDA on D4 for the GY-521. Use switched power for the sensor and any I²C pull-ups so OFF removes their supply.',
   key:'The button grounds D8 when pressed. Slide A grounds D1 in ON. Use a pull-up on each input. Leave both OFF throws disconnected.',
+  cell:'The pack leads go directly to BAT+ and BAT− under the XIAO. D0 remains available for the optional voltage divider in V1. Check protection and polarity before connecting a cell.',
   power:'Wire XIAO 3V3 to B common and B ON to both VCC pins only after checking the combined current. The battery stays on BAT± so it can charge in either position.',
   clock:'D9 drives the display clock. Set this explicitly so SPI never drives the D8 action button. Avoid connecting this SCL to the tilt sensor.',
   data:'D10 drives display MOSI, sometimes labeled SDA, SDI or DIN. This connection only writes to the TFT, so MISO is unused.',
@@ -438,7 +546,27 @@ if (location.hostname === 'wareabouts.github.io') {
   }
   info.textContent = hint[name];
   diagram.scrollLeft = ['key','imu','power','all'].includes(name) ? 0 : diagram.scrollWidth;
+  if (typeof window.traceRound === 'function') window.traceRound(name,wires);
+  if (button.closest('tr') && byId('tftPick').getBoundingClientRect().bottom < 0)
+   byId('tftPick').scrollIntoView({block:'start'});
  };
+
+ // Keep the static schematic if a previewer blocks the 3D script.
+ window.enableRound = () => {
+  byId('tftModes').hidden = false;
+  roundMode(true);
+ };
+ const pack = byId('packVolts');
+ pack.oninput = () => {
+  const cv = Number(pack.value), input = (cv/100).toFixed(2), tap = (cv/200).toFixed(2);
+  const current = (Math.round(cv/4)/10).toFixed(1);
+  pack.setAttribute('aria-valuetext',input+' volts');
+  byId('batIn').textContent = 'BAT+ · '+input+' V';
+  byId('batMid').textContent = 'D0 / A0 · '+tap+' V';
+  byId('batValue').value = input+' V';
+  byId('batTest').textContent = 'Expect '+tap+' V at the junction. The divider adds '+current+' µA even in sleep.';
+ };
+ pack.oninput();
 
  const clocks = document.querySelectorAll('[data-mhz]');
  const budget = time => {
@@ -458,7 +586,9 @@ if (location.hostname === 'wareabouts.github.io') {
 </script>
 <script>
 'use strict';
-const data=/*SCENE*/;
+const oledData=/*SCENE*/;
+const roundData=/*ROUNDSCENE*/;
+let data=oledData,round=false,roundNet='all',roundWires=[];
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const cv=$('#model'),ctx=cv.getContext('2d');
 const nets=[
@@ -470,11 +600,26 @@ const nets=[
  ['GND','Ground','Shared return','One shared ground','Connect the second header post and the button return to XIAO GND. A ON shares the button’s grounded lug. Keep D6 clear of the GND post.','GND to GND'],
  ['KEY','Button','D8 · GPIO19','Normally open, active low','Use two flexible leads to D8 and GND. Hold for Apps. Tap to retry a fault. Each game has its own tap and double-tap actions. The printed pocket should take the force of every press.','Button to D8'],
  ['BAT','Battery','Direct to BAT ±','Charging works in either position','Pack + to BAT+, pack − to BAT−. Keep both paths clear of the slide switch. Use flexible leads with strain relief and a separate smooth divider over the OLED components. Never cut both leads together.','1S · 250 mAh · 4.2 V charger'],
+ ['SENSE','Pack volts','D0 · optional','Find the three divider pads','BAT+ sits underneath, nearer D5. In Rear, D0 is at the upper right, GND second from the right below. The inset shows connections only. Never join BAT+ directly to D0.','2 × 200 kΩ · 100 nF · D0 / A0'],
  ['USB','USB access','BOOT + RESET','Keep the right edge clear','Slide ON to upload over USB-C. The two small buttons let you recover a failed upload. With the cable in place, hold B, tap R and release B. Confirm button positions on your board before cutting the case.','Rear view · estimated centres']
 ];
-const initial=[-.34,-.62];
+const initial=[-.34,-.62],roundInitial=[-.32,-.91];
 let net='ALL',gap=7,turn=initial[0],tilt=initial[1],see=false,mode='3d',request=0,slideOn=false;
-const chosen=({net:s,label})=>net==='ALL'||net===s||net==='BAT'&&['POS','NEG'].includes(s)||(net==='KEY'||net==='WAKE')&&label==='Button return'||net==='WAKE'&&label==='A ON to ground';
+function chosen({net:s,label}){
+ if(round){
+  const trace=({SDA:'imu',SCL:'imu',WAKE:'key',KEY:'key',POS:'cell',NEG:'cell'})[s] || s.toLowerCase();
+  return roundNet==='all'||roundWires.includes(trace);
+ }
+ return net==='ALL'||net===s||net==='BAT'&&['POS','NEG'].includes(s)||
+   net==='SENSE'&&s==='POS'||(net==='KEY'||net==='WAKE')&&label==='Button return'||
+   net==='WAKE'&&label==='A ON to ground';
+}
+function traceRound(name,wires){
+ roundNet=name;roundWires=wires;
+ if(!round)return;
+ showPaths(name!=='all');
+ if(name!=='all' && Math.cos(tilt)<.1)setView('rear');
+}
 function showPaths(value){
  see=value;$('#xray').setAttribute('aria-pressed',see);drawSoon()
 }
@@ -485,13 +630,14 @@ function select(id){
  const len=data.routes.find(w=>w.label===info);
  const text=len?'≈ '+len.mm+' mm · '+(net==='KEY'?'signal only':net==='GND'?'module jumper':'modeled jumper'):info;
  $('#detail').innerHTML='<h3>'+name+'</h3><p>'+detail+'</p><span class="mono">'+text+'</span>';
+ if(id==='BAT'||id==='SENSE')$('#detail').insertAdjacentHTML('beforeend','<a href="Wiring.html#battery">See the voltage divider ↓</a>');
  $$('#circuits button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.net===id));
  if(id==='USB'||(id!=='ALL' && mode!=='side' && Math.cos(tilt)<.1)) setView('rear');
  drawSoon();
 }
 for(const [id,name,pins] of nets){
  const b=document.createElement('button');b.dataset.net=id;
- const shade=id==='ALL'?'conic-gradient(#08bfb5 25%,#f7b31c 0 50%,#ee6050 0 75%,#9766e6 0)':id==='USB'?'#00786b':'#'+data.colors[id==='BAT'?'POS':id];
+ const shade=id==='ALL'?'conic-gradient(#08bfb5 25%,#f7b31c 0 50%,#ee6050 0 75%,#9766e6 0)':id==='USB'||id==='SENSE'?'#00786b':'#'+data.colors[id==='BAT'?'POS':id];
  b.innerHTML='<i class="swatch" style="background:'+shade+'"></i><b>'+name+'</b><small>'+pins+'</small>';
  b.onclick=()=>select(id);$('#circuits').append(b)
 }
@@ -507,8 +653,11 @@ function switchState(on){
 $('#on').onclick=()=>switchState(true);$('#off').onclick=()=>switchState(false);
 function markView(){for(const b of $$('[data-view]'))b.setAttribute('aria-pressed',b.dataset.view===mode)}
 function setView(v){
- mode=v;[turn,tilt]=({rear:[0,0],side:[Math.PI/2,Math.PI/2],front:[Math.PI,Math.PI],'3d':initial})[v];
- if(mode==='front')select('ALL');
+ mode=v;[turn,tilt]=({rear:[0,0],side:[Math.PI/2,Math.PI/2],front:[Math.PI,Math.PI],'3d':round?roundInitial:initial})[v];
+ if(mode==='front'){
+   if(round)$('[data-trace="all"]').click();
+   else select('ALL');
+ }
  markView();drawSoon()
 }
 $$('[data-view]').forEach(b=>b.onclick=()=>setView(b.dataset.view));
@@ -530,7 +679,7 @@ function fitView(project,width,height){
    top=Math.min(top,y-r);bottom=Math.max(bottom,y+r);
  }
  for(const {points:a,layer,travel} of parts){
-   const dx=17+(slideOn?travel:0);
+   const dx=17+((round||slideOn)?travel:0);
    for(let i=0;i<a.length;i+=3)include(project(a[i]+dx,a[i+1]+23.5,a[i+2],layer));
  }
  for(const route of data.routes)for(const p of route.p)include(project(...p),route.r);
@@ -629,9 +778,11 @@ cv.onpointerup=cv.onpointercancel=cv.onlostpointercapture=e=>{
 
 // Decode the same mesh that goes to Blender. Flat shading and a software Z
 // buffer keep this local viewer usable even when GPU acceleration is off.
-const parts=[];
+const meshes=[[],[]],viewState=[];
+let parts=meshes[0];
 function decode(){
- const buffer=Uint8Array.from(atob('/*GLB*/'),v=>v.charCodeAt(0)).buffer,jsz=new DataView(buffer).getUint32(12,true);
+ const encoded=round?'/*ROUNDGLB*/':'/*GLB*/';
+ const buffer=Uint8Array.from(atob(encoded),v=>v.charCodeAt(0)).buffer,jsz=new DataView(buffer).getUint32(12,true);
  const doc=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,20,jsz)));
  for(const n of doc.nodes){
    if(n.extras.net)continue;
@@ -688,7 +839,7 @@ function draw(){
     }
  }
  for(const {points:a,color,layer,travel} of parts){
-   const dx=17+(slideOn?travel:0);
+   const dx=17+((round||slideOn)?travel:0);
    for(let i=0;i<a.length;i+=9){
      tri(screen(a[i]+dx,a[i+1]+23.5,a[i+2],layer),
          screen(a[i+3]+dx,a[i+4]+23.5,a[i+5],layer),
@@ -741,7 +892,7 @@ function draw(){
    ctx.fillStyle=col;ctx.textAlign='center';ctx.textBaseline='middle';ctx.scale(.01,.01);
    ctx.font=bold+' '+Math.round(100*size)+'px sans-serif';ctx.fillText(str,0,0);ctx.restore()
  }
- if(!see || !['BAT','WAKE','ALL','GND','VCC'].includes(net)){
+ if(!see || (!round && !['BAT','SENSE','WAKE','ALL','GND','VCC'].includes(net))){
  decal('XIAO',21.95,12.85,10.57,2,2.8,'#26383d');
  decal('ESP32-C6',21.95,15.38,10.57,2,1.39,'#425356');
  }
@@ -749,7 +900,11 @@ function draw(){
  decal('LP502030',21.25,31.92,8.41,1.45,1.63,'#477d99');
  decal('250 mAh',21.25,36.1,8.41,1.45,3.6,'#2a3945');
  decal('3.7 V    /    0.925 Wh',21.25,40.31,8.41,1.45,1.46,'#596c77');
- decal('128 × 128',17,20.63,-2.87,0,2.25,'#d4fff9',true);
+ if(round){
+   decal('128 × 128',17,20,-2.92,0,2.32,'#d4fff9',true);
+   decal('240 × 240',17,9,-2.92,0,1.36,'#f9ab56',true);
+   decal('GC9A01',6.05,17.8,.04,0,1.15,'#ebfcff');
+ } else decal('128 × 128',17,20.63,-2.87,0,2.25,'#d4fff9',true);
  if(see){
    ctx.lineCap='round';ctx.lineJoin='round';
    for(let [pts,col] of traces){
@@ -765,7 +920,127 @@ function draw(){
    if(x<0||x>=w||y<0||y>=h)return;
    labels.push([text,x/dpr,y/dpr,side||(x>w/2?1:-1)])
  }
- if(net==='ALL'){
+ function pin(text,pos,side,color){
+   const [x,y]=screen(...pos);
+   ctx.beginPath();ctx.arc(x,y,Math.max(6*dpr,.98*scale),0,Math.PI*2);
+   ctx.strokeStyle='#fff';ctx.lineWidth=4.6*dpr;ctx.stroke();
+   ctx.strokeStyle=color;ctx.lineWidth=2.7*dpr;ctx.stroke();
+   tag(text,pos,side);
+ }
+ // The divider has no verified mounting position. Keep its diagram at
+ // a legible scale and project only the leads onto the moving model.
+ function voltageInset(){
+   const widthPx=Math.min(324,width-14), heightPx=116;
+   const left=(width-widthPx)/2, middle=widthPx/2;
+   const pos='#c93042',tap='#00786b',gnd='#424b62';
+   const leads=[
+     ['BAT+ · under','BAT+',[...data.bats[0],7.25,2],-1,pos,25],
+     ['D0 / A0','D0',[...data.xpads.D0,8.45,2],1,tap,middle],
+     ['GND','GND',[...data.xpads.GND,8.45,2],1,gnd,widthPx-25]
+   ].map(([label,pad,point,side,col,x])=>{
+     const [sx,sy]=screen(...point);
+     return {label,pad,point,side,col,x,px:sx/dpr,py:sy/dpr};
+   });
+   const below=leads.every(({py})=>py+30<height-heightPx-7);
+   const above=leads.every(({py})=>py-30>heightPx+7);
+   const top=below?height-heightPx-7:7;
+   ctx.save();ctx.scale(dpr,dpr);
+   const path=(points,col,lineWidth)=>{
+     ctx.beginPath();
+     for(const [x,y] of points)ctx.lineTo(x,y);
+     ctx.lineWidth=lineWidth;ctx.strokeStyle=col;ctx.stroke();
+   };
+   const rect=(x,y,w,h,col,r=0)=>{
+     ctx.fillStyle=col;ctx.beginPath();
+     if(r&&ctx.roundRect)ctx.roundRect(x,y,w,h,r);
+     else ctx.rect(x,y,w,h);
+     ctx.fill();
+   };
+   const label=(str,x,y,col='#173b3b')=>{
+     ctx.fillStyle=col;ctx.font='600 12px -apple-system,sans-serif';
+     ctx.textBaseline='middle';ctx.textAlign='center';ctx.fillText(str,x,y);
+   };
+   ctx.lineCap='round';ctx.lineJoin='round';
+   if((below||above)&&leads.every(({px,py})=>px>0&&py>0&&px<width&&py<height)){
+     for(const {x,col,px,py} of leads){
+       const end=top+(below?0:heightPx);
+       const link=[[px,py],[left+x,end+(below?-9:9)],[left+x,end]];
+       path(link,'#ffffffed',5);path(link,col,2.6);
+     }
+     ctx.translate(left,top);
+     rect(-1,-1,widthPx+2,heightPx+2,'#9cbab5',11);
+     rect(0,0,widthPx,heightPx,'#fbfffe',10);
+     const bus=below?51:24,cap=below?86:55;
+     for(const {pad,col,x} of leads){
+       const edge=below?0:heightPx;
+       path([[x,edge],[x,bus]],col,3);
+       const center=x===middle;
+       label(pad,x+(center?17:x<middle?24:-23),below?14:heightPx-14,col);
+       ctx.beginPath();ctx.arc(x,bus,4,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();
+     }
+     const start=leads[0].x,end=leads[2].x,span=(middle-start)/2;
+     path([[start,bus],[start+span,bus]],pos,3);
+     path([[middle-span,bus],[middle+span,bus]],tap,3);
+     path([[end-span,bus],[end,bus]],gnd,3);
+     path([[middle,bus],[middle,cap],[middle+span,cap]],tap,3);
+     path([[end,bus],[end,cap],[end-span,cap]],gnd,3);
+     for(const [x,str] of [[middle-span,'R1 · 200 kΩ'],[middle+span,'R2 · 200 kΩ']]){
+       label(str,x,bus-15);
+       rect(x-21,bus-7,42,14,'#a6b8bd',3);
+       rect(x-15,bus-7,30,14,'#24333b',1);
+     }
+     rect(middle+span-14,cap-8,28,16,'#a6b8bd',2);
+     rect(middle+span-9,cap-8,18,16,'#d5a054',1);
+     label('C1 · 100 nF',middle+span,cap+18);
+     label('Circuit only',middle-span,cap-9);
+     label('Fit unverified',middle-span,cap+7,'#506466');
+   }else{
+     rect(width/2-114,height-34,228,26,'#fbfffe',7);
+     label('Choose Fit to see the divider',width/2,height-21);
+   }
+   ctx.restore();
+   for(const p of leads)pin(p.label,p.point,p.side,p.col);
+ }
+ if(round){
+   const display=(signal,name,side=-1)=>tag(name,[...data.tpads[signal],.44,0],side);
+   const xiao=(signal,side=1)=>tag(signal,[...data.xpads[signal],8.45,2],side);
+   const imu=(signal,side=-1)=>tag('GY · '+signal,[...data.ipads[signal],6.03,1],side);
+   const endpoints={clock:['SCL','D9'],data:['SDA','D10'],reset:['RES','D2'],dc:['DC','D7'],cs:['CS','D3']};
+   if(roundNet==='all'){
+     if(mode==='front'){
+       tag('Round TFT',[4.5,19,-2.91,0],1);
+       tag('128 px game',[25.67,27,-2.91,0],-1);
+     }else{
+       tag('TFT · SPI',[5,21,0,0],-1);tag('7 pads',[14.46,4.8,.44,0],-1);
+       tag('Slide ON',[6.9,-1,6.4,1.58],-1);tag('Button',[-1,20,7.2,1.58],-1);
+       tag('GY-521',[30.8,2.6,5.4,1],1);tag('USB-C',[35.5,14,10,2],1);
+       tag('LiPo',[4.35,37,8.3,1.45],-1);
+     }
+   }else if(roundNet==='spi'||endpoints[roundNet]){
+     for(const [signal,[name,pad]] of Object.entries(endpoints)){
+        if(roundNet==='spi'||roundNet===signal){
+           display(signal.toUpperCase(),'TFT · '+name);xiao(pad);
+        }
+     }
+   }else if(roundNet==='imu'){
+     imu('SCL');imu('SDA');xiao('D5');xiao('D4');
+   }else if(roundNet==='cell'){
+     tag('BAT+',[...data.bats[0],7.25,2],1);
+     tag('BAT−',[...data.bats[1],7.25,2],1);
+     tag('Pack',[1.35,28.4,6.7,1.45],-1);
+   }else if(roundNet==='key'){
+     tag('Button',[4.6,17.75,7.2,1.58],-1);xiao('D8');xiao('GND');xiao('D1');
+     tag('A common',[5.9,5.07,4.55,1.58],-1);tag('A ON',[8.4,5.07,4.55,1.58],-1);
+   }else{
+     if(roundWires.includes('vcc')){
+       tag('B common',[5.9,5.07,7.95,1.58],-1);tag('B ON',[8.4,5.07,7.95,1.58],-1);
+       display('VCC','TFT · VCC');imu('VCC',1);xiao('3V3');
+     }
+     if(roundWires.includes('gnd')){
+       display('GND','TFT · GND');imu('GND',1);xiao('GND');
+     }
+   }
+ }else if(net==='ALL'){
     if(mode==='front'){tag('OLED',[3.65,19,-2.9,0],1)}
     else if(mode==='side'){
       tag('Display',[4,40,-.4,0],-1);tag('IMU',[20,1,5.4,1],1);tag('USB-C',[35.7,15,10,2],1);tag('LiPo',[12,41,6,1.45],-1)
@@ -778,6 +1053,8 @@ function draw(){
     tag('BAT+',[...data.bats[0],7.25,2],1);
     tag('BAT−',[...data.bats[1],7.25,2],1);
     tag('Pack',[1.35,28.4,6.7,1.45],-1)
+ }else if(net==='SENSE'){
+    voltageInset();
  }else if(net==='WAKE'){
     tag('A common',[5.9,5.07,4.55,1.58],-1);tag('A ON',[8.4,5.07,4.55,1.58],-1);
     tag('D1 · GPIO1',[...data.xpads.D1,7.25,2],1);tag('GND',[...data.xpads.GND,8.45,2],1);
@@ -825,13 +1102,44 @@ function draw(){
 }
 function startViewer(){
  try{
-   parts.length=0;
-   decode();
-   select(net);
- }catch(e){fail(e)}
+   if(!parts.length)decode();
+   drawSoon();
+ }catch(e){parts.length=0;fail(e)}
+}
+// Reuse the same controls and renderer. Switching displays retains each
+// camera, including any manual zoom, pan and layer spacing.
+const oledAlt=cv.getAttribute('aria-label');
+function displayAssembly(v2){
+ if(round!==v2){
+   viewState[Number(round)]={gap,turn,tilt,see,mode,fitScale,zoom,panX,panY};
+   round=v2;
+   data=round?roundData:oledData;
+   parts=meshes[Number(round)];
+   const [a,b]=round?roundInitial:initial;
+   ({gap,turn,tilt,see,mode,fitScale,zoom,panX,panY}=viewState[Number(round)]||
+     {gap:7,turn:a,tilt:b,see:false,mode:'3d',fitScale:0,zoom:1,panX:0,panY:0});
+   $(round?'#tftModel':'#oledLayout').prepend($('#modelFrame'));
+   cv.setAttribute('aria-label',round?'Illustrative round TFT assembly with seven independent display pads, a GY-521, the XIAO and a LiPo. Select a pin from the table to trace its wire.':oledAlt);
+   $('#oledFallback').hidden=round;
+   $('#roundFallback').hidden=!round;
+   $('#modelSize').textContent=round?'Ø38 mm · example PCB':'34 × 47 mm PCB';
+   $('#spread').value=gap;$('#value').textContent=gap?'+'+gap+' mm':'Seated';
+   $('#xray').setAttribute('aria-pressed',see);
+   updateZoom();markView();
+ }
+ if(!round && location.hash==='#battery' && net!=='SENSE')select('SENSE');
+ startViewer();
 }
 $('#retry').onclick=startViewer;
-startViewer();
+$('#showPads').hidden=false;
+$('#showPads').onclick=()=>{
+ setView('rear');select('SENSE');
+ $('#modelFrame').scrollIntoView({block:'start'});
+ cv.focus({preventScroll:true});
+};
+select('ALL');
+window.enableRound();
+displayAssembly(location.hash==='#v2');
 if(window.ResizeObserver)new ResizeObserver(drawSoon).observe(cv);
 else window.addEventListener('resize',drawSoon);
 window.addEventListener('pageshow',()=>{if(parts.length)drawSoon()});

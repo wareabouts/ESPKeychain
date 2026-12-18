@@ -1,5 +1,7 @@
 # Add battery voltage to the menu
 
+[Find the three pads and preview the meter reading in the V1 wiring study](https://wareabouts.github.io/ESPKeychain/Wiring.html#battery)
+
 The stock XIAO ESP32-C6 charges a cell through its BAT pads. Those pads have no built-in path to the ADC on this board. The red LED gives charging status. The 3V3 pin is regulated, so measuring it cannot tell you how much charge remains. See [Seeed’s battery guide](https://wiki.seeedstudio.com/xiao_esp32c6_getting_started/#reading-battery-voltage) and [board schematic, sheet 4](https://files.seeedstudio.com/wiki/SeeedStudio-XIAO-ESP32C6/XIAO_ESP32_C6_v1.0_SCH_260114.pdf#page=4).
 
 With standard wiring, **N/A** in Apps means the sense input is disabled. It says nothing about whether the pack is attached or charged.

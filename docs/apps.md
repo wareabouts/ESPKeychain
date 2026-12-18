@@ -2,34 +2,36 @@
 
 **The prompt** — design a one-minute game that fits on a keyring. Tilt is your joystick. One physical button gives you a tap and a double-tap. You have 16,384 pixels, each either on or off. What would you keep on screen if moving every pixel cost you three frames?
 
-[Play with Ink](https://wareabouts.github.io/ESPKeychain/) · [Source](../examples/Ink.h) · [Input and drawing types](../firmware/ESPKeychain/Keychain.h) · [Launcher](../firmware/ESPKeychain/Launcher.h)
+[Play with Ink](https://wareabouts.github.io/ESPKeychain/) · [Source](../firmware/ESPKeychain/Ink.h) · [Input and drawing types](../firmware/ESPKeychain/Keychain.h) · [Launcher](../firmware/ESPKeychain/Launcher.h)
 
-## Put Ink on the device
+## Start with Ink
+
+Ink is already installed. Hold D8 for 0.7 seconds and release. From Sand, tap twice with a half-second pause between taps, then hold to open Ink. Draw a line, lift the pen with a tap and move across the page. Tap again to draw. A double-tap erases the page. Switch away and back to check that your drawing survived.
 
 An app is one instance of a C++ class derived from `keychain::Game`. It lives in RAM alongside the other apps. You build the entire sketch and upload it over USB. The launcher pauses inactive apps, remembers their clocks and reserves a long hold for navigation.
 
-1. Download the [project ZIP](https://github.com/wareabouts/ESPKeychain/archive/refs/heads/main.zip) and extract it. Copy [examples/Ink.h](../examples/Ink.h) into `firmware/ESPKeychain/`. Open `ESPKeychain.ino` there.
+## Add a seventh app
+
+1. Download the [sketch ZIP](https://wareabouts.github.io/ESPKeychain/firmware/ESPKeychain.zip), extract it and open `ESPKeychain.ino`. Keep all the files together. Add a tab named `Sight.h` in that folder and paste in the example below.
 2. Add the following just above `Sand sand;` in the sketch.
 
    ```cpp
-   #include "Ink.h"
-   Ink ink;
+   #include "Sight.h"
+   Sight sight;
    ```
 
-3. Add one line inside the existing `apps[]` array, after Labyrinth. The action label is a hint for a single tap. The first entry is the boot app. Use uppercase titles of up to 11 characters and hints of up to 12.
+3. Add one line at the end of the existing `apps[]` array, after Orbit. The action label is a hint for a single tap. The first entry is the boot app. Use uppercase titles of up to 11 characters and hints of up to 12.
 
    ```cpp
-   {ink, "INK", "PEN"},
+   {sight, "SIGHT", "SIZE"},
    ```
 
-4. Use Arduino IDE with **esp32 by Espressif Systems 3.3.12**, **XIAO_ESP32C6**, **USB CDC On Boot enabled** and default partitions. Slide ON and upload over USB-C. Keep the other files beside the sketch. If USB disappears, use the [recovery steps](hardware.md#usb-uploads-with-the-case-closed).
-5. From Sand, hold for 0.7 seconds and release. Tap twice **with a pause of half a second between taps**, then hold to open Ink. Draw a line, lift the pen with a tap and move across the page. Tap again to draw. A double-tap erases the page. Switch away and back to check that your drawing survived.
-
-The supplied Ink header and a three-app build were compiled for the C6. To turn Ink into a different game, give the file, class, instance and menu entry your own names.
+4. Use Arduino IDE with **esp32 by Espressif Systems 3.3.12**, **XIAO_ESP32C6**, **USB CDC On Boot enabled** and default partitions. Slide ON and upload over USB-C. If USB disappears, use the [recovery steps](hardware.md#usb-uploads-with-the-case-closed).
+5. Open Apps, advance to Sight with six spaced taps and hold to launch. For a second project, duplicate `Ink.h` with a different file, class, instance and title.
 
 ## The smallest useful loop
 
-Here is a second complete example. Register it the same way as Ink. Tilt aims a cursor, a tap toggles its size and a double-tap restores the small cursor.
+Tilt aims a cursor, a tap toggles its size and a double-tap restores the small cursor.
 
 ```cpp
 #pragma once
@@ -67,6 +69,9 @@ class Sight final : public keychain::Game {
 | `begin()` | Optional initialization on first launch. A return from the menu resumes the existing object. |
 | `update(f, s)` | Do one short step and return. The runtime reads the sensor, debounces D8, transfers changed pixels and handles sleep. |
 | `f.gravityX`, `f.gravityY` | Downhill vector in g, positive right and down on the glass. Flat is near zero. Try a ±0.04 g dead zone. Use Tests to see the axes. |
+| `f.accelX`, `f.accelY`, `f.accelZ` | GY-521 sensor axes in g. The launcher maps negative Y and negative X to downhill X and Y on the display. |
+| `f.gyroX`, `f.gyroY`, `f.gyroZ` | Angular rate in degrees per second on sensor axes. Override `bool needsGyro() const override { return true; }` to request gyro power. Wait for `f.gyroReady` before using the sample. |
+| `f.tapReleased` | Immediate short release. Use this alone for rapid fire. A quick pair generates two releases, the second also sets `doubleTap`. |
 | `f.deltaMs`, `f.nowMs` | Elapsed milliseconds and app-local time. Both exclude pauses. The first frame after resume has zero delta. Use unsigned subtraction across rollover. |
 | `f.singleTap` | Confirmed after the 320 ms double-tap window. Good for an action that cannot be undone. |
 | `f.doubleTap` | True on the second short release. It consumes both taps. |
@@ -75,6 +80,12 @@ class Sight final : public keychain::Game {
 
 A **700 ms hold** always opens the launcher. Do not bind it as an app action. A reset or full sleep discards in-memory state. The device starts in the first registered app again. The app’s own object is the right place to keep a score, board or canvas.
 
+## Saving records
+
+[Hunter](../firmware/ESPKeychain/Hunter.h) and [Orbit](../firmware/ESPKeychain/Orbit.h) call `reportScore(points)` once at the end of a run. [Labyrinth](../firmware/ESPKeychain/Labyrinth.h) calls `reportScore(milliseconds, zeroBasedBoard)` after reaching a flag. A zero value skips the entry. Keep drawing the result screen until the player chooses to continue. The launcher pauses the game, handles the three-letter wheel for qualifying results, and sends a redraw on return.
+
+The fifth app registration field selects a `Scores::Table`. Its default, `None`, leaves records disabled. To give a new game a separate table, extend [Scores.h](../firmware/ESPKeychain/Scores.h) with a distinct table identifier, page, ranking rule and versioned storage key. Keep the menu label and page count in sync. Reusing another game's key would mix their leaderboards. Simulate the flow and a failed write with [the score tests](../tests/scores.cpp).
+
 ## Drawing without stutter
 
 The origin is top left, with coordinates 0–127. `s.clear()` and `s.plot(x,y)` mark the 2,048-byte framebuffer dirty. [Pixel.h](../firmware/ESPKeychain/Pixel.h) adds `pixel::dot`, `pixel::fill` and uppercase `pixel::text`. Pass `false` as the final ink argument to erase. Direct byte access uses `s.pixels[(y / 8) * 128 + x]`, bit `y % 8`. Set `s.dirty = true` after raw writes.
@@ -82,7 +93,7 @@ The origin is top left, with coordinates 0–127. `s.clear()` and `s.plot(x,y)` 
 - **Spend the bus on motion.** The display driver compares the finished picture to its last copy. Clearing and redrawing the same walls in RAM is fine. Leave the screen untouched on idle frames. Updating four full-width eight-row strips took 12.87 ms on this board. At 60 updates/s that leaves about 3.8 ms for everything else.
 - **Use elapsed time.** Tilt refreshes roughly every 8 ms while the bus is free. Loop cadence varies. Ink accumulates 8 ms steps and caps catch-up at 64 ms. A slow frame should never teleport a ball through a wall.
 - **Share the hardware.** Avoid delays, blocking loops, direct Wire calls, raw button polling and separate sleep logic. Reserve USB input for `?` status and the opt-in benchmark. Wi-Fi is user-controlled. A future network app should check `hotspot::active()`, handle a disappearing peer and avoid blocking while it waits.
-- **Check the build size.** The menu with Wi-Fi takes about 76% of the default 1,310,720-byte app slot. The Arduino build summary reports your actual size. Use small bitmaps, keep large arrays off the call stack and check free heap in Tests with and without Wi-Fi.
+- **Check the build size.** The menu with Wi-Fi takes about 78% of the default 1,310,720-byte app slot. The Arduino build summary reports your actual size. Use small bitmaps, keep large arrays off the call stack and check free heap in Tests with and without Wi-Fi.
 
 [Labyrinth](../firmware/ESPKeychain/Labyrinth.h) demonstrates a cached maze and collision tests. [Sand](../firmware/ESPKeychain/Sand.h) shows a dense simulation. Try the [frame calculator](https://wareabouts.github.io/ESPKeychain/firmware/Benchmarks.html) to see how page count changes the budget.
 

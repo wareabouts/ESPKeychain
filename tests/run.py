@@ -44,7 +44,7 @@ def make_preview(frames, filename, interval):
 
 
 with tempfile.TemporaryDirectory() as tmp:
-    cases = ['runtime', 'sand', 'labyrinth', 'console', 'ink', 'hotspot', 'launcher']
+    cases = ['runtime', 'sand', 'labyrinth', 'console', 'ink', 'hotspot', 'launcher', 'jelly', 'arcade', 'scores']
     for name in cases:
         exe = Path(tmp) / name
         sources = [TESTS / (name + '.cpp')]
@@ -67,3 +67,14 @@ with tempfile.TemporaryDirectory() as tmp:
         if name == 'labyrinth' and '--preview' in sys.argv[1:]:
             make_preview(subprocess.check_output([exe, '--frames']), 'Labyrinth-preview.png', 32)
             make_preview(subprocess.check_output([exe, '--boards']), 'Labyrinth-boards.png', 1700)
+
+        if '--preview' in sys.argv[1:]:
+            if name == 'arcade':
+                make_preview(subprocess.check_output([exe, '--hunter']), 'Hunter-preview.png', 40)
+                make_preview(subprocess.check_output([exe, '--orbit']), 'Orbit-preview.png', 40)
+            if name == 'jelly':
+                make_preview(subprocess.check_output([exe, '--frames']), 'Jelly-preview.png', 32)
+            if name == 'scores':
+                make_preview(subprocess.check_output([exe, '--frames']), 'Scores-preview.png', 115)
+            if name == 'ink':
+                make_preview(subprocess.check_output([exe, '--frames']), 'Ink-preview.png', 42)

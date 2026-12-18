@@ -2,6 +2,10 @@
 #include "Keychain.h"
 #include "Sand.h"
 #include "Labyrinth.h"
+#include "Ink.h"
+#include "Jelly.h"
+#include "Hunter.h"
+#include "Orbit.h"
 #include "Launcher.h"
 #include "Console.h"
 #include "Benchmark.h"
@@ -9,14 +13,23 @@
 
 Sand sand;
 Labyrinth maze;
+Ink ink;
+Jelly jelly;
+Hunter hunter;
+Orbit orbit;
 Console services;
+Scores records;
 
 // The first entry starts on boot. Add your app here. See docs/apps.md.
 Launcher::App apps[] = {
   {sand, "SAND", "SCATTER", Launcher::Icon::Sand},
-  {maze, "LABYRINTH", "PRECISION", Launcher::Icon::Maze},
+  {maze, "LABYRINTH", "PRECISION", Launcher::Icon::Maze, Scores::Table::Maze},
+  {ink, "INK", "PEN", Launcher::Icon::Pen},
+  {jelly, "JELLY", "BOUNCE", Launcher::Icon::Jelly},
+  {hunter, "HUNTER", "FIRE", Launcher::Icon::Target, Scores::Table::Hunter},
+  {orbit, "ORBIT", "FIRE", Launcher::Icon::Ship, Scores::Table::Orbit},
 };
-Launcher game(apps, &services);
+Launcher game(apps, &services, &records);
 
 void setup() {
   keychain::start(game, benchmark::run);

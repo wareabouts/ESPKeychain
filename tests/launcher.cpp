@@ -3,6 +3,10 @@
 #include "Sand.h"
 #include "Labyrinth.h"
 #include "Launcher.h"
+#include "Ink.h"
+#include "Jelly.h"
+#include "Hunter.h"
+#include "Orbit.h"
 #include <cassert>
 #include <cstdio>
 
@@ -126,12 +130,35 @@ int main(int argc, char** argv) {
                         {maze,"LABYRINTH","PRECISION",Launcher::Icon::Maze}};
   Device d(apps,services);
   const bool preview = argc == 1 || strcmp(argv[1],"--check");
-  auto capture = [&] {
-    if (preview) fwrite(d.screen.pixels,1,sizeof d.screen.pixels,stdout);
-  };
+  if (preview) {
+    Scores scores;
+    Ink ink; Jelly jelly; Hunter hunter; Orbit orbit;
+    Launcher::App list[]={{sand,"SAND","SCATTER",Launcher::Icon::Sand},
+                          {maze,"LABYRINTH","PRECISION",Launcher::Icon::Maze},
+                          {ink,"INK","PEN",Launcher::Icon::Pen},
+                          {jelly,"JELLY","BOUNCE",Launcher::Icon::Jelly},
+                          {hunter,"HUNTER","FIRE",Launcher::Icon::Target},
+                          {orbit,"ORBIT","FIRE",Launcher::Icon::Ship}};
+    Launcher system(list,&services,&scores);
+    system.begin();
+    keychain::Frame f{};
+    f.longPress=true;
+    f.accelX=.537f; f.accelY=.291f; f.accelZ=.771f;
+    f.gravityX=-f.accelY; f.gravityY=-f.accelX;
+    f.gyroReady=true; f.gyroX=45.f; f.gyroY=-62.f; f.gyroZ=23.f;
+    for (int i=0; i<=9+int(menu::probeCount)-1; ++i) {
+      f.nowMs+=1000;
+      f.longPress=i==0 || i==9;
+      f.tapReleased=i>0 && i<9;
+      f.singleTap=i>9;
+      system.update(f,d.screen);
+      if (i==1 || i==3 || i==5) continue;
+      fwrite(d.screen.pixels,1,sizeof d.screen.pixels,stdout);
+    }
+    return 0;
+  }
 
   d.hold();
-  capture();
   const auto stock = d.screen;
   services.info.batteryMv=3952;
   d.step(500);
@@ -140,10 +167,8 @@ int main(int argc, char** argv) {
   d.step(500);
   assert(equal(stock,d.screen));
   d.tap();
-  capture();
   d.tap();
   assert(d.named("Wi-Fi") && !services.starts);
-  capture();
   const auto offline = d.screen;
   services.fail=true;
   d.hold();
@@ -163,7 +188,6 @@ int main(int argc, char** argv) {
   assert(equal(qr,d.screen) && services.codes==2);
   d.back();
   assert(d.named("Wi-Fi") && !services.stops && !equal(offline,d.screen));
-  capture();
   d.hold();
   d.tap();
   services.failStop=true;
@@ -180,16 +204,13 @@ int main(int argc, char** argv) {
 
   d.tap();
   assert(d.named("Diagnostics"));
-  capture();
   d.hold();
   const auto tilt = d.screen;
-  capture();
   d.f.gravityX=-.4f;
   d.step(50);
   assert(!equal(tilt,d.screen));
   for (unsigned i=1; i<menu::probeCount; ++i) {
     d.tap();
-    capture();
   }
   d.back();
   assert(d.named("Diagnostics"));

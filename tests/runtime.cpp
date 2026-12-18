@@ -64,12 +64,45 @@ void testSketch() {
   tap();
   hold();
   status("LABYRINTH");
+  for (const auto title : {"INK","JELLY","HUNTER","ORBIT"}) {
+    hold();
+    tap();
+    hold();
+    status(title);
+  }
+  hold();
+  tap();
+  status("Scores");
+  hold();
+  status("Scores");
+  tap();
+  tap();
+  status("Scores");
+  tap();
+  status("Wi-Fi");
+  for (int i=0;i<350;++i) loop();
+  tap();
+  status("Diagnostics");
+  hold();
+  assert(!Wire.gyroOn && !Wire.gyroReads);
+  auto nextProbe=[&] {
+    tap();
+    for (int i=0;i<420;++i) loop();
+  };
+  nextProbe(); // Accelerometer
+  assert(!Wire.gyroOn && !Wire.gyroReads);
+  nextProbe(); // Gyroscope
+  assert(Wire.gyroOn && Wire.gyroReads);
+  nextProbe(); // OLED pattern
+  assert(!Wire.gyroOn);
   board.slide(HIGH);
   for (int i = 0; i < 41; ++i) loop();
   assert(board.sleeping && board.isolated);
 }
 
 struct TestGame final : keychain::Game {
+  bool gyro = false;
+  bool needsGyro() const override { return gyro; }
   int starts = 0, frames = 0;
   int singles = 0, doubles = 0, holds = 0;
   keychain::Frame last{};
@@ -125,6 +158,17 @@ void testPowerAndInput() {
   ticks(2);
   assert(game.starts == 1 && game.last.wokeFromSlide && !game.last.deltaMs);
   assert(Wire.dataBytes == 2048 + 128);
+  assert(game.last.accelX==.25f && game.last.accelY==-.5f &&
+         game.last.accelZ==.828125f && !game.last.gyroReady);
+  game.gyro=true;
+  ticks(50);
+  assert(Wire.gyroOn && !game.last.gyroReady);
+  ticks(80);
+  assert(game.last.gyroReady && game.last.gyroX==1 &&
+         game.last.gyroY==-2 && game.last.gyroZ==100);
+  game.gyro=false;
+  ticks(10);
+  assert(!Wire.gyroOn && !game.last.gyroReady && game.last.gyroX==0);
 
   board.level[D8] = LOW;
   ticks(8);

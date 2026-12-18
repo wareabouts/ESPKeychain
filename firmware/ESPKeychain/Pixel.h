@@ -47,4 +47,7 @@ inline void text(Screen& s, int x, int y, const char* str, int scale = 1, bool i
           fill(s, x+i*scale, y+j*scale, scale, scale, ink);
   }
 }
+inline void center(Screen& s, int y, const char* word, int scale=1, bool ink=true) {
+  text(s, (128-(int(strlen(word))*6-1)*scale)/2, y, word, scale, ink);
+}
 }  // namespace pixel

@@ -1,5 +1,6 @@
 #pragma once
 #include "Pixel.h"
+#include <stdio.h>
 
 // Roll to the checkered flag. Tap for finer control, double-tap to retry.
 class Labyrinth final : public keychain::Game {
@@ -9,7 +10,7 @@ class Labyrinth final : public keychain::Game {
   struct Board {
     const char* name;
     Point start, goal;
-    Wall walls[10];  // Ordered endpoints of each rail's centerline.
+    Wall walls[11];  // Ordered endpoints of each rail's centerline.
     Point holes[9];  // Unused entries have x == 0.
   };
   static constexpr Board boards[] = {
@@ -35,13 +36,56 @@ class Labyrinth final : public keychain::Game {
      {{27,96,27,126}, {1,76,21,76}, {27,14,27,55}, {50,36,50,126}, {50,107,74,107},
       {74,57,74,107}, {74,57,98,57}, {98,57,98,85}, {74,36,126,36}},
      {{33,83}, {42,46}, {19,29}, {60,31}, {85,44}, {65,82}, {105,97}, {118,67}, {82,96}}},
+    {"CRANK", {13,113}, {112,70},
+     {{27,81,27,126}, {1,56,48,56}, {48,56,48,104}, {48,104,93,104},
+      {77,40,77,82}, {77,40,99,40}, {77,82,126,82}, {48,14,48,35}, {15,34,48,34}},
+     {{19,91}, {40,89}, {75,112}, {92,91}, {69,68}, {56,33}, {87,22}, {13,44}, {103,52}}},
+    {"QUAD", {112,30}, {113,108},
+     {{64,14,64,50}, {64,73,64,90}, {64,111,64,126}, {1,70,20,70}, {42,70,126,70},
+      {29,14,29,44}, {94,42,94,70}, {30,97,30,126}, {93,70,93,98}},
+     {{110,54}, {76,38}, {52,62}, {14,41}, {43,91}, {17,114}, {89,111}, {75,81}, {109,89}}},
+    {"SNAKE", {13,24}, {112,115},
+     {{1,36,99,36}, {29,58,126,58}, {1,80,99,80}, {29,102,126,102}, {28,36,28,44},
+      {58,50,58,58}, {78,80,78,88}, {40,94,40,102}, {76,14,76,22}, {55,102,55,112}},
+     {{45,28}, {84,49}, {10,53}, {40,66}, {91,72}, {54,88}, {118,92}, {80,118}, {35,118}}},
+    {"ORBIT", {62,71}, {113,26},
+     {{22,35,104,35}, {104,35,104,107}, {22,107,104,107}, {22,35,22,55}, {22,85,22,107},
+      {44,55,82,55}, {44,86,82,86}, {44,55,44,86}, {82,55,82,61}, {82,81,82,86}},
+     {{72,63}, {96,81}, {67,47}, {76,99}, {30,49}, {36,88}, {14,95}, {31,118}, {95,22}}},
+    {"BOWTIE", {13,113}, {113,113},
+     {{64,39,64,126}, {1,37,34,37}, {94,37,126,37}, {30,63,98,63},
+      {1,87,34,87}, {94,87,126,87}, {34,87,34,103}, {94,87,94,103}, {54,107,74,107}},
+     {{27,118}, {42,88}, {37,71}, {16,55}, {61,22}, {86,45}, {96,79}, {82,98}, {101,118}}},
+    {"ELBOW", {13,25}, {52,51},
+     {{1,38,66,38}, {66,38,66,84}, {66,84,103,84}, {103,84,103,107}, {91,61,126,61},
+      {91,36,91,61}, {40,62,40,126}, {17,62,40,62}, {17,62,17,97}, {40,105,78,105}},
+     {{35,22}, {74,34}, {83,54}, {94,69}, {118,93}, {94,107}, {65,97}, {48,84}, {18,110}}},
+    {"HARP", {13,25}, {114,114},
+     {{24,14,24,46}, {24,70,24,126}, {49,14,49,84}, {49,104,49,126},
+      {76,14,76,25}, {76,49,76,126}, {101,14,101,73}, {101,97,101,126},
+      {32,47,49,47}, {76,96,94,96}},
+     {{15,40}, {38,75}, {32,102}, {57,88}, {67,65}, {57,27}, {93,50}, {84,76}, {118,100}}},
+    {"RINGS", {30,53}, {98,86},
+     {{20,37,20,104}, {20,37,56,37}, {56,37,56,104}, {20,104,29,104},
+      {108,37,108,104}, {72,104,108,104}, {72,37,72,104}, {96,37,108,37},
+      {56,70,72,70}, {38,37,38,63}, {90,79,90,104}},
+     {{28,73}, {48,81}, {30,112}, {15,44}, {51,29}, {84,51}, {117,81}, {94,67}, {74,113}}},
+    {"STEPS", {13,24}, {12,114},
+     {{1,37,26,37}, {26,37,26,82}, {26,82,76,82}, {76,82,76,102}, {76,102,101,102},
+      {51,14,51,57}, {51,57,101,57}, {101,57,101,78}, {101,78,126,78}, {51,104,51,126}},
+     {{34,51}, {47,65}, {80,75}, {84,94}, {116,86}, {90,118}, {59,111}, {43,93}, {27,115}}},
+    {"SUMMIT", {63,114}, {64,26},
+     {{26,37,26,103}, {26,81,101,81}, {101,37,101,103}, {51,14,51,59}, {76,14,76,59},
+      {51,102,51,126}, {76,102,76,126}, {1,48,10,48}, {115,48,126,48},
+      {26,60,35,60}, {92,60,101,60}},
+     {{57,95}, {42,113}, {12,69}, {36,29}, {88,43}, {115,78}, {68,59}, {59,41}, {88,105}}},
   };
   static constexpr unsigned levels = sizeof boards / sizeof boards[0];
-  static_assert(levels < 10);
+  static_assert(levels < 100);
 
   enum class Phase { Intro, Ready, Rolling, Falling, Clear, Complete };
   Phase phase;
-  unsigned level, falls, elapsed, debt;
+  unsigned level, falls, elapsed, debt, attemptMs;
   bool slow, redraw;
   Screen backdrop;  // Static geometry is only drawn on level changes.
 
@@ -52,8 +96,22 @@ class Labyrinth final : public keychain::Game {
   static int mag(int n) { return n < 0 ? -n : n; }
   static int clamp(int n, int lo, int hi) { return n < lo ? lo : n > hi ? hi : n; }
 
+  // Three pairs of opposite spots on a four-pixel sphere. Rotate each
+  // diameter around the axis perpendicular to actual travel after collisions.
+  // A midpoint update preserves length without trig or a square root.
+  struct Diameter {
+    float x, y, z;
+    void rotate(int dx, int dy) {
+      const float mid = (64*z - 8*(dx*x+dy*y)) / (64 + dx*dx + dy*dy);
+      x += dx * mid * .25f;
+      y += dy * mid * .25f;
+      z = 2*mid - z;
+    }
+  } spot[3];
+
   void enter(Phase next) {
     phase = next;
+    if (next == Phase::Rolling) attemptMs = 0;
     elapsed = debt = 0;
     redraw = true;
   }
@@ -62,6 +120,9 @@ class Labyrinth final : public keychain::Game {
     x = p.x*unit;
     y = p.y*unit;
     vx = vy = 0;
+    spot[0] = {0,0,1};
+    spot[1] = {.707107f,.707107f,0};
+    spot[2] = {-.707107f,.707107f,0};
     enter(next);
   }
 
@@ -108,6 +169,7 @@ class Labyrinth final : public keychain::Game {
   }
 
   void roll(float gx, float gy) {
+    const int previousX = pixelAt(x), previousY = pixelAt(y);
     vx = accelerate(vx, gx);
     vy = accelerate(vy, gy);
     // Approximate the speed without a floating-point square root on the C6.
@@ -135,7 +197,15 @@ class Labyrinth final : public keychain::Game {
         return place(hole, Phase::Falling);
       }
     }
-    if (near(board.goal, 7*unit)) place(board.goal, Phase::Clear);
+    if (near(board.goal, 7*unit)) {
+      reportScore(attemptMs, level);
+      return place(board.goal, level+1 == levels ? Phase::Complete : Phase::Clear);
+    }
+    const int dx = pixelAt(x)-previousX, dy = pixelAt(y)-previousY;
+    if (dx || dy) {
+      for (auto& mark : spot) mark.rotate(dx,dy);
+      redraw = true;
+    }
   }
 
   static void pit(Screen& s, int px, int py) {
@@ -155,16 +225,28 @@ class Labyrinth final : public keychain::Game {
         if (!((i+j) & 1)) pixel::fill(s, px-4+2*i, py-7+2*j, 2, 2);
   }
 
-  static void ball(Screen& s, int px, int py, int radius) {
+  void ball(Screen& s, int px, int py, int radius) const {
     if (radius <= 0) return;
     for (int j = -radius-1; j <= radius+1; ++j)
       for (int i = -radius-1; i <= radius+1; ++i) {
         const int r = i*i + j*j;
         if (r <= (radius+1)*(radius+1)+2) pixel::dot(s, px+i, py+j, r <= radius*radius+2);
       }
-    if (radius == 4) {
-      for (int i = 0; i <= 3; ++i) pixel::dot(s, px+i, py+3-i, false);
-      pixel::dot(s, px-2, py-2, false);
+    if (radius != 4) return;
+    for (const auto& mark : spot) {
+      // The far spot is hidden. Foreshorten the visible one at the rim.
+      const float front = mark.z < 0 ? -mark.z : mark.z;
+      if (front < .16f) continue;
+      const float scale = mark.z < 0 ? -3.5f : 3.5f;
+      const int cx = int(px + scale*mark.x + .5f);
+      const int cy = int(py + scale*mark.y + .5f);
+      pixel::dot(s,cx,cy,false);
+      if (front > .7f) {
+        pixel::dot(s,cx-1,cy,false);
+        pixel::dot(s,cx+1,cy,false);
+        pixel::dot(s,cx,cy-1,false);
+        pixel::dot(s,cx,cy+1,false);
+      }
     }
   }
 
@@ -192,10 +274,11 @@ class Labyrinth final : public keychain::Game {
       pit(s,p.x,p.y);
     }
     flag(s, board.goal.x, board.goal.y);
-    char id[] = {char('1'+level), '/', char('0'+levels), 0};
-    pixel::fill(s, 0, 0, 23, 11);
-    pixel::text(s, 3, 2, id, 1, false);
-    pixel::text(s, 27, 2, board.name);
+    const char id[] = {char('0'+(level+1)/10), char('0'+(level+1)%10), '/',
+                       char('0'+levels/10), char('0'+levels%10), 0};
+    pixel::fill(s, 0, 0, 33, 11);
+    pixel::text(s, 2, 2, id, 1, false);
+    pixel::text(s, 36, 2, board.name);
     pixel::text(s, 107, 2, "X");
   }
 
@@ -214,13 +297,18 @@ class Labyrinth final : public keychain::Game {
       pixel::text(s, 36, 68, "TILT TO FLAG");
       center(s, 80, "TAP FOR SLOW");
       center(s, 90, "DOUBLE TAP RETRY");
-    } else if (clear) {
-      center(s, 68, "NEXT");
-      center(s, 80, boards[level+1].name, 2);
     } else {
+      char time[22];
+      snprintf(time,sizeof time,"%u.%03u S",attemptMs/1000,attemptMs%1000);
+      if (clear) {
+        center(s, 65, time);
+        center(s, 76, "NEXT");
+        return center(s, 85, boards[level+1].name, 2);
+      }
       char total[] = {'F','A','L','L','S',' ',char('0'+falls/10),char('0'+falls%10),0};
       center(s, 69, falls ? total : "PERFECT RUN!");
-      center(s, 86, "TAP TO REPLAY");
+      center(s, 80, time);
+      center(s, 90, "TAP TO REPLAY");
     }
   }
 
@@ -236,8 +324,8 @@ class Labyrinth final : public keychain::Game {
     const int px = pixelAt(x), py = pixelAt(y);
     if (phase == Phase::Falling) {
       ball(screen, px, py, 4-int(elapsed/64));
-      pixel::fill(screen, 25, 0, 46, 11, false);
-      pixel::text(screen, 27, 2, "FELL IN");
+      pixel::fill(screen, 34, 0, 38, 11, false);
+      pixel::text(screen, 36, 2, "FELL!");
     } else if (phase != Phase::Clear && phase != Phase::Complete) {
       ball(screen, px, py, 4);
       if (phase == Phase::Ready) {
@@ -292,14 +380,14 @@ class Labyrinth final : public keychain::Game {
         redraw |= before/64 != elapsed/64;
         if (elapsed >= 640) place(board.start, Phase::Ready);
       } else {
-        const int lastX = pixelAt(x), lastY = pixelAt(y);
+        // Count real play time even when the physics catch-up cap is hit.
+        // The launcher excludes time spent paused or entering initials.
+        attemptMs = f.deltaMs > UINT32_MAX-attemptMs ? UINT32_MAX : attemptMs+f.deltaMs;
         debt += dt;
         while (debt >= 8) {
           debt -= 8;
           roll(f.gravityX, f.gravityY);
         }
-        if (phase == Phase::Clear && level+1 == levels) enter(Phase::Complete);
-        redraw |= pixelAt(x) != lastX || pixelAt(y) != lastY;
       }
     }
     if (redraw || f.redraw) draw(screen);

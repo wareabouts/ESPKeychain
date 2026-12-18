@@ -174,6 +174,7 @@ Result startMotion() {
   const uint8_t settings[][2] = {
       {0x6B, 0x08},  // Awake, internal oscillator, temperature off.
       {0x6C, 0x07},  // All accelerometer axes on, gyros in standby.
+      {0x1B, 0x00},  // ±250 degrees/s, 131 counts per degree/s.
       {0x1C, 0x00},  // ±2 g, self-test off.
       {0x1A, 0x04},  // 21 Hz accelerometer low-pass filter.
   };
@@ -206,15 +207,29 @@ Result begin() {
   return checked(motion);
 }
 
-Result readTilt(int16_t& x, int16_t& y, int16_t& z) {
+static Result readAxes(uint8_t reg, int16_t& x, int16_t& y, int16_t& z) {
   if (!mpu) return checked(Result::Motion);
   uint8_t sample[6];
-  const Result result = readRegisters(mpu, 0x3B, sample, sizeof(sample));
+  const Result result = readRegisters(mpu, reg, sample, sizeof(sample));
   if (result != Result::Ok) return result;
   x = axis(sample);
   y = axis(sample + 2);
   z = axis(sample + 4);
   return Result::Ok;
+}
+
+Result readTilt(int16_t& x, int16_t& y, int16_t& z) {
+  return readAxes(0x3B, x, y, z);
+}
+
+Result enableGyro(bool enabled) {
+  if (!mpu) return checked(Result::Motion);
+  const uint8_t standby = enabled ? 0 : 7;
+  return writeBlock(mpu, 0x6C, &standby, 1, Result::Motion);
+}
+
+Result readGyro(int16_t& x, int16_t& y, int16_t& z) {
+  return readAxes(0x43, x, y, z);
 }
 
 Result setPanel(bool on) {

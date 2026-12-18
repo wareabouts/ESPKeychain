@@ -6,7 +6,8 @@ struct FakeWire {
   bool startFails = false, running = false, pending = false;
   int starts = 0, ends = 0, dataBytes = 0, cutAfter = 0;
   int transfers = 0, busBytes = 0, tiltReads = 0;
-  bool panelOn = false;
+  bool panelOn = false, gyroOn = false;
+  int gyroReads=0;
   int panelCommands = 0;
   size_t capacity = 128;
   uint8_t ram[2048] = {};
@@ -46,6 +47,10 @@ struct FakeWire {
     assert(tx.size() <= capacity);
     if (target != oled && target != mpu) return 2;
     pending = !stop;
+    if (target==mpu && tx.size()==2 && tx[0]==0x6c) {
+      assert(tx[1]==0 || tx[1]==7);
+      gyroOn=tx[1]==0;
+    }
     if (target == oled && !tx.empty()) {
       ++transfers;
       busBytes += 1 + int(tx.size());  // Include the I2C slave address.
@@ -77,7 +82,11 @@ struct FakeWire {
     assert(pending && stop && addr == mpu && tx.size() == 1);
     pending = false;
     if (tx[0] == 0x75) rx = {id};
-    else {
+    else if (tx[0]==0x43) {
+      assert(gyroOn);
+      ++gyroReads;
+      rx={0,131, 0xfe,0xfa, 0x33,0x2c};  // +1, -2, +100 degrees/s
+    } else {
       assert(tx[0] == 0x3b);
       ++tiltReads;
       rx = {0x10, 0, 0xe0, 0, 0x35, 0};  // X +0.25 g, Y -0.5 g

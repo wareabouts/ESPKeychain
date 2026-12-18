@@ -13,6 +13,9 @@ struct Frame {
   float gravityX, gravityY;      // Screen right and down in g. Flat is near zero.
   bool longPress, tapReleased;  // Menu events. A hold consumes its release.
   bool redraw;                  // Restore the current scene without restarting.
+  float accelX, accelY, accelZ;  // Sensor axes in g, including support at rest.
+  float gyroX, gyroY, gyroZ;     // Angular velocity in degrees/s when enabled.
+  bool gyroReady;
 };
 
 struct Screen {
@@ -36,11 +39,23 @@ struct Screen {
 // Only update() is required. Keep it short and return each frame.
 // All hardware work runs on the same thread, outside game callbacks.
 struct Game {
+  struct Score { uint32_t value; uint8_t category; };
   virtual void begin() {}
   virtual void update(const Frame& frame, Screen& screen) = 0;
   virtual bool needsModules() const { return true; }
+  virtual bool needsGyro() const { return false; }
   virtual const char* name() const { return ""; }
   virtual ~Game() = default;
+
+  Score takeScore() {
+    const Score result = pending;
+    pending = {};
+    return result;
+  }
+ protected:
+  void reportScore(uint32_t value, uint8_t category=0) { pending = {value, category}; }
+ private:
+  Score pending{};
 };
 
 void start(Game& game, void (*diagnostic)() = nullptr);

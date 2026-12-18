@@ -82,7 +82,7 @@ Verify actual polarity using a voltmeter. Keep the plug through testing. For a h
 
 Open [ESPKeychain.ino](../firmware/ESPKeychain/ESPKeychain.ino) inside its folder in Arduino IDE. If using the [ZIP](../firmware/ESPKeychain.zip), unzip first and keep the source files together. The sketch targets **XIAO_ESP32C6** with Arduino-ESP32 3.3.12 and the ESP-IDF 5.5 EXT1 API. It uses the board package’s built-in Wire library. The OLED and motion drivers are included.
 
-For the first USB test, replace `Launcher game(apps, &services);` with `SleepCheck game;` in the main tab. [SleepCheck](../firmware/ESPKeychain/SleepCheck.h) uses the built-in LED and leaves the I²C pins inactive. The OLED stays blank. If the existing firmware is unknown, first flash the bare XIAO over USB with no external wires. After this upload an open D1 will put it to sleep. Unplug USB before connecting pole A, then set ON and power up again. Use USB alone for the following tests.
+For the first USB test, replace `Launcher game(apps, &services, &records);` with `SleepCheck game;` in the main tab. [SleepCheck](../firmware/ESPKeychain/SleepCheck.h) uses the built-in LED and leaves the I²C pins inactive. The OLED stays blank. If the existing firmware is unknown, first flash the bare XIAO over USB with no external wires. After this upload an open D1 will put it to sleep. Unplug USB before connecting pole A, then set ON and power up again. Use USB alone for the following tests.
 
 - **ON** should blink the user LED. Holding the D8 key speeds it up. At 115200 baud the USB serial monitor reports the boot source and key state. No monitor is required.
 - **OFF** should stop the blink and remove the USB port after sleep entry. Check cold startup in OFF too. Test the switch with the actual contacts connected for this step.
@@ -90,9 +90,23 @@ For the first USB test, replace `Launcher game(apps, &services);` with `SleepChe
 
 ### Play Sand and check direction
 
-With both modules connected, restore `Launcher game(apps, &services);`, slide ON and upload again. Hold the screen facing you with the shared posts at the top. Lower the right edge, then the bottom edge, and make sure the grains follow. Try the other two edges, press D8 to scatter, then check OFF and ON while the grains are moving. A full sleep starts a fresh game. Try a second upload with the game running before closing the case.
+With both modules connected, restore `Launcher game(apps, &services, &records);`, slide ON and upload again. Hold the screen facing you with the shared posts at the top. Lower the right edge, then the bottom edge, and make sure the grains follow. Try the other two edges, press D8 to scatter, then check OFF and ON while the grains are moving. A full sleep starts a fresh game. Try a second upload with the game running before closing the case.
 
 The mapping assumes a standard GY-521 mounted chip-side toward the glass as shown in the model. With a [±2 g MPU-6050](https://cdn.sparkfun.com/assets/a/4/6/8/e/MPU_6050.pdf#page=13), the default downhill vector is (−Y, −X) divided by 16,384. Board variants and panel scans can differ. To correct the entire display, use `displayQuarterTurns` (clockwise 0–3) or `mirrorX` in [Devices.h](../firmware/ESPKeychain/Devices.h). If only the motion is reversed, swap or negate the corresponding gravity assignments in [Keychain.cpp](../firmware/ESPKeychain/Keychain.cpp) once for all games. A wrapped panel image may require a different `displayOffset`. Upload and repeat the two edge checks.
+
+### Check both motion sensors
+
+Hold to open the menu, tap through to **Tests** and hold again. The first three pages answer different questions.
+
+| Page | Try it | What moves |
+|---|---|---|
+| Live tilt | Lower the right edge, then the bottom | The dot moves downhill in screen coordinates, just as it does in games. |
+| Accelerometer | Rest the console on the table and then raise an edge | The dot shows X and Y. The vertical marker shows Z. The three sensor axes read in g, including gravity at rest. |
+| Gyroscope | Twist the console, then hold the angle | The dot and Z marker show angular rate in degrees per second. Expect small offsets at rest. |
+
+The [MPU-6050 register map](https://sites.units.it/carrato/didatt/ES_web/part_1a/doc/peripherals/accelerometer-gyro_MPU6050/MPU-6000-Register-Map1.pdf) defines separate accelerometer and gyro registers. The firmware waits 100 ms after waking the gyro, reads the ±250°/s range and returns it to standby on exit. The game tilt always comes from the accelerometer.
+
+For a battery reading, see the [optional divider and pad locations](https://wareabouts.github.io/ESPKeychain/Wiring.html#battery). The voltage readout defaults to N/A until you fit the circuit and enable the [firmware option](battery.md).
 
 ## Troubleshooting
 
@@ -144,7 +158,7 @@ Open [Wiring.html](../Wiring.html) directly in a browser. The full model is embe
 
 The viewer and fit sheet share the geometry in [design/build.py](../design/build.py). Edit the `.html.in` templates in `design/` and rebuild to update both the top-level pages and the offline copies in `design/`.
 
-In Blender, import [ESPKeychain.glb](../ESPKeychain.glb) as glTF 2.0. The nodes are separate parts and wires in metres. Use a millimetre display scale. The viewer adds labels and stretches the wires for inspection. Set **Layer spacing** to **Seated** for nominal geometry. Check the clearances on your own hardware.
+In Blender, import [ESPKeychain.glb](../ESPKeychain.glb) or the [round TFT concept](../ESPKeychain-round.glb) as glTF 2.0. The nodes are separate parts and wires in metres. Use a millimetre display scale. The viewer adds labels and stretches the wires for inspection. Set **Layer spacing** to **Seated** for nominal geometry. Check the clearances on your own hardware.
 
 Rebuild with Python 3.9+ and its standard library. No third-party packages or remote viewer scripts are required.
 
@@ -153,6 +167,6 @@ python3 -B design/build.py
 python3 -B design/check_clearances.py
 ```
 
-The checker tests straight wire segments and rectangular component envelopes, excluding intended joints. It lists nominal close approaches under 0.25 mm. It cannot account for real bend radii, solder fillets, slack, all small components, thermal effects, cell growth, or manufacturing tolerances. Recheck actual clearances at the bench.
+The checker tests straight wire segments and rectangular component envelopes, excluding intended joints and the circular TFT faces. The optional divider is an illustrative circuit outside the fit model. It lists nominal close approaches under 0.25 mm. It cannot account for real bend radii, solder fillets, slack, all small components, thermal effects, cell growth, or manufacturing tolerances. Recheck actual clearances at the bench.
 
-Run `python3 -B tests/run.py` with a C++17 compiler to test the firmware against simulated pins, time, I²C devices and sleep, and to check both games and the launcher. Automated tilt trajectories solve all six boards at both speeds. Add `--preview` to capture the animated previews from the C++ framebuffers. Run `python3 -B design/build.py` after changing the firmware to refresh the downloadable ZIP. These checks do not build a target binary or validate the physical board, screen orientation, power consumption or USB enumeration.
+Run `python3 -B tests/run.py` with a C++17 compiler to test the firmware against simulated pins, time, I²C devices and sleep, and to check all six apps, the score tables and the launcher. Automated tilt trajectories solve all 16 boards at both speeds. Add `--preview` to capture the animated previews from the C++ framebuffers. Run `python3 -B design/build.py` after changing the firmware to refresh the downloadable ZIP. These checks do not build a target binary or validate the physical board, screen orientation, power consumption or USB enumeration.

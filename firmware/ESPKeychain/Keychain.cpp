@@ -25,6 +25,8 @@ Screen screen;
 Frame frame;
 bool started, busStarted, sampledOn, rawButton, firstFrame;
 bool tapPending, consumed;
+bool gyroOn;
+uint32_t gyroStarted;
 uint32_t pressedAt, releasedAt;
 void (*runDiagnostic)();
 uint8_t matched;
@@ -195,6 +197,7 @@ void play() {
     Wire.setTimeOut(20);
     const Result result = devices::begin();
     if (result != Result::Ok) return deviceFault(result);
+    gyroOn = frame.gyroReady = false;
     screen.dirty = true;  // Restore the current game image after a module reset.
   }
   if (!powered()) return;
@@ -218,8 +221,28 @@ void renderFrame() {
     lastTilt = sampleTime;
     // Glass facing you, posts at the top. Accelerometers measure support
     // force, so negate the axes to obtain the downhill vector. Range +/-2 g.
-    frame.gravityX = -float(y) / 16384.0f;
-    frame.gravityY = -float(x) / 16384.0f;
+    frame.accelX = float(x) / 16384.0f;
+    frame.accelY = float(y) / 16384.0f;
+    frame.accelZ = float(z) / 16384.0f;
+    frame.gravityX = -frame.accelY;
+    frame.gravityY = -frame.accelX;
+    const bool enabled = game->needsGyro();
+    if (enabled != gyroOn) {
+      const Result result = devices::enableGyro(enabled);
+      if (result != Result::Ok) return deviceFault(result);
+      gyroOn = enabled;
+      gyroStarted = sampleTime;
+      frame.gyroReady = false;
+      frame.gyroX = frame.gyroY = frame.gyroZ = 0;
+    }
+    if (gyroOn && sampleTime - gyroStarted >= 100) {
+      const Result result = devices::readGyro(x,y,z);
+      if (result != Result::Ok) return deviceFault(result);
+      frame.gyroX = x/131.f;
+      frame.gyroY = y/131.f;
+      frame.gyroZ = z/131.f;
+      frame.gyroReady = true;
+    }
   }
   if (!powered()) return;
   const uint32_t now = millis();

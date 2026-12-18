@@ -1,5 +1,5 @@
 #pragma once
-#include "MenuArt.h"
+#include "Scores.h"
 
 // The sketch owns both the registered app array and the app instances.
 // Holding D8 belongs to the launcher. A release following a hold cannot
@@ -12,19 +12,26 @@ class Launcher final : public keychain::Game {
     const char* title;
     const char* action;
     Icon icon = Icon::App;
+    Scores::Table table = Scores::Table::None;
     bool started = false;
     uint32_t elapsed = 0;
   };
 
-  template<size_t N> explicit Launcher(App (&list)[N], MenuServices* services = nullptr)
-      : apps(list), count(N), services(services) {
+  template<size_t N> explicit Launcher(App (&list)[N], MenuServices* services = nullptr, Scores* scores = nullptr)
+      : apps(list), count(N), services(services), scores(scores) {
     static_assert(N > 0, "The launcher needs at least one app");
   }
 
+  bool needsGyro() const override {
+    return view==View::Test ? probe==menu::gyroProbe :
+           view==View::Play && apps[active].game.needsGyro();
+  }
+
   const char* name() const override {
+    if (view==View::Scores || (cursor==count && scores)) return "Scores";
     if (view == View::Play) return apps[active].title;
     if (cursor < count) return "Games";
-    return cursor == count ? "Wi-Fi" : "Diagnostics";
+    return cursor == wifiIndex() ? "Wi-Fi" : "Diagnostics";
   }
 
   void begin() override {
@@ -47,7 +54,14 @@ class Launcher final : public keychain::Game {
       f.singleTap = f.doubleTap = f.longPress = false;
     }
 
-    if (view == View::Play) {
+    if (view == View::Scores) {
+      if (f.held || f.released || f.redraw) lastAction=f.nowMs;
+      const auto action=scores->state==Scores::State::Browse && f.nowMs-lastAction>=120000u
+          ? Scores::Result::Menu : scores->update(f,screen);
+      if (action==Scores::Result::Stay) return;
+      if (action==Scores::Result::Menu) return open(View::Tabs,f,screen);
+      resume(f,screen);
+    } else if (view == View::Play) {
       if (f.longPress) {
         cursor = active;
         screen.panelOn = true;
@@ -73,15 +87,24 @@ class Launcher final : public keychain::Game {
     app.elapsed += f.deltaMs;
     f.nowMs = app.elapsed;
     app.game.update(f, screen);
+    const auto score = app.game.takeScore();
+    if (score.value && scores && scores->offer(app.table,score,frame.nowMs)) {
+      cursor = active;
+      screen.panelOn = true;
+      view = View::Scores;
+      if (scores->state==Scores::State::ReadError) scores->draw(screen);
+    }
   }
 
  private:
-  enum class View { Play, Tabs, QR, Credentials, Test };
+  enum class View { Play, Tabs, QR, Credentials, Test, Scores };
   using Wifi = MenuServices::Wifi;
   using Status = MenuServices::Status;
   App* const apps;
   const unsigned count;
   MenuServices* const services;
+  Scores* const scores;
+  unsigned wifiIndex() const { return count + (scores ? 1 : 0); }
   unsigned active = 0, cursor = 0, probe = 0;
   View view = View::Play;
   bool ignoreUntilUp = false;
@@ -101,10 +124,9 @@ class Launcher final : public keychain::Game {
     startApp();
     view = View::Play;
     ignoreUntilUp = f.held;
-    const float gx = f.gravityX, gy = f.gravityY;
-    f = {};
-    f.gravityX = gx;
-    f.gravityY = gy;
+    f.deltaMs=0;
+    f.held=f.released=f.pressed=f.singleTap=f.doubleTap=false;
+    f.longPress=f.tapReleased=f.wokeFromSlide=false;
     f.redraw = true;
     screen.clear();
   }
@@ -119,7 +141,13 @@ class Launcher final : public keychain::Game {
 
   void navigate(const keychain::Frame& f, keychain::Screen& screen) {
     if (f.longPress) {
-      if (view == View::Tabs && cursor > count) {
+      if (view == View::Tabs && cursor==count && scores) {
+        scores->browse();
+        view = View::Scores;
+        ignoreUntilUp = f.held;
+        return scores->draw(screen);
+      }
+      if (view == View::Tabs && cursor > wifiIndex()) {
         probe = 0;
         return open(View::Test, f, screen);
       }
@@ -140,7 +168,7 @@ class Launcher final : public keychain::Game {
     // Updating the cursor immediately permits tap-then-hold. Defer detail
     // changes until singleTap, so double-tap never exposes the password.
     if (view == View::Tabs && f.tapReleased) {
-      cursor = (cursor+1) % (count+2);
+      cursor = (cursor+1) % (wifiIndex()+2);
       return open(View::Tabs, f, screen);
     }
     if (f.singleTap && view != View::Tabs) {
@@ -157,7 +185,7 @@ class Launcher final : public keychain::Game {
       const uint32_t held = f.nowMs-lastAction;
       amount = held >= keychain::holdMs ? 124 : unsigned(held*124/keychain::holdMs);
     }
-    const unsigned interval = view == View::Test && !probe ? 50 : 500;
+    const unsigned interval = view == View::Test && probe<=menu::gyroProbe ? 50 : 500;
     const bool timed = f.nowMs-lastPaint >= interval;
     if (amount == progress && !f.redraw && !timed) return;
     progress = amount;
@@ -184,7 +212,7 @@ class Launcher final : public keychain::Game {
     } else if (view == View::Credentials) {
       menu::credentials(screen, info);
     } else {
-      menu::tabs(screen, cursor < count ? 0 : cursor == count ? 1 : 2);
+      menu::tabs(screen, cursor < count ? 0 : cursor-count+1, scores!=nullptr);
       if (cursor < count) {
         const unsigned first = cursor - cursor%2;
         for (unsigned i=first; i<count && i<first+2; ++i) {
@@ -192,7 +220,19 @@ class Launcher final : public keychain::Game {
           menu::row(screen, i-first, app.icon, app.title, app.action, i==cursor);
         }
         menu::gestures(screen, "NEXT", "SELECT");
-      } else if (cursor == count) {
+        if (count>2) {
+          const int pages=(count+1)/2;
+          for (int i=0; i<pages; ++i)
+            pixel::fill(screen,64-4*pages+8*i,108,6,i==int(first/2) ? 3 : 1);
+        }
+      } else if (cursor == count && scores) {
+        menu::bold(screen,27,38,"HIGH SCORES");
+        menu::center(screen,56,"HUNTER / ORBIT");
+        menu::center(screen,69,"TOP FIVE");
+        pixel::fill(screen,9,83,110,1);
+        menu::center(screen,93,"16 LABYRINTH TIMES");
+        menu::gestures(screen,"NEXT","OPEN");
+      } else if (cursor == wifiIndex()) {
         menu::connect(screen, info, services != nullptr);
       } else {
         menu::tests(screen, info);

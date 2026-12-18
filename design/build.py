@@ -268,6 +268,86 @@ wire('Pack negative to BAT−','NEG',[(cx,27.33,5.08,1.45),(.53,26.28,4.22,1.45)
      (*bats[1],XIAO_Z,2)],.39)
 
 
+def round_scene():
+    """Independent concept model. The OLED stack and printable case stay intact."""
+    global groups, routes, colors, bounds
+    stored = groups, routes, colors, bounds
+    # Keep the same XIAO, motion sensor, controls and cell so the two
+    # studies compare directly. The TFT lacks the OLED's shared posts.
+    groups = {key:g for key,g in groups.items() if not key.startswith(('01 ', '03 ', 'Header'))}
+    routes = [r for r in routes if not r['label'].startswith('Header')]
+    bounds = [b for b in bounds if not b[0].startswith(('01 ', '03 '))]
+    colors = dict(colors, CLOCK='7358bf', DATA='2168bd', RESET='c07812', DC='b4447a', CS='007866')
+    try:
+        return draw_round()
+    finally:
+        groups, routes, colors, bounds = stored
+
+
+def draw_round():
+    # Illustrative 38 mm carrier, 32.5 mm active circle and short solder tails.
+    # Read signal names on the real PCB before routing. Order differs by vendor.
+    part('01   GC9A01   /   38 mm example carrier',0)
+    disk(17,20,-1.2,19,1.2,'174d7d',96)
+    disk(17,20,-2.82,17.9,1.62,'101c26',96)
+    ring(17,20,-2.84,17.43,17.73,'8ca7ad',True,96)
+    disk(17,20,-2.89,16.256,.07,'102830',96)
+    # Reference graphics show the central square and available outer ring.
+    part('01   Display test pattern   /   128 px center',0)
+    radius=16.256
+    edge=radius*128/240
+    for i in range(60):
+        a=2*pi*i/60
+        def point(r):
+            return (17+cos(a)*r,20+sin(a)*r,-2.91)
+        rod(point(15.28),point(13.95 if i%5 == 0 else 14.7),
+            .145 if i%5 == 0 else .072,'f9ab56' if i%5 == 0 else '42a894',6)
+    for sign in (-1,1):
+        rod((17-edge,20+sign*edge,-2.92),(17+edge,20+sign*edge,-2.92),.1,'7fc9c0',6)
+        rod((17+sign*edge,20-edge,-2.92),(17+sign*edge,20+edge,-2.92),.1,'7fc9c0',6)
+    part('01   Seven solder pads   /   illustrative order',0)
+    names=['GND','VCC','CLOCK','DATA','RESET','DC','CS']
+    tft={k:(round(17+PITCH*(i-3),3),4.8) for i,k in enumerate(names)}
+    for x,y in tft.values():
+        disk(x,y,0,.92,.06,brass)
+        disk(x,y,.06,.55,.38,steel)
+    for i in range(5):
+        cap(8.3+i*3.4,26.2,0,1.8,.9,.65,'e3bc73' if i%2 else chip)
+    box(13.2,32.2,0,7.6,4.35,.37,'bb813e',.32)
+    box(12.6,31.1,.35,8.8,1.6,.86,black,.16)
+    part('03   GY-521   /   separate supports',.5)
+    for x in (12.1,31.16):
+        box(x,9.7,0,.9,2.3,IMU_Z,'9fcec7',.2)
+    part('02   GY-521   /   independent solder points',1)
+    for sig in ITAGS[:4]:
+        x,y=Ipads[sig]
+        disk(x,y,IMU_Z,.42,IMU_T,steel)
+        disk(x,y,GT,.61,.63,steel)
+    # Join switched power and ground at the IMU pads. Keep the buses isolated.
+    for net in ('GND','VCC'):
+        x,y=tft[net]
+        via=3.4 if net=='GND' else 2.4
+        wire('TFT '+net+' to GY-521 '+net,net,[(x,y,.44,0),(x,y,via,0),
+             (*Ipads[net],via,1),(*Ipads[net],IMU_Z,1)],.24)
+    # Bottom edge of XIAO, crossing below the IMU. Data and clock run
+    # together. DC passes over them on a different insulated wire plane.
+    for net,pin,z,bend in [('CLOCK','D9',.94,8),('DATA','D10',.94,8),('DC','D7',1.76,6)]:
+        x,y=tft[net]
+        a,b=Xpads[pin]
+        wire('TFT '+net+' to '+pin,net,[(x,y,.44,0),(x,y,z,0),(x,bend,z,0),
+             (a,bend+abs(a-x),z,0),(a,b,z,0),(a,b,XIAO_Z,2)],.22)
+    # Top edge of XIAO. Route around the free edge of the IMU. Leave
+    # the USB-C receptacle, RESET/BOOT and D0 battery tap clear.
+    for net,pin,via,z in [('CS','D3',-.6,6.18),('RESET','D2',-1.7,7.11)]:
+        x,y=tft[net]
+        a,b=Xpads[pin]
+        wire('TFT '+net+' to '+pin,net,[(x,y,.44,0),(x,y,1.03,0),(x,via,1.03,0),
+             (x,via,z,1),(a,via,z,1),(a,2.4,z,1),(a,4.17,XT+.61,2),
+             (a,b,XT+.61,2),(a,b,XT,2)],.22)
+    return make_glb(), dict(bats=bats,xpads=Xpads,ipads=Ipads,tpads=tft,
+                            routes=routes,colors=colors), bounds
+
+
 def make_glb():
     # glTF uses metres, +Y up. Model on XZ with the display facing down.
     doc=dict(asset=dict(version='2.0',generator='ESPKeychain / design/build.py'),
@@ -325,6 +405,8 @@ if __name__=='__main__':
     bundle_firmware()
     glb=make_glb()
     (OUT/'ESPKeychain.glb').write_bytes(glb)
+    round_glb,round_data,_=round_scene()
+    (OUT/'ESPKeychain-round.glb').write_bytes(round_glb)
     scene=dict(xiao=[X,Y,21,17.8],gyro=GY,cell=CELL,key=BTN,slide=SW,xpads=Xpads,ipads=Ipads,
                bats=bats,service=SERVICE,routes=routes,colors=colors)
     images = OUT/'docs'/'images'
@@ -335,6 +417,8 @@ if __name__=='__main__':
         if target=='Fit-check.html':
             html=html.replace('/*SHEET*/',render(scene))
         else:
+            html=html.replace('/*ROUNDSCENE*/',json.dumps(round_data,ensure_ascii=False,separators=(',',':')))
+            html=html.replace('/*ROUNDGLB*/',base64.b64encode(round_glb).decode())
             for token, name in [('PREVIEW','Sand-preview'),('GAMES','Games'),('MAZE','Labyrinth-preview')]:
                 preview = (OUT/'firmware'/(name+'.png')).read_bytes()
                 html=html.replace(f'/*{token}*/',base64.b64encode(preview).decode())
