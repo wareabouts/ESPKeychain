@@ -1,14 +1,14 @@
 """Check nominal clearances in the assembled model. Run python3 design/check_clearances.py.
 
-Wire segments are capsules. Boards and rectangular components use bounding boxes.
-Rounded corners are conservatively square. Decorative traces, cylindrical details,
-case features, solder fillets, tolerances, spare lead length and bend radii are
+Sampled wire bends and bare leads use capsules. Component bodies and splices
+use conservative bounding boxes. Traces, unmodeled solder, case features,
+tolerances, spare lead length and real-world wire bend limits are
 outside this test. Always check real parts with an unpowered dry fit.
 """
 from itertools import combinations
 from math import dist, hypot
 
-from build import bounds, routes, sub, mul, vadd, round_scene
+from build import bounds, routes, leads, sub, mul, vadd, round_scene
 
 
 def dot(a, b):
@@ -42,41 +42,76 @@ def gap(a, b, c, d, nearest, radius):
     return dist(p, nearest(p, c, d)) - radius, p
 
 
-def segments(route):
+def segments(route, joint=None):
     path = [p[:3] for p in route["p"]]
+    if joint:
+        # Trim only the common splice where two conductors intentionally meet.
+        if path[-1] == joint:
+            path.reverse()
+        while len(path) > 1 and dist(path[1],joint) < .6:
+            path.pop(0)
+        if len(path) < 2:
+            return []
+        path[0] = vadd(joint, mul(sub(path[1],joint), .6/dist(path[1],joint)))
     return list(zip(path, path[1:]))
 
 
 def wire_pairs():
-    for first, second in combinations(routes, 2):
+    for first, second in combinations(routes+leads, 2):
         if (first["label"].startswith("Header") and first["net"] == second["net"]
                 and first["p"][0][:2] == second["p"][0][:2]):
             continue  # Intentional soldered joint on each of the four header pins.
+        joint = None
+        if first["net"] == second["net"]:
+            joint = next((p[:3] for p in (first["p"][0], first["p"][-1])
+                          if p in (second["p"][0], second["p"][-1])), None)
         radius = first["r"] + second["r"]
-        clearance, point = min(gap(a, b, c, d, on_line, radius)
-                               for a, b in segments(first) for c, d in segments(second))
-        yield clearance, point, first["label"], second["label"]
+        # Most pairs are too far apart to need the distance solver.
+        best = None
+        other = segments(second, joint)
+        for a, b in segments(first, joint):
+            lo = [min(x, y)-radius-.25 for x, y in zip(a, b)]
+            hi = [max(x, y)+radius+.25 for x, y in zip(a, b)]
+            for c, d in other:
+                if any(min(u, v)>y or max(u, v)<x for u, v, x, y in zip(c, d, lo, hi)):
+                    continue
+                value = gap(a, b, c, d, on_line, radius)
+                if best is None or value < best:
+                    best = value
+        if best:
+            yield *best, first["label"], second["label"]
 
 
 def wire_boxes():
-    for route in routes:
+    for route in routes+leads:
         label = route["label"]
         path = segments(route)
         for name, lo, hi in bounds:
             if label.startswith("Header") and name.startswith(("01", "02")):
                 continue  # These pins pass through the OLED and IMU bores.
-            for i, (a, b) in enumerate(path):
-                # Permit the first and last segments to meet their terminals.
-                if i == 0 and dist(a, project(a, lo, hi)) < 1e-5:
-                    continue
-                if i == len(path) - 1 and dist(b, project(b, lo, hi)) < 1e-5:
-                    continue
+            # Allow contact at a terminal until the insulation first clears
+            # it. Continue testing the rest of the curve for re-entry.
+            start, stop = 0, len(path)
+            def distance(p):
+                return dist(p, project(p, lo, hi))
+            if distance(path[0][0]) < 1e-5:
+                while start < stop and distance(path[start][0]) < route["r"]:
+                    start += 1
+            if distance(path[-1][1]) < 1e-5:
+                while stop > start and distance(path[stop-1][1]) < route["r"]:
+                    stop -= 1
+            for a, b in path[start:stop]:
                 # A segment cannot collide beyond its own expanded bounds.
                 margin = route["r"] + .25
                 if any(min(u, v) > y + margin or max(u, v) < x - margin
                        for u, v, x, y in zip(a, b, lo, hi)):
                     continue
                 clearance, point = gap(a, b, lo, hi, project, route["r"])
+                # Avoid flagging the sample exactly where a lead leaves its
+                # own terminal. Still report every overlap after that exit.
+                if clearance >= 0 and ((start and dist(point, path[start][0]) < 1e-6)
+                                       or (stop<len(path) and dist(point, path[stop-1][1]) < 1e-6)):
+                    continue
                 yield clearance, point, label, name
 
 
@@ -108,7 +143,8 @@ def check(results):
 def check_study(name):
     print(name)
     pairs = list(wire_pairs())
-    print(f"Minimum separate wire gap {min(pairs)[0]:.3f} mm")
+    if pairs and min(pairs)[0] < .25:
+        print(f"Minimum wire or lead gap outside joints {min(pairs)[0]:.3f} mm")
     print("Measure gaps below 0.25 mm during a dry fit. Coordinates use the V1 rear PCB origin in mm.")
     count = check(pairs) + check(wire_boxes()) + check(box_pairs())
     print(f"{count} modeled overlaps. Verify all close fits on actual parts.")

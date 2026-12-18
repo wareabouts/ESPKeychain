@@ -7,6 +7,7 @@
 #include "Jelly.h"
 #include "Hunter.h"
 #include "Orbit.h"
+#include "Racing.h"
 #include "Launcher.h"
 #include "Console.h"
 #include "Benchmark.h"
@@ -18,6 +19,7 @@ Ink ink;
 Jelly jelly;
 Hunter hunter;
 Orbit orbit;
+Racing racing;
 Console services;
 Scores records;
 
@@ -29,6 +31,7 @@ Launcher::App apps[] = {
   {jelly, "JELLY", "BOUNCE", Launcher::Icon::Jelly},
   {hunter, "HUNTER", "FIRE", Launcher::Icon::Target, Scores::Table::Hunter},
   {orbit, "ORBIT", "FIRE", Launcher::Icon::Ship, Scores::Table::Orbit},
+  {racing, "RACING", "PAUSE", Launcher::Icon::Car, Scores::Table::Racing},
 };
 Launcher game(apps, &services, &records);
 

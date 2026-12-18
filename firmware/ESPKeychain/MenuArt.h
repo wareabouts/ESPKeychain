@@ -14,7 +14,7 @@ using pixel::text;
 using keychain::Screen;
 using Status = MenuServices::Status;
 using Wifi = MenuServices::Wifi;
-enum class Icon { App, Sand, Maze, Pen, Jelly, Target, Ship, Apps, Cup, Signal, Gear, Qr, Info, Stop,
+enum class Icon { App, Sand, Maze, Pen, Jelly, Target, Ship, Car, Apps, Cup, Signal, Gear, Qr, Info, Stop,
                   Tilt, Accel, Gyro, Oled, Battery, Chip, Radios };
 enum class Ring { Home, Apps, Best, Boards, Wifi, Settings };
 
@@ -99,7 +99,8 @@ constexpr unsigned countFor(Ring ring, unsigned appCount, bool hasScores) {
   switch (ring) {
     case Ring::Home: return hasScores ? 4 : 3;
     case Ring::Apps: return appCount;
-    case Ring::Best: case Ring::Wifi: return 3;
+    case Ring::Best: return 4;
+    case Ring::Wifi: return 3;
     case Ring::Boards: return boardPages;
     case Ring::Settings: return probeCount;
   }
@@ -115,6 +116,7 @@ inline void icon(Screen& s, Icon which, int x, int y, bool ink) {
     {0x0000,0x00f8,0x03fe,0x07fe,0x0cff,0x0dff,0x1d77,0x1f77,0x1fff,0x0f9e,0x0ffe,0x07fc,0x0000}, // Jelly
     {0x0040,0x01f0,0x075c,0x0444,0x0c06,0x0842,0x1eef,0x0842,0x0c06,0x0444,0x075c,0x01f0,0x0040}, // Target
     {0x0040,0x00e0,0x00e0,0x01f0,0x01b0,0x07bc,0x17fd,0x1fff,0x1df7,0x1111,0x064c,0x064c,0x0040}, // Ship
+    {0x0000,0x03f8,0x060c,0x0404,0x1c07,0x0ffe,0x1fff,0x1399,0x1fff,0x0ffe,0x0c06,0x0c06,0x0000}, // Car
     {0x0f1e,0x1f3e,0x1f3e,0x1f3e,0x1e3c,0x0000,0x0000,0x0f1e,0x1f3e,0x1f3e,0x1f3e,0x1e3c,0x0000}, // Apps
     {0x07fc,0x07fc,0x1dfd,0x15fd,0x17fd,0x1bfb,0x0ffe,0x01f0,0x00e0,0x00e0,0x01f0,0x07fc,0x07fc}, // Cup
     {0x0000,0x03f8,0x0ffe,0x1c07,0x13f9,0x07fc,0x0c06,0x01f0,0x03b8,0x0000,0x00e0,0x00e0,0x0000}, // Signal
@@ -229,7 +231,7 @@ void dial(Screen& s, Ring ring, unsigned selected, const Status& info, const App
   };
   static constexpr Choice best[] = {
     {Icon::Target,"HUNTER","TOP FIVE"}, {Icon::Ship,"ORBIT","TOP FIVE"},
-    {Icon::Maze,"LABYRINTH","TIMES"}
+    {Icon::Maze,"LABYRINTH","TIMES"}, {Icon::Car,"RACING","TIMES"}
   };
   static constexpr Choice boards[] = {
     {Icon::App,"1-4","BOARDS"}, {Icon::App,"5-8","BOARDS"},
@@ -245,6 +247,7 @@ void dial(Screen& s, Ring ring, unsigned selected, const Status& info, const App
   };
   static_assert(sizeof settings/sizeof settings[0] == probeCount);
   static_assert(sizeof boards/sizeof boards[0] == boardPages);
+  static_assert(sizeof best/sizeof best[0] == countFor(Ring::Best,0,true));
 
   const Choice* choices = nullptr;
   const char* heading = "MENU";

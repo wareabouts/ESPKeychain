@@ -2,7 +2,7 @@
 
 **What can you make with 128 × 128 pixels, one button and gravity?**
 
-A pocket-sized game platform built around a Seeed Studio XIAO ESP32-C6. Tilt it to pour sand, roll a marble, draw, squish a drop of jelly, line up a bullseye or pilot a starfighter. Add your own app with a C++ class and one entry in the launcher.
+A pocket-sized game platform built around a Seeed Studio XIAO ESP32-C6. Tilt it to pour sand, roll a marble, draw, squish a drop of jelly, line up a bullseye, pilot a starfighter or take a hairpin at speed. Add your own app with a C++ class and one entry in the launcher.
 
 [**Try Ink in your browser**](https://wareabouts.github.io/ESPKeychain/) · [**Make an app**](docs/apps.md) · [**Explore the wiring**](https://wareabouts.github.io/ESPKeychain/Wiring.html) · [**Download the sketch**](https://wareabouts.github.io/ESPKeychain/firmware/ESPKeychain.zip)
 
@@ -20,7 +20,7 @@ A pocket-sized game platform built around a Seeed Studio XIAO ESP32-C6. Tilt it 
 
 Slide ON to start Sand. **Hold the button for 0.7 seconds**, then release. **Tilt toward an icon and tap to select.** The four directions are Apps ↑, Best →, Wi-Fi ↓ and Settings ←. Tilt again on the next ring to pick any game, record table, Wi-Fi action or diagnostic. Lay it flat to keep the last selection. Double-tap to step back one level. From the first ring, double-tap resumes your game.
 
-To reach Orbit from Sand, hold and release, tilt up and tap Apps, then tilt toward the upper left and tap Orbit. A press locks the highlighted icon while the console waits 320 ms for a possible second tap.
+To reach Racing from Sand, hold and release, tilt up and tap Apps, then tilt toward the upper left and tap Racing. A press locks the highlighted icon while the console waits 320 ms for a possible second tap.
 
 | Screen | Tap | Double-tap |
 |---|---|---|
@@ -30,23 +30,26 @@ To reach Orbit from Sand, hold and release, tilt up and tap Apps, then tilt towa
 | Jelly | Bounce away from the wall | Recenter the drop |
 | Hunter | Start, fire at the crosshairs or retry | Two shots during play |
 | Orbit | Start, fire, enter the next wave or retry | Two shots during play |
+| Racing | Start, pause, resume or retry | Restart the race |
 | Menu rings | Select the highlighted icon | Go up one level or resume from the main ring |
 | Scoreboard | Next table in the group | Back to the selection ring |
 | Diagnostic | Next instrument | Back to Settings |
 
-All six apps keep their place while you switch apps. Slide OFF puts the XIAO to sleep and disconnects the battery divider, screen and sensor. Wake or reset starts fresh. USB charging stays available.
+All seven apps keep their place while you switch apps. Slide OFF puts the XIAO to sleep and disconnects the battery divider, screen and sensor. Wake or reset starts fresh. USB charging stays available.
 
 **[Labyrinth](firmware/Labyrinth-boards.png)** has 16 courses. The markings on the marble rotate as you roll it. The clock starts when the ball is released and resets on each attempt. In **Hunter**, take on 32 moving targets across Ridge, Tide and Moon. Each stage lasts 20 seconds. A hit scores 10, 20 or 30 by stage, with 10 extra for the center. In **Orbit**, tilt left and right through eight waves. Watch for diving enemies and finish quickly for bonus points. Both shooters fire on each short release.
 
+**[Racing](firmware/ESPKeychain/Racing.h)** puts you behind the wheel for three laps against three rivals. Tilt left or right to steer, forward for gas and back to brake. The **G** and **B** bars at bottom right show your input. Your car is the hollow diamond on the upper-right map. The dots mark your rivals.
+
 ### Leave your initials
 
-| Enter a record | Explore the rings |
-|:---:|:---:|
-| ![Arrow pointing at letters on a tilt wheel](firmware/Scores-preview.png) | ![Tilt rings for apps, records, Wi-Fi and diagnostics](firmware/Games.png) |
+| Racing | Enter a record | Explore the rings |
+|:---:|:---:|:---:|
+| ![Driving with a live minimap and gas and brake bars](firmware/Racing-preview.png) | ![Arrow pointing at letters on a tilt wheel](firmware/Scores-preview.png) | ![Tilt rings for apps, records, Wi-Fi and diagnostics](firmware/Games.png) |
 
 **Tilt toward a letter and tap.** The arrow holds its position when you lay the screen flat. Pause briefly between letters. Double-tap to undo, or double-tap with no letters to return to Apps. The third confirmed letter saves the record. Tap to return to the game.
 
-**Best** keeps the top five positive scores for each shooter and the fastest successful attempt on each Labyrinth board. Tilt to choose a game. For Labyrinth, choose a group of four boards. Names and records are stored locally in flash and survive sleep and reset. Erasing all flash removes them. A failed write keeps the entry on screen for another attempt.
+**Best** keeps the top five positive scores for each shooter, the five quickest three-lap times in Racing and the fastest successful attempt on each Labyrinth board. Tilt to choose a game. For Labyrinth, choose a group of four boards. Names and records are stored locally in flash and survive sleep and reset. Erasing all flash removes them. A failed write keeps the entry on screen for another attempt.
 
 ### Connections
 
@@ -54,7 +57,7 @@ All six apps keep their place while you switch apps. Slide OFF puts the XIAO to 
 
 ## Make something
 
-Try the bundled [Ink](firmware/ESPKeychain/Ink.h), a tiny tilt sketchbook. Tap to lift the pen, draw a second shape, then double-tap to clear. The [app guide](docs/apps.md) walks through adding a seventh app, drawing pixels, reading motion and getting the timing right.
+Try the bundled [Ink](firmware/ESPKeychain/Ink.h), a tiny tilt sketchbook. Tap to lift the pen, draw a second shape, then double-tap to clear. The [app guide](docs/apps.md) walks through adding your own app, drawing pixels, reading motion and getting the timing right.
 
 **A first challenge** — make a game someone can understand in one tilt and finish in a minute. Keep the background still and let a handful of moving pixels do the work. The [hardware benchmarks](https://wareabouts.github.io/ESPKeychain/firmware/Benchmarks.html) measure a 32 × 32 OLED write at 4.02 ms and a full rewrite at 51.31 ms.
 
@@ -70,13 +73,13 @@ Try the bundled [Ink](firmware/ESPKeychain/Ink.h), a tiny tilt sketchbook. Tap t
 | 1 | Protected 1S 3.7 V LiPo | Prototype size LP502030, 250 mAh. Check 4.2 V charge, charge current and radio peak load |
 | 1 set | Insulated hookup wire, flexible leads, insulation, spacers and strain relief | Use a USB-C data cable for uploads |
 | Optional | [Printed case](case/README.md), four M2 × 10 mm screws and keyring | First-fit design. Check the actual stack before printing |
-| 1 set | Two 200 kΩ 1% resistors, one 1 kΩ resistor, one 100 nF ceramic capacitor and an insulated support | [Switched meter on D0 and rail discharge for D1](docs/battery.md). [Inspect in 3D](https://wareabouts.github.io/ESPKeychain/Wiring.html#battery) |
+| 1 set | Three ¼ W axial resistors (2 × 220 kΩ at 1%, 1 × 1 kΩ), a 100 nF radial ceramic capacitor and insulation | [Switched meter on D0 and rail discharge for D1](docs/battery.md). [Inspect in 3D](https://wareabouts.github.io/ESPKeychain/Wiring.html#parts) |
 
 ## Build the OLED version
 
 [![Assembled rear and separated layers from the wiring study](docs/images/stack.png)](https://wareabouts.github.io/ESPKeychain/Wiring.html)
 
-*Rear views from the wiring model. The four parts below the switch make up the sensing and discharge circuit. The right view shows the shared display and sensor posts. The battery sits over an insulating divider.*
+*Rear views from the wiring model. The three blue resistors and yellow capacitor below the switch form the sensing and discharge circuit. The right view shows the shared display and sensor posts. The [case model](https://wareabouts.github.io/ESPKeychain/case/Preview.html) shows the insulating divider under the battery.*
 
 1. Read the [wiring and pack checks](docs/hardware.md). Start on USB with the pack isolated. Leave EN free. Keep USB-C, BOOT and RESET reachable.
 2. Wire D4 to SDA, D5 to SCL, D8 to the button and D1 to the switched module supply. Verify [the meter midpoint](docs/battery.md#first-upload-and-meter-checks) before connecting D0. Follow the [rear wiring diagram](docs/images/wiring.svg) for both power rails and the two switch poles.

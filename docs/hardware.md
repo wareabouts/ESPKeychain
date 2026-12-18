@@ -23,17 +23,17 @@ Only the first four GY-521 holes use the OLED posts. The XIAO sits on its own le
 
 | Connection | Destination | Approximate routed length |
 |---|---|---|
-| Shared SCL | D5 / GPIO23 | 7 mm |
-| Shared SDA | D4 / GPIO22 | 7 mm |
-| Shared GND | XIAO GND | 26.5 mm |
-| XIAO 3V3 | B ON | 29 mm |
-| B common | Shared VCC and D1 / GPIO1 | 12 + 26 mm |
-| B OFF | R3 (1 kΩ) | 7 mm |
-| BAT+ | R1 (200 kΩ), then A ON | 13 + 9 mm |
-| A common | R2 (200 kΩ) and C1 (100 nF) junction, then D0 / GPIO0 | 10 + 29 mm |
-| Other ends of R2, R3 and C1 | Grounded button lug | 13 mm |
-| Normally open pushbutton | D8 / GPIO19 and GND | 14 + 26 mm |
-| Pack positive, negative | BAT+, BAT− respectively | 41 + 34 mm |
+| Shared SCL | D5 / GPIO23 | 6.7 mm |
+| Shared SDA | D4 / GPIO22 | 6.7 mm |
+| Shared GND | XIAO GND | 26.0 mm |
+| XIAO 3V3 | B ON | 27.8 mm |
+| B common | Shared VCC and D1 / GPIO1 | 11.1 + 25.5 mm |
+| B OFF | R3 (1 kΩ) | 6.8 mm |
+| BAT+ | R1 (220 kΩ), then A ON | 11.5 + 6.1 mm |
+| A common | R2 (220 kΩ) and C1 (100 nF) junction, then D0 / GPIO0 | 5.5 + 28.7 mm |
+| Other ends of R2, R3 and C1 | Grounded button lug | 9.7 mm |
+| Normally open pushbutton | D8 / GPIO19 and GND | 13.8 + 25.5 mm |
+| Pack positive, negative | BAT+, BAT− respectively | 39.2 + 33.2 mm |
 
 These are wire centerlines inside the model. Leave extra for bends, strain relief, soldering and final trimming. Use the board’s [documented pin names](https://wiki.seeedstudio.com/xiao_esp32c6_getting_started/#pin-map). Leave VBUS, XDA, XCL and INT unused. Check the [GY-521](https://make.cs.umass.edu/uc/mpu6050.html) has a defined AD0 level. If it floats, tie it to GND for address 0x68.
 
@@ -50,7 +50,7 @@ Wire a compatible protected cell directly to **BAT+** and **BAT−**. The XIAO c
 
 In the [Shou Han drawing](https://datasheet.lcsc.com/datasheet/pdf/257b9c94564ec11493db9cf754f9732e.pdf?productCode=C431542#page=1), the rows are 1–2–3 and 4–5–6. If 2–3 and 5–6 close together in ON, leave 1 open. Connect 2 to the D0 junction, 3 through R1 to BAT+, 4 through R3 to ground, 5 to D1 and both module supplies, and 6 to 3V3. Reverse both outer assignments if the meter shows the opposite. Never join the commons or apply raw BAT+ to either GPIO. Keep D1 an input.
 
-Use matched 200 kΩ 1% resistors for R1 and R2. Put the 100 nF capacitor in parallel with R2. Pole A breaks the divider path in OFF. Pole B connects the switched rail to ground through **1 kΩ** in OFF so the rail discharges and D1 can fall even with small leakage. Keep the original button’s ground separate from A ON. See the [circuit and meter checks](battery.md).
+Use matched 220 kΩ 1% resistors for R1 and R2. Put the 100 nF capacitor in parallel with R2. Pole A breaks the divider path in OFF. Pole B connects the switched rail to ground through **1 kΩ** in OFF so the rail discharges and D1 can fall even with small leakage. Keep the original button’s ground separate from A ON. See the [circuit and meter checks](battery.md).
 
 | Slide | D1 input | ESP32 with sleep firmware | OLED and GY-521 | USB-C |
 |---|---|---|---|---|
@@ -176,6 +176,6 @@ python3 -B design/build.py
 python3 -B design/check_clearances.py
 ```
 
-The checker tests straight wire segments and rectangular component envelopes, excluding intended joints and the circular TFT faces. The model includes an example 8 × 5 mm support with four surface-mount parts. Check the BAT+ sense lead where it passes BAT−. It lists nominal close approaches under 0.25 mm. It cannot account for real bend radii, solder fillets, slack, all small components, thermal effects, cell growth, or manufacturing tolerances. Recheck actual clearances at the bench.
+The checker samples rounded wire and lead paths against each other and against rectangular bounds for the parts and solder joints. It skips intended connections and the circular TFT faces. It flags nominal gaps below 0.25 mm for a physical check. Inspect the [through-hole assembly](battery.md#through-hole-fit), especially the ground splice and the BAT+ sense lead near BAT−. Actual bends, solder, insulation, slack and component sizes can change the fit. Allow for heat and cell expansion too.
 
-Run `python3 -B tests/run.py` with a C++17 compiler to test the firmware against simulated pins, time, I²C devices and sleep, and to check all six apps, the score tables and the launcher. Automated tilt trajectories solve all 16 boards at both speeds. Add `--preview` to capture the animated previews from the C++ framebuffers. Run `python3 -B design/build.py` after changing the firmware to refresh the downloadable ZIP. These checks do not build a target binary or validate the physical board, screen orientation, power consumption or USB enumeration.
+Run `python3 -B tests/run.py` with a C++17 compiler to test the firmware against simulated pins, time, I²C devices and sleep, and to check all seven apps, the score tables and the launcher. Automated tilt trajectories solve all 16 boards at both speeds. Add `--preview` to capture the animated previews from the C++ framebuffers. Run `python3 -B design/build.py` after changing the firmware to refresh the downloadable ZIP. These checks do not build a target binary or validate the physical board, screen orientation, power consumption or USB enumeration.

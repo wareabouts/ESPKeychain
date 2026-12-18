@@ -74,7 +74,9 @@ class Launcher final : public keychain::Game {
         if (result==Scores::Result::Menu) {
           if (view==View::Entry) return openRing(Ring::Apps,active,f,screen);
           const unsigned page=scores->currentPage();
-          return openRing(page<2 ? Ring::Best : Ring::Boards,page<2 ? page : page-2,f,screen);
+          if (page==Scores::racingPage) return openRing(Ring::Best,3,f,screen);
+          if (page<Scores::firstMaze) return openRing(Ring::Best,page,f,screen);
+          return openRing(Ring::Boards,page-Scores::firstMaze,f,screen);
         }
         resume(f,screen);
       } else if (f.doubleTap) {
@@ -188,7 +190,8 @@ class Launcher final : public keychain::Game {
         if (selected==2) return openRing(Ring::Boards,0,f,screen);
         [[fallthrough]];
       case Ring::Boards:
-        scores->browse(selected+(ring==Ring::Boards ? 2 : 0));
+        scores->browse(ring==Ring::Boards ? selected+Scores::firstMaze :
+                       selected==3 ? Scores::racingPage : selected);
         view=View::Browse;
         return scores->draw(screen);
       case Ring::Settings:

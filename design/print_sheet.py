@@ -77,22 +77,22 @@ def render(scene, *, wiring_only=False):
             for route in routes:
                 if route['label'].startswith('Header'):
                     continue
-                p = list(route['p'])
+                p = list(route['via'])
                 # Slightly fan out the leads on paper to distinguish the two rows.
                 if route['label']=='3V3 to B ON':
                     p[-3:]=[(10,6.7),(10,5.07)]
                 if route['label']=='D1 to B common':
                     p[-4:]=[(25.25,3.05),(8,3.05),(8,5.07)]
                 if route['label']=='B OFF to R3':
-                    p=[(6,5.07),(6,6.1),(3,9.1),(3,12.1)]
+                    p=[(6,5.07),(6,6.1),(7,7.1),(7,12.1)]
                 if route['label']=='B common to VCC':
                     p=[p[0],(11.55,1.5),(11.55,5.86),(8,5.86),(8,5.07)]
                 if route['label']=='R1 to A ON':
                     p=[(4,5.07),(4,6.95),(7.8,6.95),(9,8.15),(9,12.1)]
                 if route['label']=='A common to C1 and R2':
-                    p=[(2,5.07),(2,6.72),(5,9.72),(5,12.1)]
+                    p=[(2,5.07),(2,12.1)]
                 if route['label']=='D0 to C1 and R2':
-                    p=[p[0],(29.7,7.44),(29.7,8.55),(29.1,9.15),(7.6,9.15),(7,9.75),(7,12.1)]
+                    p=[p[0],(29.7,7.44),(29.7,8.55),(29.1,9.15),(5.15,9.15),(4.5,9.8),(4.5,12.1)]
                 if route['label']=='Pack positive to BAT+':
                     p=p[:3]+[(-.45,10.7),(.25,10),(12.31,10),(13.73,12.63),scene['bats'][0]]
                 if route['label']=='Pack negative to BAT−':
@@ -100,7 +100,7 @@ def render(scene, *, wiring_only=False):
                 if route['label']=='BAT+ to R1':
                     p=[scene['bats'][0],(11.15,12.63),(10.65,13.13),(10.65,15.5),(9,15.5)]
                 if route['label']=='Sensing return to button GND':
-                    p=[(7,15.48),(8.06,16.66)]+p[3:]
+                    p=[(7,15.48),(8.06,16.66)]+p[2:]
                 if route['label']=='GND to GND':
                     # On paper stay in the gap between D6 and D5. The real
                     # jumper runs underneath, passing close to D5 in projection.
@@ -119,23 +119,25 @@ def render(scene, *, wiring_only=False):
             for (x, y), name in zip(scene['bats'], ['BAT+', 'BAT−']):
                 rect((x-.87,y-.45,1.74,.9),'#f9e6b8',INK,.08,.12)
                 text(x-2.9,y-.5,name,.91,'start',INK,700)
-        # Example insulated support. The filled bars are shared pads.
-        # Offset it 2 mm in the enlarged view to expose both pack leads.
+        # Spread the four through-hole parts on the schematic for legibility.
+        # Preserve the real stack and body sizes in the 1:1 view.
         if large:
-            group(0,2)
-        rect((2,9.3,8,5),'#eff7f5',TEAL,.12,.2)
-        for x,net in [(3,'BLEED'),(5,'SENSE'),(7,'SENSE'),(9,'TAP')]:
-            path([(x,9.3),(x,11.8)],WIRE[net],.4)
-        path([(5,10.1),(7,10.1)],TEAL,.47)
-        path([(3,13.48),(7,13.48),(7.72,14.3)],WIRE['GND'],.44)
-        for name,x in scene['sense'].items():
-            path([(x,11.8),(x,13.48)],WIRE['GND' if x!=9 else 'POS'],.4)
-            rect((x-.86,11.05,1.72,1.5),PAPER,INK,.10,.1)
-            if large:
-                text(x,12.1,name,.89,'middle',INK,700)
-        path([(9,13.48),(10,13.48)],WIRE['POS'],.4)
-        if large:
-            add('</g>')
+            path([(2,12.1),(4.5,12.1)],TEAL,.44)
+            path([(2,15.48),(7,15.48)],WIRE['GND'],.44)
+            for x,name,net in [(2,'C1','SENSE'),(4.5,'R2','SENSE'),(7,'R3','BLEED'),(9,'R1','TAP')]:
+                path([(x,12.1),(x,13.8)],WIRE[net],.4)
+                path([(x,13.8),(x,15.48)],WIRE['POS' if name=='R1' else 'GND'],.4)
+                rect((x-.87,12.61,1.74,2.37),'#ffd47e' if name=='C1' else '#b2e3f4',INK,.1,.4)
+                text(x,14.12,name,.9,'middle',INK,700)
+        else:
+            rect((2,9.3,8,5),'#eff7f5',TEAL,.12,.2)
+            for lead in scene['leads']:
+                path(lead['p'],MID,lead['r']*2)
+            for name,(x,y,z) in scene['sense'].items():
+                if name=='C1':
+                    rect((x-1.57,y-1.905,3.14,3.81),'#ffd47e',INK,.09,.6)
+                else:
+                    rect((x-1.2,y-3.15,2.4,6.3),'#6ebfdc' if name=='R3' else '#b2e3f4',INK,.1,.6)
         for label,(x,y) in scene['service'].items():
             circle(x,y,.75,TEAL,.17)
             if large:
@@ -146,7 +148,7 @@ def render(scene, *, wiring_only=False):
     add('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 246" width="180mm" height="246mm" '
         'font-family="Helvetica Neue,Helvetica,Arial,sans-serif" role="img" aria-labelledby="drawing-title">')
     add('<title id="drawing-title">Keychain console. Enlarged rear wiring and actual-size dry fit templates</title>')
-    text(1,5,'ESPKEYCHAIN     /     04   SWITCHED SENSING',3,'start',TEAL,700)
+    text(1,5,'ESPKEYCHAIN     /     05   THROUGH-HOLE SENSING',3,'start',TEAL,700)
     text(1,14,'Rear wiring & fit check',7.1,'start',INK,700)
     text(179,6,'OLED face down   ·   USB-C right',3.4,'end',INK,700)
     text(179,13,'Print at 100% on Letter or A4. Disable fit to page.',3.1,'end',MID)
@@ -174,9 +176,9 @@ def render(scene, *, wiring_only=False):
     text(120,85,'B OFF → R3 (1 kΩ) → GND.',3.06,'start',INK,700)
     text(120,90,'C = common. Lugs spread for clarity.',3.06)
     block(98,'Switched sensing  ·  ON only',[
-        'BAT+ → R1 (200 kΩ) → A ON.',
+        'BAT+ → R1 (220 kΩ) → A ON.',
         'A common → D0. D0 → R2 → GND.',
-        'R2 = 200 kΩ. C1 = 100 nF across R2.',
+        'R2 = 220 kΩ. C1 = 100 nF across R2.',
         'Verify half pack voltage before D0.'])
     block(127,'New wiring  ·  D1 HIGH wakes',[
         'Remove the old A ON ground wire.',
@@ -216,10 +218,15 @@ def render(scene, *, wiring_only=False):
             rect((30,9.42,5.77,8.96),'#eef2f1')
             text(32.86,14.4,'USB',1.9,'middle')
         add('</g>')
-    text(49,225,'Match the first four holes without force.',3.05)
-    text(49,230,'Check the post height and both gaps.',3.05)
-    text(49,235,'If parts touch, use short insulated jumpers',3.05)
-    text(49,240,'and raise or offset the sensor board.',3.05)
+    text(49,224,'Stack R3 above R1 and R2. Insulate all joints.',3.05)
+    text(49,230,'Compare loose parts to these outlines.',3.05)
+    path([(49,236),(61,236)],MID,.55)
+    rect((51.85,234.8,6.3,2.4),'#b2e3f4',INK,.1,.5)
+    text(63,237,'¼ W · 6.3 × Ø2.4 mm',3)
+    for y in (240.73,243.27):
+        path([(53,y),(59,y)],MID,.51)
+    rect((49.86,240.095,3.14,3.81),'#ffd47e',INK,.1,.5)
+    text(63,243,'C1 · 3.81 × 3.14 mm, pitch 2.54 mm',3)
     text(125,197,'Scale check',3,'start',INK,700)
     path([(125,204),(175,204)],INK,.32)
     for i in range(11):

@@ -58,3 +58,7 @@ Reused the same verified CLI, Espressif core, compiler, Wire and esptool version
 
 - Reused the Arduino IDE 2.3.10 CLI and pinned Arduino-ESP32 3.3.12 core and ESP32-C6 libraries above. The archive hashes match the recorded review. This revision adds no dependencies, installation steps or third-party code. It uses the bundled ADC, [EXT1 wake](https://docs.espressif.com/projects/esp-idf/en/stable/esp32c6/api-reference/system/sleep_modes.html#external-wakeup-ext1) and math functions. The current wiring enables sensing by default. The legacy profile retains the old defaults.
 - The builds and simulated tests do not establish physical rail discharge, current, ADC accuracy or clearances. See the [bench checks](docs/battery.md#first-upload-and-meter-checks).
+
+## Racing and through-hole parts · 2026-12-18
+
+Racing, the previews and the wiring models use original project code and the reviewed tools above. No new dependencies or installers were added. Both wiring profiles were compiled with Arduino CLI 1.5.1 and Arduino-ESP32 3.3.12. Racing reuses the existing NVS score format under its own key. Native simulations cover game behavior. Real display performance, enclosure fit and meter accuracy still require hardware tests.

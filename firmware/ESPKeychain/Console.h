@@ -19,7 +19,7 @@ class Console final : public MenuServices {
     static unsigned cached;
     const uint32_t now = millis();
     const uint32_t power = keychain::powerChangedMs();
-    // Two 200 kΩ resistors and 100 nF give a 10 ms time constant.
+    // Two 220 kΩ resistors and 100 nF give an 11 ms time constant.
     // Let the divider settle after a switch edge, including a short bounce.
     if (!keychain::powered() || now - power < 100) return 0;
     if (valid && lastPower == power && now - last < 5000) return cached;

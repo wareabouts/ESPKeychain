@@ -7,6 +7,7 @@
 #include "Jelly.h"
 #include "Hunter.h"
 #include "Orbit.h"
+#include "Racing.h"
 #include <cassert>
 #include <cstdio>
 
@@ -200,15 +201,17 @@ static void checkWifi(Device& d,SimulatedServices& services) {
 int main(int argc,char** argv) {
   checkRegistration();
   checkSectors();
-  Sand sand; Labyrinth maze; Ink ink; Jelly jelly; Hunter hunter; Orbit orbit;
+  Sand sand; Labyrinth maze; Ink ink; Jelly jelly; Hunter hunter; Orbit orbit; Racing racing;
   Scores scores;
   SimulatedServices services;
   Launcher::App apps[]={{sand,"SAND","SCATTER",Launcher::Icon::Sand},
-                        {maze,"LABYRINTH","PRECISION",Launcher::Icon::Maze},
+                        {maze,"LABYRINTH","PRECISION",Launcher::Icon::Maze,Scores::Table::Maze},
                         {ink,"INK","PEN",Launcher::Icon::Pen},
                         {jelly,"JELLY","BOUNCE",Launcher::Icon::Jelly},
                         {hunter,"HUNTER","FIRE",Launcher::Icon::Target,Scores::Table::Hunter},
-                        {orbit,"ORBIT","FIRE",Launcher::Icon::Ship,Scores::Table::Orbit}};
+                        {orbit,"ORBIT","FIRE",Launcher::Icon::Ship,Scores::Table::Orbit},
+                        {racing,"RACING","PAUSE",Launcher::Icon::Car,Scores::Table::Racing}};
+  constexpr unsigned appCount=sizeof apps / sizeof apps[0];
   Device d(apps,services,&scores);
   const bool preview = argc == 1 || strcmp(argv[1],"--check");
   d.hold();
@@ -221,9 +224,9 @@ int main(int argc,char** argv) {
     auto capture=[&] { fwrite(d.screen.pixels,1,sizeof d.screen.pixels,stdout); };
     capture();
     d.tap();
-    for (int i=0;i<6;++i) { d.point(i,6); capture(); }
+    for (unsigned i=0;i<appCount;++i) { d.point(i,appCount); capture(); }
     d.back(); d.point(1,4); capture();
-    d.tap(); d.point(2,3); capture();
+    d.tap(); d.point(2,4); capture();
     d.tap(); d.point(1,4); capture();
     d.back(); d.back(); d.point(2,4); capture();
     d.tap(); d.point(0,3); capture();
@@ -250,21 +253,22 @@ int main(int argc,char** argv) {
   assert(d.named("Menu"));
   d.pick(1,4);
   assert(d.named("Best"));
-  for (unsigned page=0;page<2;++page) {
-    d.pick(page,3);
-    assert(d.named("Scores") && scores.currentPage()==page);
+  constexpr unsigned sectors[]={0,1,3}, pages[]={0,1,Scores::racingPage};
+  for (unsigned i=0;i<3;++i) {
+    d.pick(sectors[i],4);
+    assert(d.named("Scores") && scores.currentPage()==pages[i]);
     d.tap();
-    assert(scores.currentPage()==1-page);
+    assert(scores.currentPage()==pages[(i+1)%3]);
     d.back();
     assert(d.named("Best"));
   }
-  d.pick(2,3);
+  d.pick(2,4);
   for (unsigned page=0;page<4;++page) {
     assert(d.named("Boards"));
     d.pick(page,4);
-    assert(d.named("Scores") && scores.currentPage()==page+2);
+    assert(d.named("Scores") && scores.currentPage()==page+Scores::firstMaze);
     d.tap();
-    assert(scores.currentPage()==2+(page+1)%4);
+    assert(scores.currentPage()==Scores::firstMaze+(page+1)%4);
     d.back();
   }
   d.back(); d.back();

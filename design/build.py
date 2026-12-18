@@ -3,7 +3,7 @@ Standard library only. All measurements in mm. Rear view, X right, Y down,
 Z out of the back, zero at the rear surface of the OLED PCB.
 """
 from pathlib import Path
-from math import sin, cos, pi, dist, sqrt, atan2
+from math import sin, cos, pi, dist, sqrt, atan2, ceil
 from collections import defaultdict
 import struct, json, base64, zipfile
 
@@ -63,6 +63,56 @@ def rod(a,b,r,col,n=12):
         aa,ab,ba,bb=[vadd(x,y) for x in (a,b) for y in (p,t)]
         quad(aa,ab,bb,ba,col);tri(a,ab,aa,col);tri(b,ba,bb,col)
 def disk(x,y,z,r,h,col,n=24):rod((x,y,z),(x,y,z+h),r,col,n)
+
+def bend_path(pts,radius=1.8):
+    """Trim each corner to a tangent circular arc. Keep both terminal positions."""
+    path=[pts[0]]
+    for i,(a,b,c) in enumerate(zip(pts,pts[1:],pts[2:])):
+        left,right=dist(a[:3],b[:3]),dist(b[:3],c[:3])
+        u=mul(sub(b,a),1/left)
+        v=mul(sub(c,b),1/right)
+        # Use only physical XYZ for the turn angle. Interpolate the optional
+        # fourth coordinate with the arc to keep bends smooth as layers spread.
+        half=atan2(dist(u[:3],v[:3]),sqrt(sum(x*x for x in vadd(u,v)[:3])))
+        if half<1e-6:
+            path.append(b)
+            continue
+        w=cos(half)
+        # Neighbouring corners split their shared leg. Terminal legs have
+        # room for a wider arc since only one end needs trimming.
+        trim=min(radius*sin(half)/w,left*(.66 if i==0 else .48),
+                 right*(.66 if i==len(pts)-3 else .48))
+        start,end=sub(b,mul(u,trim)),vadd(b,mul(v,trim))
+        steps=ceil(half*32/pi)
+        # A rational quadratic with weight cos(turn/2) follows the exact arc.
+        for j in range(steps+1):
+            t=j/steps
+            f,g,h=(1-t)**2,2*w*t*(1-t),t*t
+            path.append(tuple((f*x+g*y+h*z)/(f+g+h) for x,y,z in zip(start,b,end)))
+    return path+[pts[-1]]
+
+def tube(pts,r,col,n=12):
+    """Sweep shared rings along a sampled 3D path, capping just the two ends."""
+    dirs=[unit(sub(b,a)) for a,b in zip(pts,pts[1:])]
+    axis=dirs[0]
+    u=unit(cross(axis,(0,0,1) if abs(axis[2])<.99 else (0,1,0)))
+    circle=[(r*cos(2*pi*i/n),r*sin(2*pi*i/n)) for i in range(n)]
+    for k,p in enumerate(pts):
+        if k:
+            # Transport the frame with the smallest rotation to the new
+            # tangent, preventing seams or twisting at changes of bend plane.
+            d=unit(vadd(dirs[k-1],dirs[k])) if k<len(dirs) else dirs[-1]
+            bisector=unit(vadd(axis,d))
+            u=sub(u,mul(bisector,2*sum(x*y for x,y in zip(u,bisector))))
+            axis=d
+        v=cross(axis,u)
+        ring=[vadd(p,vadd(mul(u,x),mul(v,y))) for x,y in circle]
+        for i,q in enumerate(ring):
+            if k:quad(prev[i-1],prev[i],q,ring[i-1],col)
+            else:tri(p,q,ring[i-1],col)
+            if k==len(dirs):tri(p,ring[i-1],q,col)
+        prev=ring
+
 def perimeter(x,y,w,h,r):
     if not r:return [(x,y),(x+w,y),(x+w,y+h),(x,y+h)]
     return [(x+u+r*cos((j+i/5)*pi/2),y+v+r*sin((j+i/5)*pi/2))
@@ -164,10 +214,6 @@ for x,y in [(16.6,4.25),(16.6,6.05),(16.6,7.85),(16.6,9.65),(25.9,4.4),(25.9,6.5
 cap(20.2,11.7,IMU_Z-1.8,3.58,1.78,1.8,'eab45e')
 for i in range(7):
     trace((pinx[i],2.6),(pinx[i],3.5+i*.19),GT+.03,'3e70b7')
-# Two example support ledges. The case, not the header, must carry the stack.
-part('03   IMU standoff concepts',.5)
-for x in [12.1,31.16]:box(x,6,0,.9,6,IMU_Z,'9fcec7',.2)
-
 part('04   XIAO ESP32-C6   /   USB right',2)
 board((X,Y,21,17.8),XIAO_Z,XIAO_T,'1f252e',[(a,b,.46,.88,brass) for a,b in Xpads.values()])
 for x in pinx[1:]:
@@ -196,8 +242,9 @@ for label,(x,y) in SERVICE.items():
     box(x-.81,y-.84,XT,1.62,1.68,.78,steel,.1)
     disk(x,y,XT+.78,.6,.34,black)
 
-part('05   Smooth battery divider   /   provisional',.63)
-box(.03,25.4,2.35,33.94,21.6,.65,'85bcb8',.5)
+# Reserve space for the divider in dry-fit checks. Show the physical part
+# only in the case assembly, where its feet and supporting ledges are visible.
+bounds.append(('05   Divider clearance',(.03,25.4,2.35),(33.97,47.,3.)))
 part('06   LP502030 pack   /   assumed envelope',1.45)
 cx,cy,cw,ch=CELL
 box(cx,cy,3.1,cw,ch,5.2,'cdd4d9',1.1)
@@ -223,27 +270,95 @@ part('08   Slide actuator   /   nominal OFF',1.58)
 group['travel']=2
 box(4.15,-1.9,5.5,1.5,1.975,1.5,black,.1)
 
-# Example insulated support in the gap between the rear case fingers.
-# Four 0603 footprints. Rows face the switch (top) and button (bottom).
-# The copper islands join C1 and R2 at D0, and R3, C1 and R2 at GND.
-SENSE = {'R3':3.,'C1':5.,'R2':7.,'R1':9.}
-part('09   Sensing support   /   example 8 x 5 mm',1.58)
-box(2.,9.3,7.55,8.,5.,.64,'304d48',.24)
-for x,y,w in [(2.4,9.64,1.2),(4.4,9.64,3.2),(8.4,9.64,1.2),
-              (2.4,12.6,5.2),(8.4,12.6,1.2)]:
-    box(x,y,8.19,w,1.36,.06,brass,.12)
-for code,x in SENSE.items():
-    label = dict(R1='200 kOhm feed',R2='200 kOhm return',C1='100 nF filter',R3='1 kOhm discharge')[code]
-    part('09   '+code+'   /   '+label,1.58)
-    box(x-.4,11.,8.25,.8,1.6,.53,steel)
-    box(x-.4,11.34,8.25,.8,.92,.55,'d5a564' if code=='C1' else chip)
+# Point-to-point through-hole parts. Retain the 8 x 5 insulating base in
+# the pocket between the two rear fingers. C1 sits on a piece of foam tape.
+SENSE_LAYER=1.58
+SENSE = {'C1':(2.,11.8,10.65), 'R2':(5.85,11.8,8.65),
+         'R1':(8.79,11.8,8.65), 'R3':(7.32,11.8,11.25)}
+part('09   Insulation   /   8 x 5 mm base and tape',SENSE_LAYER)
+box(2.,9.3,7.16,8.,5.,.29,'30685f',.22)
+box(1.22,10.,7.45,2.21,3.6,1.93,'ece6d8',.16)
+box(5.6,9.6,9.85,3.44,4.4,.2,'bb8234',.12)
+
+def turned(x,y,z,profile,n=20):
+    """Sweep (distance along Y, radius, finish) stations around an axial part."""
+    for offset,r,col in profile:
+        rim=[(x+r*cos(2*pi*i/n), y+offset, z+r*sin(2*pi*i/n)) for i in range(n)]
+        if col:
+            for i,q in enumerate(rim):
+                if prev[i-1]!=prev[i]:tri(prev[i-1],q,prev[i],col)
+                if rim[i-1]!=q:tri(prev[i-1],rim[i-1],q,col)
+        prev=rim
+
+def joint(p):
+    # A small tinned splice where two or more leads meet.
+    bounds.append((group['name']+' joint',sub(p,(.43,.45,.43)),vadd(p,(.43,.45,.43))))
+    turned(*p,[(-.45,0,None),(-.34,.30,steel),(-.14,.43,steel),(.14,.43,steel),
+               (.34,.30,steel),(.45,0,steel)],12)
+
+leads=[]
+def lead(code,net,pts,r=.275):
+    path=bend_path(pts,.86)
+    tube(path,r,steel)
+    leads.append(dict(label=code+' lead / '+net,part=code,net=net,r=r,
+                      p=[(*p,SENSE_LAYER) for p in path]))
+
+# Representative MFR-25 bodies. The fifth band is the 1% tolerance.
+blue='62b9dc'
+brown,red,orange,black_band='823b22','d83535','ff8b23','161b23'
+divider=[red,red,black_band,orange,brown]
+def axial(code,label,bands):
+    part('09   '+code+'   /   '+label+'   /   axial',SENSE_LAYER)
+    x,y,z=SENSE[code]
+    bounds.append((group['name'],(x-1.2,y-3.15,z-1.2),(x+1.2,y+3.15,z+1.2)))
+    profile=[(-3.15,0,None),(-3.15,.77,blue),(-3.06,1.03,blue),
+             (-2.86,1.2,blue),(-2.29,1.2,blue),(-2.1,1.08,blue)]
+    for start,col in zip((-1.94,-1.13,-.32,.49,1.73),bands):
+        profile.extend([(start,1.08,blue),(start+.36,1.08,col)])
+    profile.extend([(2.1,1.08,blue),(2.29,1.2,blue),(2.86,1.2,blue),
+                    (3.06,1.03,blue),(3.15,.77,blue),(3.15,0,blue)])
+    turned(x,y,z,profile)
+    return (x,y-3.15,z),(x,y+3.15,z)
+
+# Joints are shared anchors for the bare tails, solder and insulated harness.
+TAP=(8.79,7.18,8.65)
+FEED=(8.79,16.45,8.65)
+ADC=(5.85,7.03,8.65)
+RETURN=(5.85,16.55,8.65)
+DISCHARGE=(7.32,6.94,11.25)
+top,bottom=axial('R1','220 kOhm feed',divider)
+lead('R1','TAP',[top,TAP])
+lead('R1','POS',[bottom,FEED])
+joint(TAP)
+joint(FEED)
+top,bottom=axial('R2','220 kOhm return',divider)
+lead('R2','SENSE',[top,ADC])
+lead('R2','GND',[bottom,RETURN])
+joint(ADC)
+joint(RETURN)
+top,bottom=axial('R3','1 kOhm discharge',[brown,black_band,black_band,brown,brown])
+lead('R3','BLEED',[top,DISCHARGE])
+lead('R3','GND',[bottom,(7.32,17.82,11.25),RETURN])
+joint(DISCHARGE)
+
+# KEMET C315 size, 2.54 mm pitch. Its two leads arch over the left side
+# of R2. Each end meets the corresponding R2 lead directly.
+part('09   C1   /   100 nF radial ceramic',SENSE_LAYER)
+x,y,z=SENSE['C1']
+box(x-1.57,y-1.905,z-1.27,3.14,3.81,2.54,'f5ac35',.72)
+for offset,net,end in [(-1.27,'SENSE',ADC),(1.27,'GND',RETURN)]:
+    lead('C1',net,[(x+1.57,y+offset,z),(5.28,y+offset,z),
+                   (4.93,end[1]-.55 if offset>0 else end[1],z),end],.255)
+
 routes=[]
-def wire(name,net,pts,r=.27):
+def wire(name,net,pts,r=.27,*,bend=1.8):
     # Each vertex has an assembly layer, used only by the exploded viewer.
     part(name,0,net)
-    routes.append(dict(label=name,net=net,p=pts,r=r,mm=round(sum(dist(a[:3],b[:3]) for a,b in zip(pts,pts[1:])),1)))
-    for a,b in zip(pts,pts[1:]):rod(a[:3],b[:3],r,colors[net])
-    for a in pts[1:-1]:disk(*a[:2],a[2]-r,r,r*2,colors[net],12)
+    path=bend_path(pts,bend)
+    xyz=[p[:3] for p in path]
+    routes.append(dict(label=name,net=net,via=pts,p=path,r=r,
+                       mm=round(sum(dist(a,b) for a,b in zip(xyz,xyz[1:])),1)))
+    tube(xyz,r,colors[net])
 for i,s in enumerate(ITAGS[:4]):
     x=pinx[i]
     wire('Header   /   '+s,s,[(x,1.5,0,0),(x,1.5,GT+.94,1)],.32)
@@ -265,23 +380,22 @@ wire('GND to GND','GND',[(15.73,1.5,GT+.61,1),(15.73,4.42,GT+.61,1),
 wire('D1 to B common','WAKE',[(*Xpads['D1'],XT,2),(*Xpads['D1'],9.37,2),
      (26.11,3.98,10.,2),(7.3,3.98,10.,1.58),(5.9,3.98,9.5,1.58),
      (5.9,4.16,8.06,1.58)],.22)
-wire('B OFF to R3','BLEED',[(3.4,4.65,8.06,1.58),(4.2,4.65,8.6,1.58),
-     (4.2,8.86,8.6,1.58),(3,10.1,8.6,1.58),(3,10.1,8.19,1.58)],.21)
-wire('Sensing return to button GND','GND',[(7,13.48,8.19,1.58),(7,13.48,8.8,1.58),
-     (8.06,14.66,8.8,1.58),(8.06,21.5,8.8,1.58),(6.25,22.25,8.8,1.58),
-     (5.42,22.25,7.2,1.58)],.22)
-# Rise around the lower corner of the support before crossing the BAT− lead.
-# A common is the D0 junction. Only the small sensing current crosses A.
+wire('B OFF to R3','BLEED',[(3.4,4.65,8.06,1.58),(4.22,4.65,9.05,1.58),
+     (4.22,6.94,11.25,1.58),(*DISCHARGE,1.58)],.21)
+wire('Sensing return to button GND','GND',[(*RETURN,1.58),(7.99,16.55,8.65,1.58),
+     (8.06,21.5,8.65,1.58),(6.25,22.25,8.65,1.58),(5.42,22.25,7.2,1.58)],.22)
+# Rise outside the XIAO stop before crossing the BAT− lead.
 wire('BAT+ to R1','POS',[(16.85,13.03,XIAO_Z,2),(16.85,13.03,6.52,2),
-     (14.92,13.45,6.52,2),(10.68,13.8,6.6,1.58),(10.4,14.85,7.56,1.58),
-     (9.,15.15,8.92,1.58),(9.,13.5,8.92,1.58),(9.,13.5,8.19,1.58)],.22)
-wire('R1 to A ON','TAP',[(8.4,5.07,4.55,1.58),(8.4,7.5,4.55,1.58),
-     (9.,8.52,5.65,1.58),(9.,8.52,8.65,1.58),(9.,10.1,8.65,1.58),(9.,10.1,8.19,1.58)],.21)
-wire('A common to C1 and R2','SENSE',[(5.9,5.07,4.55,1.58),(5.9,7.1,4.55,1.58),
-     (5.,8.03,5.65,1.58),(5.,8.03,8.9,1.58),(5.,10.1,8.9,1.58),(5.,10.1,8.19,1.58)],.21)
+     (14.92,13.45,6.52,2),(10.75,13.5,6.52,1.58),(10.75,14.7,7.42,1.58),
+     (10.75,16.45,8.65,1.58),
+     (*FEED,1.58)],.22)
+wire('R1 to A ON','TAP',[(8.4,5.07,4.55,1.58),(8.4,7.61,4.55,1.58),
+     (8.79,7.44,7.26,1.58),(*TAP,1.58)],.21)
+wire('A common to C1 and R2','SENSE',[(5.9,5.07,4.55,1.58),(5.9,7.03,4.55,1.58),
+     (*ADC,1.58)],.21)
 wire('D0 to C1 and R2','SENSE',[(*Xpads['D0'],XIAO_Z,2),(*Xpads['D0'],6.79,2),
-     (28.65,8.6,6.79,2),(11.72,8.6,6.79,2),(9.1,7.38,7.68,1.58),
-     (7.,8.6,8.82,1.58),(7.,10.1,8.82,1.58),(7.,10.1,8.19,1.58)],.22)
+     (28.65,8.6,6.79,2),(11.72,8.6,6.79,1.58),(10.93,8.6,6.79,1.58),
+     (10.14,7.86,9.7,1.58),(7.7,6.74,9.7,1.58),(*ADC,1.58)],.22)
 wire('Button to D8','KEY',[(6.4,17.75,7.2,1.58),(10.2,17.75,7.2,1.58),
      (12.6,20.15,6.47,2),(16.9,20.15,6.47,2),(*Xpads['D8'],6.47,2),(*Xpads['D8'],XIAO_Z,2)],.35)
 wire('Button return','GND',[(6.4,22.25,7.2,1.58),(8.15,24,7.2,1.58),(27.25,24,7.2,2),
@@ -303,9 +417,9 @@ def round_scene():
     stored = groups, routes, colors, bounds
     # Keep the same XIAO, motion sensor, controls and cell so the two
     # studies compare directly. The TFT lacks the OLED's shared posts.
-    groups = {key:g for key,g in groups.items() if not key.startswith(('01 ', '03 ', 'Header'))}
+    groups = {key:g for key,g in groups.items() if not key.startswith(('01 ', 'Header'))}
     routes = [r for r in routes if not r['label'].startswith('Header')]
-    bounds = [b for b in bounds if not b[0].startswith(('01 ', '03 '))]
+    bounds = [b for b in bounds if not b[0].startswith('01 ')]
     colors = dict(colors, CLOCK='7358bf', DATA='2168bd', RESET='c07812', DC='b4447a', CS='007866')
     try:
         return draw_round()
@@ -344,9 +458,6 @@ def draw_round():
         cap(8.3+i*3.4,26.2,0,1.8,.9,.65,'e3bc73' if i%2 else chip)
     box(13.2,32.2,0,7.6,4.35,.37,'bb813e',.32)
     box(12.6,31.1,.35,8.8,1.6,.86,black,.16)
-    part('03   GY-521   /   separate supports',.5)
-    for x in (12.1,31.16):
-        box(x,9.7,0,.9,2.3,IMU_Z,'9fcec7',.2)
     part('02   GY-521   /   independent solder points',1)
     for sig in ITAGS[:4]:
         x,y=Ipads[sig]
@@ -373,7 +484,7 @@ def draw_round():
         wire('TFT '+net+' to '+pin,net,[(x,y,.44,0),(x,y,1.03,0),(x,via,1.03,0),
              (x,via,z,1),(a,via,z,1),(a,2.4,z,1),(a,4.17,XT+.61,2),
              (a,b,XT+.61,2),(a,b,XT,2)],.22)
-    return make_glb(), dict(bats=bats,xpads=Xpads,ipads=Ipads,tpads=tft,sense=SENSE,
+    return make_glb(), dict(bats=bats,xpads=Xpads,ipads=Ipads,tpads=tft,sense=SENSE,leads=leads,
                             routes=routes,colors=colors), bounds
 
 
@@ -437,7 +548,7 @@ if __name__=='__main__':
     round_glb,round_data,_=round_scene()
     (OUT/'ESPKeychain-round.glb').write_bytes(round_glb)
     scene=dict(xiao=[X,Y,21,17.8],gyro=GY,cell=CELL,key=BTN,slide=SW,xpads=Xpads,ipads=Ipads,
-               bats=bats,service=SERVICE,routes=routes,colors=colors,sense=SENSE)
+               bats=bats,service=SERVICE,routes=routes,colors=colors,sense=SENSE,leads=leads)
     images = OUT/'docs'/'images'
     images.mkdir(parents=True, exist_ok=True)
     (images/'wiring.svg').write_text(render(scene, wiring_only=True))

@@ -10,7 +10,7 @@ Ink is already installed. Hold D8 for 0.7 seconds and release. Tilt up and tap *
 
 An app is one instance of a C++ class derived from `keychain::Game`. It lives in RAM alongside the other apps. You build the entire sketch and upload it over USB. First [match PowerConfig.h to the switch](battery.md#match-the-sketch-to-the-switch). The launcher pauses inactive apps, remembers their clocks and reserves a long hold for navigation.
 
-## Add a seventh app
+## Add an eighth app
 
 1. Download the [sketch ZIP](https://wareabouts.github.io/ESPKeychain/firmware/ESPKeychain.zip), extract it and open `ESPKeychain.ino`. Keep all the files together. Add a tab named `Sight.h` in that folder and paste in the example below.
 2. Add the following just above `Sand sand;` in the sketch.
@@ -20,7 +20,7 @@ An app is one instance of a C++ class derived from `keychain::Game`. It lives in
    Sight sight;
    ```
 
-3. Add one line at the end of the existing `apps[]` array, after Orbit. The action label is a hint for a single tap. The first entry is the boot app. Use uppercase titles of up to 11 characters and hints of up to 12.
+3. Add one line at the end of the existing `apps[]` array, after Racing. The action label is a hint for a single tap. The first entry is the boot app. Use uppercase titles of up to 11 characters and hints of up to 12.
 
    ```cpp
    {sight, "SIGHT", "SIZE"},
@@ -82,7 +82,7 @@ A **700 ms hold** always opens the launcher. Do not bind it as an app action. A 
 
 ## Saving records
 
-[Hunter](../firmware/ESPKeychain/Hunter.h) and [Orbit](../firmware/ESPKeychain/Orbit.h) call `reportScore(points)` once at the end of a run. [Labyrinth](../firmware/ESPKeychain/Labyrinth.h) calls `reportScore(milliseconds, zeroBasedBoard)` after reaching a flag. A zero value skips the entry. Keep drawing the result screen until the player chooses to continue. The launcher pauses the game, handles the three-letter wheel for qualifying results, and sends a redraw on return.
+[Hunter](../firmware/ESPKeychain/Hunter.h) and [Orbit](../firmware/ESPKeychain/Orbit.h) call `reportScore(points)` once at the end of a run. [Labyrinth](../firmware/ESPKeychain/Labyrinth.h) calls `reportScore(milliseconds, zeroBasedBoard)` after reaching a flag. [Racing](../firmware/ESPKeychain/Racing.h) calls `reportScore(milliseconds)` after three laps. Its table keeps the five lowest times. A zero value skips the entry. Keep drawing the result screen until the player chooses to continue. The launcher pauses the game, handles the three-letter wheel for qualifying results, and sends a redraw on return.
 
 The fifth app registration field selects a `Scores::Table`. Its default, `None`, leaves records disabled. To give a new game a separate table, extend [Scores.h](../firmware/ESPKeychain/Scores.h) with a distinct table identifier, page, ranking rule and versioned storage key. Update the Best ring labels and counts in [MenuArt.h](../firmware/ESPKeychain/MenuArt.h) and the page mapping in [Launcher.h](../firmware/ESPKeychain/Launcher.h). Reusing another game's key would mix their leaderboards. Simulate the flow and a failed write with [the score tests](../tests/scores.cpp).
 

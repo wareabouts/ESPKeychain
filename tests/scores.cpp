@@ -115,6 +115,19 @@ void checkFlash() {
   r.initials("WIN");
   for (int j=0;j<16;++j) assert(saved("maze1",j).value==unsigned(j?2000+j:1847));
   assert(saved("hunter1").value==400);
+  // Race times rank from fastest to slowest, independently of points and mazes.
+  for (int ms : {46240,50720,41320,42760,70120,55560}) {
+    Run race;
+    assert(race.offer(Table::Racing,ms));
+    race.initials("CAR");
+    assert(race.scores.state==State::Saved);
+  }
+  assert(!r.offer(Table::Racing,56000));
+  assert(!r.offer(Table::Racing,0));
+  i=0;
+  for (unsigned ms : {41320,42760,46240,50720,55560})
+    assert(saved("racing1",i++).value==ms);
+  assert(saved("maze1").value==1847 && saved("hunter1").value==400);
   assert(r.offer(Table::Orbit,600));
   r.initials("ORB");
   fakeNvs::failRead=true;
@@ -173,7 +186,7 @@ int main(int argc,char**) {
     checkWheel();
     checkFlash();
     checkLauncher();
-    puts("Scores passed: 26 sectors, undo, cancel, rank, 16 times, pause, persistence and retry");
+    puts("Scores passed: 26 sectors, undo, cancel, points, 16 mazes, race times, pause, persistence and retry");
     return 0;
   }
   preview=true;

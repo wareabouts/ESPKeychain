@@ -7,11 +7,12 @@
 // count as an empty leaderboard. The Arduino core owns NVS initialization.
 class Scores {
  public:
-  enum class Table { None, Hunter, Orbit, Maze };
+  enum class Table { None, Hunter, Orbit, Maze, Racing };
   enum class State { Browse, Delay, Initials, Saved, ReadError, WriteError };
   struct Record { uint32_t value; char name[4]; };
   static_assert(sizeof(Record)==8);
   static constexpr unsigned depth = 5, levels = 16;
+  static constexpr unsigned firstMaze = 2, racingPage = firstMaze+levels/4;
   using Screen = keychain::Screen;
   using Frame = keychain::Frame;
   using Score = keychain::Game::Score;
@@ -23,7 +24,7 @@ class Scores {
 
   void browse(unsigned firstPage=0) {
     pending = {};
-    page = firstPage < 2+levels/4 ? firstPage : 0;
+    page = firstPage <= racingPage ? firstPage : 0;
     load();
   }
 
@@ -31,7 +32,8 @@ class Scores {
     if (game==Table::None || !score.value ||
         (game==Table::Maze && score.category>=levels)) return false;
     pending = score;
-    page = game==Table::Maze ? 2+score.category/4 : game==Table::Orbit ? 1 : 0;
+    page = game==Table::Maze ? firstMaze+score.category/4 :
+           game==Table::Racing ? racingPage : game==Table::Orbit ? 1 : 0;
     started = now;
     selected = letters = 0;
     chosen = -1;
@@ -75,7 +77,10 @@ class Scores {
         if (state==State::WriteError) save();
         else {
           // Cycle within the selected ring so Back always has one parent.
-          if (state==State::Browse) page=maze() ? 2+(page-2+1)%(levels/4) : 1-page;
+          if (state==State::Browse) {
+            if (maze()) page=firstMaze+(page-firstMaze+1)%(levels/4);
+            else page=racing() ? 0 : page==1 ? racingPage : 1;
+          }
           if (!load()) return Result::Continue;
           if (state==State::Delay) state=State::Initials;
         }
@@ -98,13 +103,13 @@ class Scores {
     }
     const bool saved = state==State::Saved;
     pixel::fill(s,0,0,128,15);
-    pixel::text(s,4,4,maze() ? "LABYRINTH" : page ? "ORBIT" : "HUNTER",1,false);
+    pixel::text(s,4,4,maze() ? "LABYRINTH" : racing() ? "RACING" : page ? "ORBIT" : "HUNTER",1,false);
     char line[24];
-    snprintf(line,sizeof line,"%u/%u",maze() ? page-1 : page+1,maze() ? levels/4 : 2u);
+    snprintf(line,sizeof line,"%u/%u",maze() ? page-firstMaze+1 : racing() ? 3 : page+1,maze() ? levels/4 : 3u);
     pixel::text(s,saved ? 93 : 106,4,saved ? "SAVED" : line,1,false);
-    pixel::center(s,20,maze() ? "BOARD   BEST TIME" : "RANK     POINTS");
+    pixel::center(s,20,maze() ? "BOARD   BEST TIME" : racing() ? "RANK    RACE TIME" : "RANK     POINTS");
     for (unsigned i=0; i<(maze() ? 4 : depth); ++i) {
-      const unsigned j=maze() ? (page-2)*4+i : i;
+      const unsigned j=maze() ? (page-firstMaze)*4+i : i;
       const auto& r=entries[j];
       const int y=36+int(i)*(maze() ? 19 : 15);
       bool ink = !saved || j!=rank;
@@ -125,8 +130,12 @@ class Scores {
   unsigned page=0, rank=0, selected=0, letters=0;
   int chosen=-1;
   char name[4] = "---";
-  bool maze() const { return page>=2; }
-  const char* key() const { return maze() ? "maze1" : page ? "orbit1" : "hunter1"; }
+  bool maze() const { return page>=firstMaze && page<racingPage; }
+  bool racing() const { return page==racingPage; }
+  const char* key() const { return maze() ? "maze1" : racing() ? "racing1" : page ? "orbit1" : "hunter1"; }
+  bool beats(uint32_t value, uint32_t previous) const {
+    return value && (!previous || (racing() ? value<previous : value>previous));
+  }
   size_t bytes() const { return sizeof(Record)*(maze() ? levels : depth); }
 
   bool read() {
@@ -142,7 +151,7 @@ class Scores {
     if (err!=ESP_OK || n!=bytes()) return false;
     for (unsigned i=0; i<(maze() ? levels : depth); ++i) {
       const auto& r=entries[i];
-      if (!maze() && i && entries[i-1].value<r.value) return false;
+      if (!maze() && i && beats(r.value, entries[i-1].value)) return false;
       if (r.value) {
         if (r.name[3]) return false;
         for (int k=0; k<3; ++k) if (r.name[k]<'A' || r.name[k]>'Z') return false;
@@ -159,7 +168,7 @@ class Scores {
       if (entries[rank].value && pending.value>=entries[rank].value) return false;
     } else {
       rank=0;
-      while (rank<depth && pending.value<=entries[rank].value) ++rank;
+      while (rank<depth && !beats(pending.value,entries[rank].value)) ++rank;
       if (rank==depth) return false;
     }
     state=State::Delay;
@@ -183,7 +192,7 @@ class Scores {
 
   void format(char* line,size_t len,uint32_t value) const {
     if (!value) snprintf(line,len,"---");
-    else if (maze()) snprintf(line,len,"%lu.%03luS",(unsigned long)value/1000,(unsigned long)value%1000);
+    else if (maze() || racing()) snprintf(line,len,"%lu.%03luS",(unsigned long)value/1000,(unsigned long)value%1000);
     else snprintf(line,len,"%lu",(unsigned long)value);
   }
 

@@ -6,10 +6,26 @@ The slide has two independent rows of contacts. **A** connects the battery meter
 
 | Slide | Current through the divider | D0 / A0 after settling | D1 / module VCC |
 |---|---|---|---|
-| ON | 9.25 µA at 3.7 V, 10.5 µA at 4.2 V | Half the BAT voltage | About 3.3 V |
+| ON | 8.41 µA at 3.7 V, 9.55 µA at 4.2 V | Half the BAT voltage | About 3.3 V |
 | OFF | Open circuit, ideally 0 µA | Near 0 V | Near 0 V |
 
 OFF removes the continuous divider load. The XIAO still draws sleep current and real circuits have leakage. The green GY-521 light should go out. The charging LED can still light on USB.
+
+**Use two matching 220 kΩ resistors for R1 and R2**, preferably 1%. Equal values preserve the half-voltage ratio of [Seeed’s 200 kΩ pair](https://wiki.seeedstudio.com/xiao_esp32c6_getting_started/#reading-battery-voltage), so the firmware still doubles the reading. If you have 5% parts, measure them loose and choose the closest pair. Avoid mixing 200 kΩ and 220 kΩ. R3 stays at 1 kΩ.
+
+With the switch ON, the 100 nF capacitor sees about 110 kΩ from the two resistors in parallel. The resulting 11 ms time constant allows about nine time constants before the first reading at 100 ms. In OFF, C1 discharges through R2 with a 22 ms time constant.
+
+## Through-hole fit
+
+Open the [3D close-up](https://wareabouts.github.io/ESPKeychain/Wiring.html#parts) or print the [fit sheet](https://wareabouts.github.io/ESPKeychain/Fit-check.html) at 100%. Verify the 50 mm scale bar before comparing your parts.
+
+The model uses three ¼ W resistors with 6.3 × Ø2.4 mm bodies and 0.55 mm leads, based on [Yageo MFR-25](https://yageogroup.com/content/Resource%20Library/Datasheet/YAGEO-MFR_DATASHEET.pdf). The 100 nF ceramic marked **104** measures 3.81 × 3.14 × 2.54 mm with 2.54 mm lead spacing, based on [KEMET C315C104K5R5TA](https://search.kemet.com/component-documentation/download/specsheet/C315C104K5R5TA).
+
+With USB and the cell disconnected, try this layout from the rear with the slide at the top.
+
+1. Lay R2 on the left and R1 on the right, parallel to each other with their leads pointing toward the slide and button. The 8 × 5 mm insulating base sits under the bodies. The ends extend beyond it.
+2. Place R3 over the pair with insulating tape between the layers. The model allows 0.2 mm for tape. Rest C1 to the left on an approximately 1.9 mm insulating pad. Its two leads connect directly across R2.
+3. Trial-fit the bent leads and short insulated wires before trimming. Insulate exposed joints, check the button travel and test the lid without screws. **Only 0.55 mm separates R3 from the rear cover in the model.** If the lid touches a component, reposition the parts or use a smaller body before closing.
 
 ## Rewire an original unit
 
@@ -17,7 +33,7 @@ OFF removes the continuous divider load. The XIAO still draws sleep current and 
 
 1. Identify each common and its ON and OFF terminals with a meter on the isolated switch. Mark both rows. Remove the old D1 wire from A common and the old ground link from A ON. Keep the button’s own ground.
 2. Move the XIAO 3V3 feed from B common to **B ON**. Move the display and sensor VCC to **B common** and connect D1 there too. Wire **B OFF through R3, 1 kΩ, to GND** to discharge the switched rail. Never short a power rail to ground.
-3. Assemble the meter on an insulated support. Route BAT+ **through R1, 200 kΩ 1%**, to **A ON**. Leave **A OFF** insulated and unused. From **A common**, run **R2, 200 kΩ 1%**, and **C1, 100 nF ceramic**, in parallel to GND. If upgrading a permanent divider, remove its old bypass path. Leave the midpoint wire insulated and separate from D0 for testing.
+3. Assemble the meter on an insulated support. Route BAT+ **through R1, 220 kΩ 1%**, to **A ON**. Leave **A OFF** insulated and unused. From **A common**, run **R2, 220 kΩ 1%**, and **C1, 100 nF ceramic**, in parallel to GND. If upgrading a permanent divider, remove its old bypass path. Leave the midpoint wire insulated and separate from D0 for testing.
 
 ```text
 BAT+ ─ R1 ─ A ON          A common ─┬─ to D0 after testing

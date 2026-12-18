@@ -162,8 +162,6 @@ def models():
 def assembly(parts):
     original=board.groups.copy()
     try:
-        for label in list(board.groups):
-            if label.startswith('05 '): del board.groups[label]
         for name,tris in parts.items():
             board.part('Case / '+name,{'Front':-.65,'Back':3.1,'Button':1.58,'Divider':.63}[name])
             color={'Front':'235165','Back':'203f52','Button':'fa8a2e','Divider':'abd3c6'}[name]

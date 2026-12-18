@@ -32,6 +32,7 @@ button{background:#effaf1;border:1px solid #377564;color:var(--ink);padding:10px
 .hint,.caption{font-size:.9rem}.hint{color:#1e4d40;max-width:44ch;text-align:center}
 .games{padding-block:58px}.controls{margin:0 0 28px;max-width:66ch}.scores{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:24px;align-items:center;padding:32px 0 16px;border-top:1px solid var(--line);margin-top:38px}.scores img{width:100%;border-radius:10px;background:#0a1e23;image-rendering:pixelated;padding:7%;display:block}.scores p+p{margin-top:12px}.lineup{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
 article img{width:100%;display:block;aspect-ratio:1;object-fit:contain;background:#0a1e23;border-radius:9px;padding:10%;image-rendering:pixelated;margin-bottom:16px}
+@media(min-width:581px){#racing{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:inherit;align-items:center}#racing img{margin:0}#racing div{grid-column:span 2;max-width:53ch}}
 article p{margin-top:6px;font-size:.95rem}.build{grid-template-columns:1.1fr 1fr}.build img{width:100%;border-radius:10px}.build figure{margin:0}
 .caption{margin-top:10px;color:var(--muted)}.build .buttons{margin-block:16px 0}
 footer{font-size:.9rem;margin-bottom:24px}
@@ -59,7 +60,7 @@ footer{font-size:.9rem;margin-bottom:24px}
 <noscript>Enable JavaScript for the drawing board or <a href="https://github.com/wareabouts/ESPKeychain/blob/main/firmware/ESPKeychain/Ink.h">read the Ink example</a>.</noscript>
 </div>
 </section>
-<section id="play" class="games"><small>Six apps on the keychain</small><h2>Tilt to choose.</h2>
+<section id="play" class="games"><small>Seven apps on the keychain</small><h2>Tilt to choose.</h2>
 <p class="controls">Hold for 0.7 seconds, then release. Tilt toward Apps ↑, Best →, Wi-Fi ↓ or Settings ← and tap. Pick an icon on the next ring the same way. Double-tap to go back one level.</p>
 <div class="lineup">
 <article><img alt="Moving sand on the OLED" src="firmware/Sand-preview.png"><div><h3>01 &nbsp; Sand</h3><p>Pour 1,024 grains from corner to corner. Tap to scatter them, or double-tap to turn the screen off and on.</p></div></article>
@@ -68,10 +69,11 @@ footer{font-size:.9rem;margin-bottom:24px}
 <article><img alt="A little jelly drop squashing against the walls" src="firmware/Jelly-preview.png"><div><h3>04 &nbsp; Jelly</h3><p>Tip the screen to squash a soft drop into a corner. Tap for a bounce or double-tap to bring it back to the center.</p></div></article>
 <article><img alt="Bullseyes in three different landscapes" src="firmware/Hunter-preview.png"><div><h3>05 &nbsp; Hunter</h3><p>One minute, three stages and 32 moving targets. Tilt to aim and tap to fire. Hit the center for a bonus.</p></div></article>
 <article><img alt="Rocket dodging a descending fleet" src="firmware/Orbit-preview.png"><div><h3>06 &nbsp; Orbit</h3><p>Steer left and right. Tap to fire, dodge diving ships and try to survive eight waves on three lives.</p></div></article>
+<article id="racing"><img alt="A chase camera follows a car through bends with live map and pedal gauges" src="firmware/Racing-preview.png"><div><h3>07 &nbsp; Racing</h3><p>Three laps against three rivals. Tilt left or right to steer, forward for gas and back to brake. The bars at bottom right show how much gas or brake you’re applying.</p><p>Look for the hollow diamond on the map. The dots are your rivals. Tap to start, pause or resume. Double-tap to restart.</p></div></article>
 </div>
 <section class="scores" id="scores"><div><small>Best / Scoreboards</small><h2>Sign with a tilt.</h2>
 <p>Point the arrow at a letter, then tap. Double-tap to undo. Your third letter saves the score on the keychain.</p>
-<p>Open <strong>Best</strong> for the top five runs in Hunter and Orbit, plus each maze record. Open <strong>Settings</strong> to see how the tilt, accelerometer and gyroscope respond.</p></div>
+<p>Open <strong>Best</strong> for the top five scores in Hunter and Orbit, your five fastest races and each maze record. Open <strong>Settings</strong> to see how the tilt, accelerometer and gyroscope respond.</p></div>
 <img src="firmware/Scores-preview.png" alt="A circular initials picker selecting I, N and K"><img src="firmware/Games.png" alt="Tilt rings, game choices and live instruments"></section>
 <p class="caption">Firmware previews use simulated motion and menu data.</p></section>
 <section class="build">

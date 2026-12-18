@@ -68,18 +68,19 @@ void testSketch() {
   };
   status("SAND");
   int index=0;
-  for (const auto title : {"LABYRINTH","INK","JELLY","HUNTER","ORBIT"}) {
+  constexpr const char* titles[]={"LABYRINTH","INK","JELLY","HUNTER","ORBIT","RACING"};
+  for (const auto title : titles) {
     hold();
     status("Menu");
     pick(0,4);
     status("Apps");
-    pick(++index,6);
+    pick(++index,1 + sizeof titles / sizeof titles[0]);
     status(title);
   }
   hold();
   pick(1,4);
   status("Best");
-  pick(1,3);
+  pick(3,4); // Racing times
   status("Scores");
   tap(); tap();
   status("Best");
