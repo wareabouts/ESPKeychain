@@ -108,7 +108,7 @@ class Launcher final : public keychain::Game {
   }
 
  private:
-  enum class View { Play, Dial, QR, Credentials, Test, Browse, Entry };
+  enum class View { Play, Dial, QR, Credentials, Test, Sound, Browse, Entry };
   using Ring = menu::Ring;
   using Wifi = MenuServices::Wifi;
   using Status = MenuServices::Status;
@@ -195,7 +195,7 @@ class Launcher final : public keychain::Game {
         view=View::Browse;
         return scores->draw(screen);
       case Ring::Settings:
-        view=View::Test;
+        view=selected==menu::soundPage ? View::Sound : View::Test;
         break;
       case Ring::Wifi:
         if (services) {
@@ -215,6 +215,14 @@ class Launcher final : public keychain::Game {
   }
 
   void detail(const Frame& f, Screen& screen) {
+    if (view==View::Sound && (f.singleTap || f.longPress)) {
+      if (!services) return;
+      const auto info=status();
+      if (f.singleTap) services->setVolume((info.volume+1)%4);
+      else if (info.volume || info.soundFault || info.volumeUnsaved)
+        services->setVolume(info.volume); // Hear the current level or retry it.
+      return paint(f,screen);
+    }
     if (view==View::Credentials && f.longPress) {
       services->setWifi(false);
       return openRing(Ring::Wifi,2,f,screen);
@@ -247,6 +255,7 @@ class Launcher final : public keychain::Game {
       return menu::dial(screen,ring,selected,info,apps,count,scores!=nullptr,services!=nullptr,pending);
     menu::header(screen,info);
     if (view==View::Test) menu::diagnostics(screen,selected,f,info);
+    else if (view==View::Sound) menu::soundPanel(screen,info,services!=nullptr);
     else menu::credentials(screen,info);
   }
 };

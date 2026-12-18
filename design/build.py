@@ -35,7 +35,8 @@ ITAGS = ['VCC','GND','SCL','SDA','XDA','XCL','AD0','INT']
 Xpads = {s:(x,y) for row,y in [(XTAGS,TOP),(BTAGS,BOT)] for s,x in zip(row,pinx[1:])}
 Ipads = {s:(x,1.5) for s,x in zip(ITAGS,pinx)}
 colors = dict(VCC='ef6753',GND='424b62',SCL='f7b31c',SDA='08bfb5',KEY='9766e6',
-              POS='d83042',NEG='292737',WAKE='288ad0',SENSE='00786b',TAP='c35329',BLEED='5966bc')
+              POS='d83042',NEG='292737',WAKE='288ad0',SENSE='00786b',TAP='c35329',BLEED='5966bc',
+              SOUND='cf457a')
 pcb='1663a1'; imu='244f9c'; black='222d37'; chip='232933'; steel='b3bfca'
 silk='f7f6ea'; brass='e6bc6a'; dark='111824'; plastic='38424c'
 groups = {}
@@ -307,9 +308,9 @@ def lead(code,net,pts,r=.275):
 blue='62b9dc'
 brown,red,orange,black_band='823b22','d83535','ff8b23','161b23'
 divider=[red,red,black_band,orange,brown]
-def axial(code,label,bands):
-    part('09   '+code+'   /   '+label+'   /   axial',SENSE_LAYER)
-    x,y,z=SENSE[code]
+def axial(code,label,bands,position=None):
+    part(('10' if position else '09')+'   '+code+'   /   '+label+'   /   axial',SENSE_LAYER)
+    x,y,z=position or SENSE[code]
     bounds.append((group['name'],(x-1.2,y-3.15,z-1.2),(x+1.2,y+3.15,z+1.2)))
     profile=[(-3.15,0,None),(-3.15,.77,blue),(-3.06,1.03,blue),
              (-2.86,1.2,blue),(-2.29,1.2,blue),(-2.1,1.08,blue)]
@@ -349,6 +350,42 @@ box(x-1.57,y-1.905,z-1.27,3.14,3.81,2.54,'f5ac35',.72)
 for offset,net,end in [(-1.27,'SENSE',ADC),(1.27,'GND',RETURN)]:
     lead('C1',net,[(x+1.57,y+offset,z),(5.28,y+offset,z),
                    (4.93,end[1]-.55 if offset>0 else end[1],z),end],.255)
+
+# Separate series resistor beside the action button. Keep the lower splice
+# outside the disc rim so the flexible pigtail can fold up to the lid.
+R4=(10.46,18.9,10.65)
+DRIVE=(10.46,14.85,10.65)
+TONE=(8.,24.,10.65)
+top,bottom=axial('R4','1 kOhm piezo',[brown,black_band,black_band,brown,brown],R4)
+lead('R4','SOUND',[top,DRIVE])
+lead('R4','SOUND',[bottom,(10.46,24.,10.65),TONE])
+joint(DRIVE)
+joint(TONE)
+
+# 27 x 0.4 mm passive diaphragm on four insulating rim pads. The measured
+# thickness includes brass and ceramic but excludes solder and insulation.
+# The two solder joints face the inside of the rear lid (Z=13 in V1).
+LID_LAYER=3.1
+DISC=(19.4,33.45,11.20)
+POSITIVE=(13.15,27.65,11.60)
+BRASS=(28.45,25.35,11.40)
+AUDIO=dict(disc=DISC,radius=13.5,r4=R4,signal=POSITIVE,ground=BRASS,layer=LID_LAYER)
+# The clearance checker also uses these physical bounds, including rim pads.
+diaphragm=[]
+def piezo_disk(x,y,z,r,h,col,n=24):
+    diaphragm.append((group['name'],(x,y,z),(r,z+h)))
+    disk(x,y,z,r,h,col,n)
+part('10   Piezo   /   27 x 0.4 mm diaphragm and insulated backing',LID_LAYER)
+x,y,z=DISC
+piezo_disk(x,y,z-.10,AUDIO['radius'],.1,'c48927',96)  # smooth insulating film toward pack
+piezo_disk(x,y,z,AUDIO['radius'],.20,'d9ab4e',96)
+piezo_disk(x,y,z+.20,9.8,.18,'f1e7ce',80)
+piezo_disk(x,y,z+.38,9.25,.02,'c5cbd1',80)
+for pos in (POSITIVE,BRASS):
+    joint(vadd(pos,(0,0,.26)))
+part('10   Piezo   /   1.4 mm insulating rim pads',LID_LAYER)
+for dx,dy in [(12,0),(0,12),(-12,0),(0,-12)]:
+    piezo_disk(x+dx,y+dy,z+.2,1.14,1.4,'3a4e54')
 
 routes=[]
 def wire(name,net,pts,r=.27,*,bend=1.8):
@@ -400,6 +437,12 @@ wire('Button to D8','KEY',[(6.4,17.75,7.2,1.58),(10.2,17.75,7.2,1.58),
      (12.6,20.15,6.47,2),(16.9,20.15,6.47,2),(*Xpads['D8'],6.47,2),(*Xpads['D8'],XIAO_Z,2)],.35)
 wire('Button return','GND',[(6.4,22.25,7.2,1.58),(8.15,24,7.2,1.58),(27.25,24,7.2,2),
      (28.43,23.13,XT+.6,2),(28.43,BOT,XT+.64,2),(28.43,BOT,XT,2)],.35)
+wire('D7 to R4','SOUND',[(*Xpads['D7'],XT,2),(*Xpads['D7'],10.65,2),
+     (12.68,BOT,10.65,2),(12.68,14.85,10.65,1.58),(*DRIVE,1.58)],.22)
+wire('R4 to piezo centre','SOUND',[(*TONE,1.58),(8.,24.,12.18,LID_LAYER),
+     (*POSITIVE[:2],12.18,LID_LAYER),(*POSITIVE,LID_LAYER)],.22)
+wire('Piezo brass to GND','GND',[(*Xpads['GND'],XT,2),(28.43,20.28,9.1,2),
+     (28.43,20.65,12.18,LID_LAYER),(*BRASS[:2],12.18,LID_LAYER),(*BRASS,LID_LAYER)],.22)
 # Hardwired flexible leads. Retain strain relief and slack at the cell.
 wire('Pack positive to BAT+','POS',[(cx,28.6,6.72,1.45),(-.45,26.9,6.72,1.45),
      (-.45,24.8,3.18,1.43),(-.45,13.45,3.18,1.43),(1.65,11.35,3.18,1.43),
@@ -469,23 +512,22 @@ def draw_round():
         via=3.4 if net=='GND' else 2.4
         wire('TFT '+net+' to GY-521 '+net,net,[(x,y,.44,0),(x,y,via,0),
              (*Ipads[net],via,1),(*Ipads[net],IMU_Z,1)],.24)
-    # Bottom edge of XIAO, crossing below the IMU. Data and clock run
-    # together. DC passes over them on a different insulated wire plane.
-    for net,pin,z,bend in [('CLOCK','D9',.94,8),('DATA','D10',.94,8),('DC','D7',1.76,6)]:
+    # Bottom edge of XIAO, crossing below the IMU. D7 stays on audio.
+    for net,pin,z,bend in [('CLOCK','D9',.94,8),('DATA','D10',.94,8)]:
         x,y=tft[net]
         a,b=Xpads[pin]
         wire('TFT '+net+' to '+pin,net,[(x,y,.44,0),(x,y,z,0),(x,bend,z,0),
              (a,bend+abs(a-x),z,0),(a,b,z,0),(a,b,XIAO_Z,2)],.22)
     # Top edge of XIAO. Route around the free edge of the IMU. Leave
     # the USB-C receptacle, RESET/BOOT and D0 battery tap clear.
-    for net,pin,via,z in [('CS','D3',-.6,6.18),('RESET','D2',-1.7,7.11)]:
+    for net,pin,via,z in [('CS','D3',-.6,6.18),('RESET','D2',-1.7,7.11),('DC','D6',-.6,7.35)]:
         x,y=tft[net]
         a,b=Xpads[pin]
         wire('TFT '+net+' to '+pin,net,[(x,y,.44,0),(x,y,1.03,0),(x,via,1.03,0),
              (x,via,z,1),(a,via,z,1),(a,2.4,z,1),(a,4.17,XT+.61,2),
              (a,b,XT+.61,2),(a,b,XT,2)],.22)
     return make_glb(), dict(bats=bats,xpads=Xpads,ipads=Ipads,tpads=tft,sense=SENSE,leads=leads,
-                            routes=routes,colors=colors), bounds
+                            routes=routes,colors=colors,audio=AUDIO), bounds
 
 
 def make_glb():
@@ -548,7 +590,7 @@ if __name__=='__main__':
     round_glb,round_data,_=round_scene()
     (OUT/'ESPKeychain-round.glb').write_bytes(round_glb)
     scene=dict(xiao=[X,Y,21,17.8],gyro=GY,cell=CELL,key=BTN,slide=SW,xpads=Xpads,ipads=Ipads,
-               bats=bats,service=SERVICE,routes=routes,colors=colors,sense=SENSE,leads=leads)
+               bats=bats,service=SERVICE,routes=routes,colors=colors,sense=SENSE,leads=leads,audio=AUDIO)
     images = OUT/'docs'/'images'
     images.mkdir(parents=True, exist_ok=True)
     (images/'wiring.svg').write_text(render(scene, wiring_only=True))

@@ -13,16 +13,25 @@
 
 struct SimulatedServices : MenuServices {
   Status info;
-  unsigned starts = 0, stops = 0;
+  unsigned starts = 0, stops = 0, soundActions = 0;
   mutable unsigned codes = 0;
   bool fail = false, failStop = false;
   SimulatedServices() {
     info.cpuMHz=160;
     info.freeKiB=203;
     info.uptimeSec=154;
+    info.sketchBytes=1078412;
+    info.slotBytes=1310720;
+    info.nvsUsed=43;
+    info.nvsTotal=630;
   }
 
   Status status() const override { return info; }
+  void setVolume(unsigned level) override {
+    assert(level<4);
+    info.volume=level;
+    ++soundActions;
+  }
   void setWifi(bool on) override {
     if (!on) {
       ++stops;
@@ -198,6 +207,73 @@ static void checkWifi(Device& d,SimulatedServices& services) {
   assert(d.named("Menu"));
 }
 
+static void checkStorageAndSound(Device& d,SimulatedServices& services) {
+  auto& info=services.info;
+  const unsigned slot=info.slotBytes, sketch=info.sketchBytes;
+  assert(menu::programPercent(info)==82);
+  d.pick(0,4);
+  const auto apps=d.screen;
+  info.sketchBytes=slot;
+  d.step(500);
+  assert(menu::programPercent(info)==100 && !equal(apps,d.screen));
+  d.back();
+  d.pick(3,4);
+  d.pick(menu::storageProbe,menu::settingsCount);
+  const auto full=d.screen;
+  --info.sketchBytes;
+  d.step(500);
+  assert(menu::programPercent(info)==99 && !equal(full,d.screen));
+  info.slotBytes=0;
+  d.step(500);
+  assert(menu::programPercent(info)<0 && !equal(full,d.screen));
+  info.slotBytes=slot;
+  info.sketchBytes=sketch;
+  d.step(500);
+  const auto normal=d.screen;
+  ++info.nvsUsed;
+  d.step(500);
+  assert(!equal(normal,d.screen));
+  for (unsigned i=0;i<menu::probeCount;++i) d.tap();
+  --info.nvsUsed;
+  d.step(500);
+  assert(equal(normal,d.screen) && !services.soundActions);
+  d.back();
+
+  d.pick(menu::soundPage,menu::settingsCount);
+  const auto muted=d.screen;
+  d.hold();
+  assert(!services.soundActions);
+  d.tap();
+  const auto low=d.screen;
+  assert(!equal(muted,low) && info.volume==1 && services.soundActions==1);
+  info.soundFault=true;
+  d.step(500);
+  const auto error=d.screen;
+  assert(!equal(error,low));
+  info.soundFault=false;
+  info.volumeUnsaved=true;
+  d.hold();
+  assert(!equal(error,d.screen) && !equal(low,d.screen) && info.volume==1);
+  info.volumeUnsaved=false;
+  d.hold();
+  assert(equal(low,d.screen) && services.soundActions==3);
+  d.back();
+  assert(services.soundActions==3 && d.named("Settings"));
+  d.pick(menu::soundPage,menu::settingsCount);
+  assert(equal(low,d.screen));
+  d.tap(); assert(info.volume==2);
+  d.tap(); assert(info.volume==3);
+  info.soundFault=true; // A persistent audio failure cannot lock out mute.
+  d.tap();
+  assert(!info.volume && services.soundActions==6);
+  info.soundFault=false;
+  d.step(500);
+  assert(equal(muted,d.screen));
+  d.back();
+  d.back();
+  assert(d.named("Menu"));
+}
+
 int main(int argc,char** argv) {
   checkRegistration();
   checkSectors();
@@ -234,13 +310,17 @@ int main(int argc,char** argv) {
     d.tap();
     d.f.accelX=.537f; d.f.accelY=.291f; d.f.accelZ=.771f;
     d.f.gyroReady=true; d.f.gyroX=45.f; d.f.gyroY=-62.f; d.f.gyroZ=23.f;
-    for (unsigned i=0;i<menu::probeCount;++i) {
-      d.point(i,menu::probeCount);
+    for (unsigned i=0;i<menu::settingsCount;++i) {
+      d.point(i,menu::settingsCount);
       capture();
       d.tap();
       d.f.gravityX=-d.f.accelY; d.f.gravityY=-d.f.accelX;
       d.step(500);
       capture();
+      if (i==menu::soundPage) {
+        d.tap(); capture();
+        d.tap(); capture();
+      }
       d.back();
     }
     return 0;
@@ -284,10 +364,11 @@ int main(int argc,char** argv) {
   d.back(); d.back();
   assert(d.named("Menu"));
   checkWifi(d,services);
+  checkStorageAndSound(d,services);
   d.pick(3,4);
   assert(d.named("Settings"));
   for (unsigned i=0;i<menu::probeCount;++i) {
-    d.pick(i,menu::probeCount);
+    d.pick(i,menu::settingsCount);
     assert(d.launcher.needsGyro()==(i==menu::gyroProbe));
     if (!i) {
       const auto tilt=d.screen;
@@ -307,5 +388,5 @@ int main(int argc,char** argv) {
   d.pick(0,3);
   d.step(120001);
   assert(d.named("SAND"));
-  puts("Launcher passed: sectors, latching, navigation, Wi-Fi, records and sensors");
+  puts("Launcher passed: sectors, latching, navigation, Wi-Fi, records, sensors, storage and sound");
 }

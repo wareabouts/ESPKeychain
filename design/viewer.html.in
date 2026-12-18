@@ -172,7 +172,7 @@ footer{padding:15px 0 0;border-top:1px solid var(--line);font-size:13px;justify-
   <div class="flex"><svg viewBox="0 0 38 46" fill="none" aria-hidden="true"><path d="M6 1h26a5 5 0 0 1 5 5v34a5 5 0 0 1-5 5H6a5 5 0 0 1-5-5V6a5 5 0 0 1 5-5" fill="#143d3a"/><rect x="6" y="6" width="26" height="25" rx="2" fill="#aff0d7"/><path d="M11 12h4v4h-4zm12 0h4v4h-4zm-8 10h8v3h-8zm-3-3h3v3h-3zm11 0h3v3h-3z" fill="#143d3a"/><circle cx="28" cy="38" r="3" fill="#fbc364"/><path d="M7 38h9" stroke="#aff0d7" stroke-width="2"/></svg>
     <div><div class="eyebrow">ESPKeychain · Wiring study</div><h1>Keychain console</h1></div>
   </div>
-  <div class="flex" id="oledLinks"><a href="Wiring.html#battery">Battery sensing ↓</a><a href="Fit-check.html">1∶1 fit sheet ↗</a><a href="ESPKeychain.glb" download>Blender model ↓</a></div>
+  <div class="flex" id="oledLinks"><a href="Wiring.html#sound">Piezo wiring ↓</a><a href="Wiring.html#battery">Battery sensing ↓</a><a href="Fit-check.html">1∶1 fit sheet ↗</a><a href="ESPKeychain.glb" download>Blender model ↓</a></div>
   <div class="flex" id="tftLinks" hidden><a href="firmware/Benchmarks.html">Measured OLED timings ↗</a><a href="ESPKeychain-round.glb" download>Round Blender model ↓</a></div>
 </header>
 <div class="studies" role="tablist" aria-label="Display version" hidden>
@@ -195,7 +195,7 @@ footer{padding:15px 0 0;border-top:1px solid var(--line);font-size:13px;justify-
      <button id="fit" title="Center the whole assembly in this view (0)"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2 6V2h4M12 2h4v4M16 12v4h-4M6 16H2v-4"/><rect x="6" y="6" width="6" height="6" rx="1"/></svg>Fit</button>
     </div>
    </div>
-   <div class="figure"><canvas id="model" tabindex="0" role="img" aria-describedby="cameraHelp keyboardHelp" aria-label="Rear assembly with switched sensing on D0, active-high wake on D1, shared OLED and GY-521 header and battery below the XIAO. Select USB access to locate the recovery buttons above and below the USB-C socket."></canvas>
+   <div class="figure"><canvas id="model" tabindex="0" role="img" aria-describedby="cameraHelp keyboardHelp" aria-label="Rear assembly with switched sensing on D0, active-high wake on D1, shared OLED and GY-521 header and battery below the XIAO. Select Sound to trace D7 through R4 to the lid piezo. Select USB access to locate the recovery buttons above and below the USB-C socket."></canvas>
    <div id="outside" role="status" hidden>The assembly is outside this view. Choose <b>Fit</b> to bring it back.</div>
    <div id="fail" role="status">
     <h3 id="modelStatus">Opening the 3D assembly…</h3>
@@ -210,7 +210,7 @@ footer{padding:15px 0 0;border-top:1px solid var(--line);font-size:13px;justify-
     <span id="keyboardHelp" hidden>Use arrow keys to rotate, Shift and arrow keys to pan, plus or minus to zoom, P to toggle pan and zero to fit.</span>
    </div>
   </div>
-  <div class="gap"><label for="spread"><b>Layer spacing</b></label><input id="spread" type="range" min="0" max="18" value="7" step=".5"><output for="spread" id="value">+7 mm</output><button id="closeParts" hidden>Parts close-up</button></div>
+  <div class="gap"><label for="spread"><b>Layer spacing</b></label><input id="spread" type="range" min="0" max="18" value="7" step=".5"><output for="spread" id="value">+7 mm</output><button id="disc" aria-pressed="true" title="Show or hide the optional piezo and its wiring">Piezo</button><button id="closeParts" hidden>Parts close-up</button></div>
  </section>
  <aside>
   <div class="row"><h2>Wiring map</h2><small>Pins read from rear</small></div>
@@ -219,6 +219,34 @@ footer{padding:15px 0 0;border-top:1px solid var(--line);font-size:13px;justify-
   <div class="warning"><b>Rewire before using the new firmware</b>Unplug USB and isolate the pack before rework. D1 now wakes HIGH. For the old switch only, set <code>KEYCHAIN_LEGACY_WIRING</code> to 1 in PowerConfig.h. Use 0 for this drawing. <a href="Wiring.html#battery">See all changes ↓</a></div>
  </aside>
 </div>
+<section id="piezo" class="upload" style="margin-top:20px" aria-labelledby="piezoTitle">
+ <div>
+  <div class="row"><span class="eyebrow">Optional · Passive piezo</span><button id="showSound" hidden>Trace in 3D ↑</button></div>
+  <h3 id="piezoTitle">Game sound on D7</h3>
+  <svg viewBox="0 0 472 112" role="img" aria-label="D7 GPIO17 to a 1 kilohm series resistor to the ceramic electrode. Brass rim to XIAO ground." style="display:block;width:100%;max-width:520px;font:600 15px -apple-system,sans-serif;fill:#18343c">
+   <rect x="2" y="21" width="106" height="70" rx="10" fill="#153c3d"/>
+   <g fill="white" text-anchor="middle"><text x="55" y="50">XIAO D7</text><text x="55" y="71" font-size="13">GPIO17</text></g>
+   <circle cx="287" cy="56" r="51" fill="#edbc5c" stroke="#985919"/>
+   <circle cx="287" cy="56" r="36" fill="#e3eaed" stroke="#fff" stroke-width="5"/>
+   <path d="M108 56H262" stroke="#bf366a" stroke-width="4"/>
+   <rect x="143" y="47" width="55" height="18" rx="4" fill="#fff" stroke="#bf366a" stroke-width="2"/>
+   <text x="170" y="37" text-anchor="middle">R4 · 1 kΩ</text>
+   <text x="287" y="60" text-anchor="middle" font-size="12">Centre</text>
+   <path d="M331 56H377" stroke="#424b62" stroke-width="4"/>
+   <text x="361" y="44" text-anchor="middle" font-size="13">Brass</text>
+   <rect x="377" y="35" width="93" height="42" rx="8" fill="#153c3d"/>
+   <text x="423" y="61" text-anchor="middle" fill="#fff">GND</text>
+  </svg>
+  <p>Unplug USB and isolate the cell. Use a two-electrode passive diaphragm. Fit a separate ¼ W R4 beside the button, sleeve both joints and use flexible leads with enough slack to open the lid. Keep UART0 RX off D7. Test on USB in <b>Settings → Sound</b>. Tap to change from OFF to LOW, MED or HIGH. Hold to preview. Double-tap to go back.</p>
+ </div>
+ <div>
+  <div class="eyebrow">Back cover · Ø27 × 0.4 mm</div>
+  <h3>Support the brass rim above the pack</h3>
+  <p>Viewed from the rear with USB on the right, place the centre <b>19.4 mm right and 33.45 mm down</b> from the OLED board’s top left. Use four 1.4 mm insulating pads around the rim. Face the ceramic and both low solder joints toward the lid. Keep the centre free to vibrate.</p>
+  <p>Cover the pack-facing brass with smooth insulating film. Keep the disc, leads and solder clear of the pouch. Dry-fit with a dummy pack first. The model leaves only 0.33 mm to the lower wall. If it catches a support or presses on the pack, move the disc or deepen the case. Never force it shut.</p>
+  <p><a href="https://www.murata.com/en-sg/support/faqs/sound/diaphragm/char/sch0001">Murata drive circuit ↗</a> · <a href="Fit-check.html">Actual-size outline ↗</a></p>
+ </div>
+</section>
 <section id="battery" aria-labelledby="batteryTitle">
  <div class="divider">
   <div class="row"><span class="eyebrow">MSS-22D18G2 · both poles move together</span><button id="showPads" hidden>Trace in 3D ↑</button></div>
@@ -317,16 +345,17 @@ footer{padding:15px 0 0;border-top:1px solid var(--line);font-size:13px;justify-
     <button data-trace="spi" aria-pressed="false">SPI display</button>
     <button data-trace="imu" aria-pressed="false">I²C tilt</button>
     <button data-trace="key" aria-pressed="false">Button</button>
+    <button data-trace="sound" aria-pressed="false">Sound</button>
     <button data-trace="power" aria-pressed="false">Power</button>
     <button data-trace="cell" aria-pressed="false" hidden>Battery + D0</button>
    </div>
    <div id="tftModel"></div>
    <small class="tftScroll">Scroll the diagram sideways to see all terminals.</small>
    <div class="tftSketch" tabindex="0" aria-label="Wiring schematic, scroll horizontally on small screens">
-    <svg viewBox="0 0 760 478" role="img" aria-labelledby="tftTitle tftDesc">
+    <svg viewBox="0 0 760 570" role="img" aria-labelledby="tftTitle tftDesc">
      <title id="tftTitle">V2 connection diagram with the slide in ON</title>
-     <desc id="tftDesc">This is a schematic. The display connections are listed in the table. GY-521 SCL runs to D5, SDA to D4. Both modules connect to switched 3.3 volts and common ground. The button connects D8 to ground. Pole B connects D1 and both loads to 3V3 in ON, and to ground through a 1 kΩ resistor in OFF. Pole A switches the D0 divider as in V1.</desc>
-     <rect class="chip" x="264" y="24" width="232" height="430" rx="18"/>
+     <desc id="tftDesc">The display uses D6 for DC. D7 runs through R4 (1 kΩ) to the piezo centre, with brass to GND. GY-521 SCL runs to D5, SDA to D4. Both modules connect to switched 3.3 volts and common ground. The button connects D8 to ground. Pole B connects D1 and both loads to 3V3 in ON, and to ground through a 1 kΩ resistor in OFF. Pole A switches the D0 divider as in V1.</desc>
+     <rect class="chip" x="264" y="24" width="232" height="523" rx="18"/>
      <g text-anchor="middle">
       <g fill="#c6dbd7"><rect x="344" y="12" width="72" height="18" rx="6"/><rect x="349" y="16" width="62" height="9" rx="3" fill="#436661"/></g>
       <text class="high" x="380" y="56" font-size="18">XIAO ESP32-C6</text>
@@ -394,10 +423,23 @@ footer{padding:15px 0 0;border-top:1px solid var(--line);font-size:13px;justify-
       <text text-anchor="end" class="label" x="441" y="293">GPIO2</text><text class="high silk" x="451" y="293">D2</text><text class="silk" x="591" y="293">RES</text><text text-anchor="end" x="728" y="293">Reset</text>
      </g>
      <g data-wire="dc"><g class="route" color="#b4447a"><path d="M496 322H574"/><circle cx="496" cy="322" r="6"/><circle cx="574" cy="322" r="6"/></g>
-      <text text-anchor="end" class="label" x="441" y="327">GPIO17</text><text class="high silk" x="451" y="327">D7</text><text class="silk" x="591" y="327">DC</text><text text-anchor="end" x="728" y="327">Data / cmd</text>
+      <text text-anchor="end" class="label" x="441" y="327">GPIO16</text><text class="high silk" x="451" y="327">D6</text><text class="silk" x="591" y="327">DC</text><text text-anchor="end" x="728" y="327">Data / cmd</text>
      </g>
      <g data-wire="cs"><g class="route" color="#007866"><path d="M496 356H574"/><circle cx="496" cy="356" r="6"/><circle cx="574" cy="356" r="6"/></g>
       <text text-anchor="end" class="label" x="441" y="361">GPIO21</text><text class="high silk" x="451" y="361">D3</text><text class="silk" x="591" y="361">CS</text><text text-anchor="end" x="728" y="361">Select</text>
+     </g>
+     <g data-wire="sound">
+      <rect class="part" x="16" y="470" width="170" height="77" rx="15"/>
+      <circle cx="143" cy="508" r="31" fill="#edbc5c" stroke="#985919"/>
+      <circle cx="143" cy="508" r="20" fill="#e3eaed" stroke="white" stroke-width="4"/>
+      <text x="32" y="496">Piezo</text>
+      <rect class="ground" x="31" y="510" width="57" height="24" rx="5"/>
+      <text class="silk" x="46" y="527">GND</text>
+      <path d="M88 522H120" stroke="#45596e" stroke-width="4"/><circle cx="120" cy="522" r="4" fill="#45596e"/>
+      <g class="route" color="#bf366a"><path d="M143 508H264"/><circle cx="143" cy="508" r="5"/><circle cx="264" cy="508" r="6"/></g>
+      <rect x="201" y="502" width="38" height="12" stroke="#bf366a" stroke-width="2" fill="white"/>
+      <text x="220" y="492" text-anchor="middle" font-size="13">R4 · 1 kΩ</text>
+      <text class="high silk" x="280" y="513">D7</text><text class="label" x="314" y="513">GPIO17 · Sound</text>
      </g>
      <g data-wire="vcc" class="silk">
       <rect class="supply" x="31" y="140" width="57" height="24" rx="5"/><text x="46" y="157">SW+</text>
@@ -424,18 +466,19 @@ footer{padding:15px 0 0;border-top:1px solid var(--line);font-size:13px;justify-
      <tr><td><button data-trace="clock" aria-pressed="false"><i class="swatch" style="background:#7358bf"></i>SCL / SCK</button></td><td>D9</td><td>20</td></tr>
      <tr><td><button data-trace="data" aria-pressed="false"><i class="swatch" style="background:#2168bd"></i>SDA / DIN</button></td><td>D10</td><td>18</td></tr>
      <tr><td><button data-trace="reset" aria-pressed="false"><i class="swatch" style="background:#c07812"></i>RES / RST</button></td><td>D2</td><td>2</td></tr>
-     <tr><td><button data-trace="dc" aria-pressed="false"><i class="swatch" style="background:#b4447a"></i>DC / A0</button></td><td>D7</td><td>17</td></tr>
+     <tr><td><button data-trace="dc" aria-pressed="false"><i class="swatch" style="background:#b4447a"></i>DC / A0</button></td><td>D6</td><td>16</td></tr>
      <tr><td><button data-trace="cs" aria-pressed="false"><i class="swatch" style="background:#007866"></i>CS</button></td><td>D3</td><td>21</td></tr>
     </tbody>
    </table>
    <div class="warning"><b>Check the actual seven labels</b>Use this map only for a module rated for 3.3 V supply and logic. Header order varies. If yours has BLK, lacks CS or has different markings, check its schematic first. Disconnect USB and isolate the pack before rewiring.</div>
+   <div><h3>D7 is now the piezo output</h3><p>Move display DC to <b>D6</b> before adding sound. Wire D7 through its own 1 kΩ R4 to the ceramic electrode. Return the brass rim to XIAO GND. Leave UART0 unused. See the <a href="Wiring.html#piezo">disc mounting notes</a> and verify clearance in your V2 case.</p></div>
    <div><h3>Keep the two SCL and SDA pairs apart</h3><p>The TFT uses those names for SPI clock and pixels. Wire the GY-521 separately with SCL on D5, SDA on D4, VCC on SW+ and GND on common ground.</p></div>
    <div><h3>Check the fit on your parts</h3><p>The 3D concept uses a <a href="https://techtonics.in/product/1-28-inch-round-display-module-gc9a01-7p-240x240-spi/">38 mm example</a>, short solder tails and separate sensor supports. The pack extends past the round display. Allow room for a new case, wiring and insulation.</p></div>
   </aside>
  </div>
  <div class="steps">
   <section><div class="eyebrow">01 / Switch and battery</div><h3>Check the load before using pole B</h3><p>Measure TFT, backlight and GY-521 together, including startup. Verify regulator headroom and the exact slide rating. The <a href="https://datasheet.lcsc.com/datasheet/pdf/257b9c94564ec11493db9cf754f9732e.pdf?productCode=C431542#page=3">Shou Han switch</a> lists 100 mA at 12 V DC. If uncertain, use B to enable a rated high-side load switch with a defined OFF state. Keep the pack on BAT±. Use <a href="Wiring.html#battery">the same switched D0 divider</a> on pole A. Connect D1 to the switched supply and B OFF to GND through R3 (1 kΩ).</p></section>
-  <section><div class="eyebrow">02 / Display driver</div><h3>Move the clock away from D8</h3><p>V1 firmware drives the SH1107 only. A GC9A01 driver needs <code>SPI.begin(D9, -1, D10, D3)</code> before display setup. Omit MISO. Control CS, DC and RES explicitly. A default SPI clock on D8 would drive the button’s ground contact. Leave UART0 RX unused on D7. Keep USB, BOOT, RESET and EN clear.</p></section>
+  <section><div class="eyebrow">02 / Display driver</div><h3>Move the clock away from D8</h3><p>V1 firmware drives the SH1107 only. A GC9A01 driver needs <code>SPI.begin(D9, -1, D10, D3)</code> before display setup. Omit MISO. Control CS, DC and RES explicitly. A default SPI clock on D8 would drive the button’s ground contact. Keep USB, BOOT, RESET and EN clear.</p></section>
   <section><div class="eyebrow">03 / Bench checks</div><h3>Test before designing the case</h3><p>Start on USB alone with short leads and a low SPI clock. Test color bars, corner marks in a centered square, tilt, wake and upload. If pixels corrupt, lower the clock. Stop SPI and release all bus and control pins to high impedance on power loss. Check for backfeed in OFF. Measure your PCB and header before cutting a new bezel.</p></section>
  </div>
  <section class="tftTiming" aria-label="Estimated SPI redraw times">
@@ -525,18 +568,19 @@ if (location.hostname === 'wareabouts.github.io') {
  byId('showSchema').onclick = () => roundMode(false);
  const hint = {
   all:info.textContent,
-  spi:'Use five independent signals. The XIAO sends pixels on D10 and clock pulses on D9. D2 resets the display, D7 selects command or data and D3 selects the chip.',
+  spi:'Use five independent signals. The XIAO sends pixels on D10 and clock pulses on D9. D2 resets the display, D6 selects command or data and D3 selects the chip.',
   imu:'Keep SCL on D5 and SDA on D4 for the GY-521. Use switched power for the sensor and any I²C pull-ups so OFF removes their supply.',
   key:'Use the pull-up on D8. The normally open action button joins D8 to common ground when pressed.',
+  sound:'D7 (GPIO17) → R4 (1 kΩ) → centre electrode. Brass rim → XIAO GND. Use insulated supports at the rim, with slack for the lid. Keep the disc and leads clear of the battery.',
   cell:'Pack to BAT±. Tee BAT+ through R1 (220 kΩ) to A ON. A common goes to D0 with R2 (220 kΩ) and C1 (100 nF) in parallel to ground. A OFF stays open. R3 (1 kΩ) sits above R1 and R2 and discharges the supply through B OFF.',
   power:'After checking startup current, wire 3V3 to B ON and join both VCC pins and D1 to B common. B OFF goes through 1 kΩ to GND. The pack stays on BAT± for charging.',
   clock:'D9 drives the display clock. Set this explicitly so SPI never drives the D8 action button. Avoid connecting this SCL to the tilt sensor.',
   data:'D10 drives display MOSI, sometimes labeled SDA, SDI or DIN. This connection only writes to the TFT, so MISO is unused.',
   reset:'D2 resets the display with a low pulse after power stabilizes. Leave the XIAO’s own reset and enable pins free.',
-  dc:'D7 selects commands when LOW and data when HIGH. A0 on a display means data/command here. XIAO D0 is the battery input.',
+  dc:'D6 selects commands when LOW and data when HIGH. Keep it isolated from the nearby GY-521 ground pad. A0 on a display means data/command here. XIAO D0 is the battery input.',
   cs:'D3 goes LOW to select the display. Keep it HIGH when the powered display is idle.',
   vcc:'SW+ joins D1 and both VCC pins at B common. B ON goes to 3V3. B OFF goes through 1 kΩ to GND. Verify combined startup and backlight current before using pole B.',
-  gnd:'Join the TFT, GY-521, button return, R2, C1 and R3 grounds to XIAO GND. A OFF stays open.'
+  gnd:'Join the TFT, GY-521, button return, piezo brass, R2, C1 and R3 grounds to XIAO GND. A OFF stays open.'
  };
  const groups = {spi:['clock','data','reset','dc','cs'],imu:['imu','vcc','gnd'],key:['key','gnd'],power:['vcc','gnd']};
  const traces = document.querySelectorAll('[data-trace]');
@@ -551,7 +595,7 @@ if (location.hostname === 'wareabouts.github.io') {
    if (row) row.classList.toggle('active',wires.includes(b.dataset.trace));
   }
   info.textContent = hint[name];
-  diagram.scrollLeft = ['key','imu','power','all'].includes(name) ? 0 : diagram.scrollWidth;
+  diagram.scrollLeft = ['key','sound','imu','power','all'].includes(name) ? 0 : diagram.scrollWidth;
   if (typeof window.traceRound === 'function') window.traceRound(name,wires);
   if (button.closest('tr') && byId('tftPick').getBoundingClientRect().bottom < 0)
    byId('tftPick').scrollIntoView({block:'start'});
@@ -606,15 +650,29 @@ const nets=[
  ['SDA','Data','D4 · GPIO22','SDA through both boards','Use the fourth post, then the same bend to D4. The remaining four GY-521 holes are outside the header. XDA and XCL are auxiliary pins.','SDA to D4'],
  ['VCC','Supply','3V3 → B → VCC','Power and wake share pole B','Move XIAO 3V3 to B ON. Join the shared VCC post and D1 to B common. Wire B OFF through R3 to GND. Verify combined startup current stays within the 100 mA contact rating. Keep bus pull-ups on switched VCC.','B OFF → 1 kΩ → GND'],
  ['WAKE','Sleep / wake','D1 · GPIO1','D1 reads the switched supply','Move D1 from A common to B common with both VCC pins. In ON it reads HIGH. In OFF, R3 (1 kΩ) discharges the rail to GND and the firmware sleeps. Leave EN free.','D1 to B common'],
- ['GND','Ground','Shared return','One shared ground','Connect the second header post and button return to XIAO GND. The support shares the button’s grounded lug for R2, C1 and R3. Keep D6 clear of the GND post.','GND to GND'],
+ ['GND','Ground','Shared return','One shared ground','Connect the second header post, piezo brass and button return to XIAO GND. The support shares the button’s grounded lug for R2, C1 and R3. Keep D6 clear of the GND post.','GND to GND'],
  ['KEY','Button','D8 · GPIO19','Normally open, active low','Use two flexible leads to D8 and GND. Hold for the menu. Tap to retry a fault. Each game has its own tap and double-tap actions. The printed pocket should take the force of every press.','Button to D8'],
+ ['SOUND','Sound','D7 · GPIO17','Passive piezo on the back cover','D7 is the lower left XIAO pad. Run it through a separate 1 kΩ R4 to the centre electrode. Connect the brass rim to XIAO GND. Support only the rim on the lid. Insulate the back and keep clear of the pack.','Ø27 × 0.4 mm · R4 · 1 kΩ'],
  ['BAT','Battery','Direct to BAT ±','Charging works in either position','Pack + to BAT+, pack − to BAT−. Keep both paths clear of the slide switch. Use flexible leads with strain relief and a separate smooth divider over the OLED components. Never cut both leads together.','1S · 250 mAh · 4.2 V charger'],
  ['SENSE','Pack volts','D0 · pole A','Trace the switched divider','BAT+ near D5 feeds R1 then A ON. Leave A OFF open. A common joins D0, with R2 and C1 in parallel to ground. Never join BAT+ directly to D0. R3 sits above the pair and connects to B OFF. Select Sleep / wake to trace it.','R1 & R2 · 220 kΩ each · C1 · 100 nF · R3 · 1 kΩ'],
  ['USB','USB access','BOOT + RESET','Keep the right edge clear','Slide ON to upload over USB-C. The two small buttons let you recover a failed upload. With the cable in place, hold B, tap R and release B. Confirm button positions on your board before cutting the case.','Rear view · estimated centres']
 ];
 const initial=[-.34,-.62],roundInitial=[-.32,-.91];
 let net='ALL',gap=7,turn=initial[0],tilt=initial[1],see=false,mode='3d',request=0,slideOn=true;
+let piezo=true;
+function showDisc(value){
+ piezo=value;
+ $('#disc').setAttribute('aria-pressed',value);
+ drawSoon();
+}
+$('#disc').onclick=()=>{
+ if(piezo && (round ? roundNet==='sound' : net==='SOUND')){
+   if(round)$('[data-trace="all"]').click();else select('ALL');
+ }
+ showDisc(!piezo);
+};
 function chosen({net:s,label,part}){
+ if(round ? roundNet==='sound' : net==='SOUND')return s==='SOUND'||label==='Piezo brass to GND';
  const sharedGround = label==='Button return'||label==='Sensing return to button GND';
  const supply = ['VCC','WAKE','BLEED'].includes(s)||part==='R3';
  const sense = ['SENSE','TAP'].includes(s)||label==='BAT+ to R1'||['R1','R2','C1'].includes(part);
@@ -632,6 +690,7 @@ function chosen({net:s,label,part}){
 function traceRound(name,wires){
  roundNet=name;roundWires=wires;
  if(!round)return;
+ if(name==='sound'||name==='gnd'||name==='cell')showDisc(name!=='cell');
  showPaths(name!=='all');
  if(name!=='all' && Math.cos(tilt)<.1)setView('rear');
 }
@@ -640,12 +699,14 @@ function showPaths(value){
 }
 function select(id){
  net=id;
+ if(['SOUND','GND','BAT'].includes(net))showDisc(net!=='BAT');
  showPaths(net!=='ALL' && net!=='USB');
  const [,title,pins,name,detail,info]=nets.find(n=>n[0]===id);
  const len=data.routes.find(w=>w.label===info);
  const text=len?'≈ '+len.mm+' mm · '+(net==='KEY'?'signal only':net==='GND'?'module jumper':'modeled jumper'):info;
  $('#detail').innerHTML='<h3>'+name+'</h3><p>'+detail+'</p><span class="mono">'+text+'</span>';
  if(['BAT','SENSE','VCC','WAKE'].includes(id))$('#detail').insertAdjacentHTML('beforeend','<a href="Wiring.html#battery">See the voltage divider ↓</a>');
+ if(id==='SOUND')$('#detail').insertAdjacentHTML('beforeend','<a href="Wiring.html#piezo">See mounting and wiring ↓</a>');
  $$('#circuits button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.net===id));
  if(id==='USB'||(id!=='ALL' && mode!=='side' && Math.cos(tilt)<.1)) setView('rear');
  drawSoon();
@@ -844,7 +905,7 @@ function decode(){
     for(let i=0;i<arr.length;i+=3){
       points[i]=arr[i]*1000+tx;points[i+1]=arr[i+2]*1000+ty;points[i+2]=arr[i+1]*1000+tz;
     }
-    parts.push({points,color,layer:n.extras.layer,travel:n.extras.travel_mm||0})
+    parts.push({points,color,layer:n.extras.layer,travel:n.extras.travel_mm||0,audio:n.name.startsWith('10 ')})
    }
  }
 }
@@ -914,7 +975,8 @@ function draw(){
       }
     }
  }
- for(const {points:a,color,layer,travel} of parts){
+ for(const {points:a,color,layer,travel,audio} of parts){
+   if(audio&&!piezo)continue;
    const dx=17+(slideOn?travel:0);
    for(let i=0;i<a.length;i+=9){
      tri(screen(a[i]+dx,a[i+1]+23.5,a[i+2],layer),
@@ -947,6 +1009,7 @@ function draw(){
  }
  const traces=[];
  for(const route of data.routes){
+    if(!piezo&&(route.net==='SOUND'||route.label==='Piezo brass to GND'))continue;
     let points=route.p.map(p=>screen(...p)),is=chosen(route);
     const rgb=(is?data.colors[route.net]:'78838c').match(/../g).map(x=>parseInt(x,16));
     for(let i=1;i<points.length;i++)line(points[i-1],points[i],route.r*scale,rgb);
@@ -991,7 +1054,7 @@ function draw(){
    decal('GC9A01',6.05,17.8,.04,0,1.15,'#ebfcff');
  } else decal('128 × 128',17,20.63,-2.87,0,2.25,'#d4fff9',true);
  if(see){
-   for(const lead of data.leads)if(chosen(lead))
+   for(const lead of data.leads)if(chosen(lead)&&(piezo||lead.part!=='R4'))
      traces.push([lead.p.map(p=>screen(...p)),data.colors[lead.net]]);
    ctx.lineCap='round';ctx.lineJoin='round';
    for(let [pts,col] of traces){
@@ -1042,6 +1105,20 @@ function draw(){
    if(closeParts)stripLabels();
    else tag('Sense',[...data.sense.R3,1.58],-1);
  }
+ function soundPins(){
+   const p=data.audio;
+   pin('D7 · GPIO17',[...data.xpads.D7,8.45,2],-1,'#bf366a');
+   tag('R4 · 1 kΩ',[...p.r4,1.58],-1);
+   pin('Centre',[...p.signal,p.layer],-1,'#bf366a');
+   pin('Brass rim',[...p.ground,p.layer],1,'#424b62');
+   pin('GND',[...data.xpads.GND,8.45,2],1,'#424b62');
+   tag('Ø27 × 0.4 mm',[p.disc[0]+10,p.disc[1]+6,p.disc[2],p.layer],1);
+ }
+ if(piezo && (round ? roundNet==='all' : net==='ALL') && mode!=='front' && !closeParts){
+   const p=data.audio;
+   tag('Piezo',[p.disc[0]+10,p.disc[1]+6,p.disc[2],p.layer],1);
+   tag('R4 · Sound',[...p.r4,1.58],-1);
+ }
  function sensePins(){
    pole('A',4.55);
    stripLabels();
@@ -1061,7 +1138,7 @@ function draw(){
    const display=(signal,name,side=-1)=>tag(name,[...data.tpads[signal],.44,0],side);
    const xiao=(signal,side=1)=>tag(signal,[...data.xpads[signal],8.45,2],side);
    const imu=(signal,side=-1)=>tag('GY · '+signal,[...data.ipads[signal],6.03,1],side);
-   const endpoints={clock:['SCL','D9'],data:['SDA','D10'],reset:['RES','D2'],dc:['DC','D7'],cs:['CS','D3']};
+   const endpoints={clock:['SCL','D9'],data:['SDA','D10'],reset:['RES','D2'],dc:['DC','D6'],cs:['CS','D3']};
    if(roundNet==='all'){
      if(mode==='front'){
        tag('Round TFT',[4.5,19,-2.91,0],1);
@@ -1070,7 +1147,7 @@ function draw(){
        tag('TFT · SPI',[5,21,0,0],-1);tag('7 pads',[14.46,4.8,.44,0],-1);
        tag(slideOn?'Slide ON':'Slide OFF',[slideOn?6.9:4.9,-1,6.4,1.58],-1);tag('Button',[-1,20,7.2,1.58],-1);partsOverview();
        tag('GY-521',[30.8,2.6,5.4,1],1);tag('USB-C',[35.5,14,10,2],1);
-       tag('LiPo',[4.35,37,8.3,1.45],-1);
+       tag('LiPo',[2.8,32,8.3,1.45],-1);
      }
    }else if(roundNet==='spi'||endpoints[roundNet]){
      for(const [signal,[name,pad]] of Object.entries(endpoints)){
@@ -1084,6 +1161,8 @@ function draw(){
      sensePins();
      tag('BAT−',[...data.bats[1],7.25,2],1);
      tag('Pack',[1.35,28.4,6.7,1.45],-1);
+   }else if(roundNet==='sound'){
+     soundPins();
    }else if(roundNet==='key'){
      tag('Button',[4.6,17.75,7.2,1.58],-1);xiao('D8');xiao('GND');
    }else{
@@ -1101,8 +1180,10 @@ function draw(){
     }else if(t>0){
       tag(slideOn?'Slide ON':'Slide OFF',[slideOn?6.9:4.9,-1,6.4,1.58],-1);tag('Button',[-1,20,7.2,1.58],-1);partsOverview();
       tag('GY-521',[30.8,2.6,5.4,1],1);tag('USB-C',[35.5,14,10,2],1);
-      tag('LiPo',[4.35,37,8.3,1.45],-1);tag('OLED PCB',[32,44,0,0],1)
+      tag('LiPo',[2.8,32,8.3,1.45],-1);tag('OLED PCB',[32,44,0,0],1)
     }
+ }else if(net==='SOUND'){
+    soundPins();
  }else if(net==='BAT'){
     tag('BAT+',[...data.bats[0],7.25,2],1);
     tag('BAT−',[...data.bats[1],7.25,2],1);
@@ -1128,7 +1209,10 @@ function draw(){
     const dest={GND:'GND',SCL:'D5',SDA:'D4'}[net];
     tag(net+' × 2',[...data.ipads[net],6.1,1],-1);
     tag(dest,[...data.xpads[dest],8.45,2],1);
-    if(net==='GND')tag('Button',[5.7,22.25,7.2,1.58],-1);
+    if(net==='GND'){
+      tag('Button',[5.7,22.25,7.2,1.58],-1);
+      if(piezo)tag('Brass rim',[...data.audio.ground,data.audio.layer],1);
+    }
  }
  if(!moving){
    ctx.scale(dpr,dpr);ctx.font='550 '+(compact?11:12)+'px -apple-system, sans-serif';ctx.textBaseline='middle';
@@ -1163,13 +1247,14 @@ function startViewer(){
 const oledAlt=cv.getAttribute('aria-label');
 function displayAssembly(v2){
  if(round!==v2){
-   viewState[Number(round)]={gap,turn,tilt,see,mode,fitScale,zoom,panX,panY,closeParts};
+   viewState[Number(round)]={gap,turn,tilt,see,mode,fitScale,zoom,panX,panY,closeParts,piezo};
    round=v2;
    data=round?roundData:oledData;
    parts=meshes[Number(round)];
    const [a,b]=round?roundInitial:initial;
-   ({gap,turn,tilt,see,mode,fitScale,zoom,panX,panY,closeParts}=viewState[Number(round)]||
-     {gap:7,turn:a,tilt:b,see:false,mode:'3d',fitScale:0,zoom:1,panX:0,panY:0,closeParts:false});
+   ({gap,turn,tilt,see,mode,fitScale,zoom,panX,panY,closeParts,piezo}=viewState[Number(round)]||
+     {gap:7,turn:a,tilt:b,see:false,mode:'3d',fitScale:0,zoom:1,panX:0,panY:0,closeParts:false,piezo:true});
+   showDisc(piezo);
    $(round?'#tftModel':'#oledLayout').prepend($('#modelFrame'));
    cv.setAttribute('aria-label',round?'Illustrative round TFT assembly with seven independent display pads, a GY-521, the XIAO and a LiPo. Select a pin from the table to trace its wire.':oledAlt);
    $('#oledFallback').hidden=round;
@@ -1180,6 +1265,7 @@ function displayAssembly(v2){
    markView();
  }
  if(!round && location.hash==='#battery' && net!=='SENSE')select('SENSE');
+ if(!round && location.hash==='#sound' && net!=='SOUND')select('SOUND');
  startViewer();
  if(!round && location.hash==='#parts' && !closeParts){
    gap=0;$('#spread').value=0;$('#value').textContent='Seated';
@@ -1195,6 +1281,12 @@ $('#inspectParts').onclick=()=>{
  cv.focus({preventScroll:true});
 };
 $('#showPads').hidden=false;
+$('#showSound').hidden=false;
+$('#showSound').onclick=()=>{
+ setView('3d');select('SOUND');
+ $('#modelFrame').scrollIntoView({block:'start'});
+ cv.focus({preventScroll:true});
+};
 $('#showPads').onclick=()=>{
  setView('3d');select('SENSE');
  $('#modelFrame').scrollIntoView({block:'start'});

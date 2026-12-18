@@ -140,7 +140,10 @@ class Jelly final : public keychain::Game {
   }
   void update(const keychain::Frame& f,Screen& s) override {
     if (f.doubleTap) begin();
-    if (f.singleTap) bounce();
+    if (f.singleTap) {
+      bounce();
+      f.play(keychain::Cue::Bounce);
+    }
     debt+=f.deltaMs>80 ? 80 : f.deltaMs;
     if (debt<16 && !f.redraw && !f.singleTap && !f.doubleTap) return;
     while (debt>=8) {

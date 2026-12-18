@@ -81,6 +81,20 @@ static void checkTurning(int direction) {
 
 static void checkTrips(int direction) {
   Heat h;
+  // Straddling the paint should cost little speed. Run the same coast
+  // on the centreline and deep in the gravel for 608 ms at 22 m/s.
+  auto retention=[&](float offset) {
+    h.reset(0);
+    auto& c=h.cars[0];
+    c.road.side=offset*direction;
+    c.velocity={22,0};
+    for(int i=0;i<38;++i)
+      race::dynamics::integrate(c,c.heading,0,0,h.dt,h.effects);
+    return c.speed()/22;
+  };
+  const float paved=retention(0),edge=retention(race::asphalt),deep=retention(9);
+  assert(paved>edge && edge>.9f && edge-deep>.08f && deep>.75f);
+
   // Same initial momentum on two flat test surfaces, controls released.
   // Only the gravel contact should lift the inside wheels high enough.
   auto coast=[&](float offset,float lateral) {
@@ -95,11 +109,12 @@ static void checkTrips(int direction) {
     }
     return peak;
   };
-  assert(coast(0,17)<.2f);
-  assert(coast(6.5f,7)<.3f);
-  assert(coast(6.5f,12)>1.5f && h.cars[0].tipped());
-  assert(coast(6.5f,17)>3 && fabsf(h.cars[0].roll)>3);
-  assert(coast(6.5f,20.5f)>3 && !h.cars[0].tipped());
+  assert(coast(0,18)<.2f);
+  assert(coast(race::asphalt,15)<.2f);
+  assert(coast(9,12)<.3f);
+  assert(coast(9,15)>1.5f && h.cars[0].tipped());
+  assert(coast(9,18)>3 && fabsf(h.cars[0].roll)>3);
+  assert(coast(9,22)>3 && !h.cars[0].tipped());
 
   // On the actual circuit a broadside slide can catch in the runoff and
   // strand the car on its door. It must stay there until towed.
@@ -107,7 +122,7 @@ static void checkTrips(int direction) {
   auto& c=h.cars[0];
   c.position=h.track.at(0).center+Vec{0,direction*4.f};
   c.road=h.track.locate(c.position,0);
-  c.velocity={22,direction*16.f};
+  c.velocity={22,direction*18.f};
   for(int i=0;i<340;++i)h.drive(c,0,0);
   assert(c.towable() && c.roll*direction< -1.5f);
   const float at=c.travel;
@@ -188,7 +203,8 @@ static void checkRunoff() {
           }
         }
       }
-    if(speed<=26)assert(!tips);
+    if(speed<=30)assert(!tips);
+    if(speed==34)assert(tips<runs/16);
     if(speed>=34)assert(beforeRail>0);
     printf("Ridge %d m/s: %d of %d tipped, %d before a rail impact\n",speed,tips,runs,beforeRail);
   }

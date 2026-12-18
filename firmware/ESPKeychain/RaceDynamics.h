@@ -48,7 +48,10 @@ struct Wheel {
   float x,y,load,gravel;  // offset from CG, suspension reaction, soil coverage
 };
 inline float soil(float offset) {
-  return clamp((fabsf(offset)-asphalt)*1.7f,0,1);
+  // Packed shoulder at the white line, progressively looser gravel
+  // toward the barrier. Each tyre samples its own depth in the runoff.
+  const float t=clamp((fabsf(offset)-asphalt)/2.4f,0,1);
+  return t*t*(3-2*t);
 }
 inline Wheel suspension(const Car& c,float side,float co,float si,float across) {
   // The springs carry the car at rest with 4 cm of compression.
@@ -70,7 +73,7 @@ inline Tyre axle(float along,float lateral,float steering,float load,float grave
   // A tyre has a shared budget for cornering and acceleration. A sliding
   // contact loses some grip. Brake impulses cannot reverse the wheel.
   const float slide=clamp((fabsf(slip)-.12f)*2.8f,0,1);
-  const float grip=load*(1.55f-.86f*gravel)*(1-.16f*slide);
+  const float grip=load*(1.55f-.56f*gravel)*(1-.16f*slide);
   const float braking=clamp(.45f*speed/dt,-brake,brake);
   // Scale both components together. Prioritising the brakes can leave
   // only a backwards force on a steered wheel and produce opposite yaw.
@@ -93,7 +96,7 @@ struct Forces {
     // The leading sidewall cuts fresh soil. The other tyre follows in
     // disturbed gravel and loses resistance as its suspension unloads.
     const float pressure=(v*w.x>0?1.f:.3f)*clamp(w.load/(.5f*gravity),0,1);
-    const float drag=fminf(.46f*fabsf(v)*pressure,
+    const float drag=fminf(.19f*fabsf(v)*pressure,
                           .48f/(dt*(1+w.y*w.y/Car::rollInertia)));
     const float force=-w.gravel*drag*v;
     side+=force;
@@ -148,7 +151,7 @@ inline void integrate(Car& c,Vec tangent,float wheel,float pedal,float dt,Partic
                           .36f*engine,.57f*brake,dt);
     const auto rear=axle(speed,contact-spin,0,load*(.5f+transfer),gravel,
                          .64f*engine,.43f*brake,dt);
-    const float resistance=load*(.04f+.28f*gravel)+gravel*.025f*airSpeed;
+    const float resistance=load*(.04f+.12f*gravel)+gravel*.010f*airSpeed;
     force.along=front.forward+rear.forward;
     force.along-=clamp(speed/dt+force.along,-resistance,resistance);
     force.side=front.side+rear.side;

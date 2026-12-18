@@ -57,8 +57,39 @@ struct FakeSerial {
 inline FakeSerial Serial;
 
 inline unsigned getCpuFrequencyMhz() { return 160; }
-struct TestEsp { unsigned getFreeHeap() const { return 300*1024; } };
+struct TestEsp {
+  unsigned image = 1066704, reads = 0;
+  unsigned getFreeHeap() const { return 300*1024; }
+  unsigned getSketchSize() { ++reads; return image; }
+};
 inline TestEsp ESP;
+constexpr int D7=17;
+struct TestPwm {
+  unsigned hz=0,duty=0;
+  bool attached=false, fail=false;
+};
+inline TestPwm pwm;
+inline bool ledcAttach(int pin, unsigned hz, int bits) {
+  assert(pin==D7 && bits==8 && hz && !pwm.attached);
+  if (pwm.fail) return false;
+  pwm.hz=hz;
+  return pwm.attached=true;
+}
+inline bool ledcWrite(int pin, unsigned value) {
+  assert(pin==D7 && value<=128 && pwm.attached);
+  pwm.duty=value;
+  return !pwm.fail;
+}
+inline bool ledcDetach(int pin) {
+  assert(pin==D7 && pwm.attached);
+  pwm.attached=false;
+  return true;
+}
+inline unsigned ledcChangeFrequency(int pin,unsigned hz,int bits) {
+  assert(pin==D7 && bits==8 && hz && pwm.attached);
+  pwm.hz=hz;
+  return pwm.fail ? 0 : hz;
+}
 constexpr int D0 = 0, A0 = 0, ADC_11db = 3;
 inline unsigned adcReading = 0, adcReads = 0, cutAdcAt = 0;
 inline void analogSetPinAttenuation(int pin, int db) { assert(pin == A0 && db == ADC_11db); }

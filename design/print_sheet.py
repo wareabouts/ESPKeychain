@@ -8,7 +8,7 @@ TEAL = '#006c61'
 PAPER = '#ffffff'
 WIRE = dict(VCC='#d45731', GND='#38465c', SDA='#00857a', SCL='#b47700',
             POS='#b82a42', NEG='#302c38', KEY='#8446ba', WAKE='#116cbd',
-            SENSE='#00786b', TAP='#b54a21', BLEED='#5966bc')
+            SENSE='#00786b', TAP='#b54a21', BLEED='#5966bc', SOUND='#bf366a')
 
 
 def render(scene, *, wiring_only=False):
@@ -38,7 +38,7 @@ def render(scene, *, wiring_only=False):
 
     def pin_row(gyro, labels=False):
         for k, (x, y) in (scene['ipads'] if gyro else scene['xpads']).items():
-            code = k if gyro else dict(D5='SCL', D4='SDA', D1='WAKE', D0='SENSE', GND='GND', D8='KEY', **{'3V3':'VCC'}).get(k)
+            code = k if gyro else dict(D5='SCL', D4='SDA', D1='WAKE', D0='SENSE', GND='GND', D8='KEY', D7='SOUND', **{'3V3':'VCC'}).get(k)
             used = code in WIRE
             if labels:
                 offset = -2.06 if gyro else 1.86 if y < 10 else -1.07
@@ -62,11 +62,21 @@ def render(scene, *, wiring_only=False):
         rect((-2.72,18.24,3.1,3.52),MID)
         rect(scene['cell'], '#fcf5e6', '#a17c39', .14, .92)
         rect((1.35,26,4.3,20.5),'#f1d7a3','#a17c39',.11,.92)
-        text(19.5,35.7,'LP502030',1.9,'middle',INK,700)
-        text(19.5,38.8,'32.3 × 20.5 mm' if large else '250 mAh',1.55,'middle',MID)
+        speaker = scene['audio']
+        px,py,_=speaker['disc']
+        add(f'<circle cx="{px}" cy="{py}" r="{speaker["radius"]}" fill="none" '
+            'stroke="#b4711f" stroke-width=".24" stroke-dasharray=".8 .5"/>')
+        if not large:
+            text(px,33.3,'Ø27 piezo',1.9,'middle',INK,700)
+            text(px,36.4,'above pack',1.55,'middle',MID)
         if large:
-            text(19.5,41.15,'Assumed pack envelope',1.1,'middle',MID)
-            text(19.5,31,'Smooth divider underneath',1.18,'middle',MID)
+            circle(px,py,9.8,'#b4711f',.15)
+            text(px,31,'PIEZO  ·  Ø27 × 0.4',1.40,'middle',INK,700)
+            text(px,33.1,'D7 → R4 (1 kΩ) → centre',1.16,'middle',WIRE['SOUND'],700)
+            text(px,34.85,'Brass → GND',1.16,'middle',WIRE['GND'],700)
+            text(px,37.35,'Mount on lid only',1.26,'middle',INK,700)
+            text(px,39.1,'Leave air above pack',1.06,'middle',MID)
+            text(px,44.95,'Pack below  ·  32.3 × 20.5 mm',1.04,'middle',MID)
             text(2.6,20.4,'KEY',1.02,'middle',INK,700)
             text(32.89,14.3,'USB-C',1.26,'middle',INK,700)
             text(22.5,4.65,'GY-521',1.04,'middle',BLUE,700)
@@ -105,9 +115,19 @@ def render(scene, *, wiring_only=False):
                     # On paper stay in the gap between D6 and D5. The real
                     # jumper runs underneath, passing close to D5 in projection.
                     p[1:2]=[(15.73,3.3),(17,4.57),(17,7.85)]
+                if route['label']=='D7 to R4':
+                    p=[p[0],(12.6,21.53),(12.6,16),(10.55,16),(10.55,19.4)]
+                if route['label']=='R4 to piezo centre':
+                    p=[(10.55,19.4),(10.55,22.5),speaker['signal']]
+                if route['label']=='Piezo brass to GND':
+                    p=[p[0],speaker['ground']]
                 under = route['label'] in ('3V3 to B ON','GND to GND','D0 to C1 and R2')
                 path(p, PAPER, .67)
                 path(p, WIRE[route['net']], .4, under)
+            rect((9.62,18.05,1.86,2.7),'#b2e3f4',INK,.1,.4)
+            text(10.55,19.7,'R4',.89,'middle',INK,700)
+            for contact,net in [('signal','SOUND'),('ground','GND')]:
+                circle(*speaker[contact][:2],.39,WIRE[net],.32)
             for x,name,code in [(2,'C','SENSE'),(4,'ON','TAP'),
                                 (6,'OFF','BLEED'),(8,'C','WAKE'),(10,'ON','VCC')]:
                 rect((x-.95,3.58,1.9,1.65),PAPER,WIRE[code],.12,.14)
@@ -133,7 +153,7 @@ def render(scene, *, wiring_only=False):
             rect((2,9.3,8,5),'#eff7f5',TEAL,.12,.2)
             for lead in scene['leads']:
                 path(lead['p'],MID,lead['r']*2)
-            for name,(x,y,z) in scene['sense'].items():
+            for name,(x,y,z) in dict(scene['sense'],R4=speaker['r4']).items():
                 if name=='C1':
                     rect((x-1.57,y-1.905,3.14,3.81),'#ffd47e',INK,.09,.6)
                 else:
@@ -148,7 +168,7 @@ def render(scene, *, wiring_only=False):
     add('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 246" width="180mm" height="246mm" '
         'font-family="Helvetica Neue,Helvetica,Arial,sans-serif" role="img" aria-labelledby="drawing-title">')
     add('<title id="drawing-title">Keychain console. Enlarged rear wiring and actual-size dry fit templates</title>')
-    text(1,5,'ESPKEYCHAIN     /     05   THROUGH-HOLE SENSING',3,'start',TEAL,700)
+    text(1,5,'ESPKEYCHAIN     /     06   SENSING + SOUND',3,'start',TEAL,700)
     text(1,14,'Rear wiring & fit check',7.1,'start',INK,700)
     text(179,6,'OLED face down   ·   USB-C right',3.4,'end',INK,700)
     text(179,13,'Print at 100% on Letter or A4. Disable fit to page.',3.1,'end',MID)
@@ -219,7 +239,7 @@ def render(scene, *, wiring_only=False):
             text(32.86,14.4,'USB',1.9,'middle')
         add('</g>')
     text(49,224,'Stack R3 above R1 and R2. Insulate all joints.',3.05)
-    text(49,230,'Compare loose parts to these outlines.',3.05)
+    text(49,230,'D7 → R4 (1 kΩ) → piezo. Brass → GND.',3.05)
     path([(49,236),(61,236)],MID,.55)
     rect((51.85,234.8,6.3,2.4),'#b2e3f4',INK,.1,.5)
     text(63,237,'¼ W · 6.3 × Ø2.4 mm',3)

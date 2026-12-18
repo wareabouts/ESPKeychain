@@ -18,8 +18,14 @@ class Ink final : public keychain::Game {
 
  public:
   void update(const keychain::Frame& f, keychain::Screen& screen) override {
-    if (f.singleTap) pen = !pen;
-    if (f.doubleTap) paper.clear();
+    if (f.singleTap) {
+      pen = !pen;
+      f.play(pen ? keychain::Cue::PenDown : keychain::Cue::PenUp);
+    }
+    if (f.doubleTap) {
+      paper.clear();
+      f.play(keychain::Cue::Scatter);
+    }
     const int oldX = x/256, oldY = y/256;
     elapsed += f.deltaMs > 64 ? 64 : f.deltaMs;
     while (elapsed >= 8) {

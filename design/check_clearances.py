@@ -8,7 +8,7 @@ outside this test. Always check real parts with an unpowered dry fit.
 from itertools import combinations
 from math import dist, hypot
 
-from build import bounds, routes, leads, sub, mul, vadd, round_scene
+from build import bounds, routes, leads, sub, mul, vadd, round_scene, diaphragm, POSITIVE, BRASS
 
 
 def dot(a, b):
@@ -18,6 +18,15 @@ def dot(a, b):
 def project(p, lo, hi):
     """Nearest point on an axis-aligned box."""
     return tuple(max(x, min(y, z)) for z, x, y in zip(p, lo, hi))
+
+
+def on_disc(p, centre, size):
+    """Nearest point on a cylindrical layer of the sounder or rim pads."""
+    x,y,z = centre
+    radius, top = size
+    dx,dy = p[0]-x, p[1]-y
+    scale = radius / max(radius, hypot(dx,dy))
+    return x+scale*dx, y+scale*dy, max(z,min(top,p[2]))
 
 
 def on_line(p, a, b):
@@ -83,21 +92,27 @@ def wire_pairs():
 
 
 def wire_boxes():
+    targets = [(name,a,b,project,a,b) for name,a,b in bounds]
+    for name,(x,y,z),(r,top) in diaphragm:
+        targets.append((name,(x-r,y-r,z),(x+r,y+r,top),on_disc,(x,y,z),(r,top)))
     for route in routes+leads:
         label = route["label"]
         path = segments(route)
-        for name, lo, hi in bounds:
+        for name, lo, hi, nearest, first, second in targets:
             if label.startswith("Header") and name.startswith(("01", "02")):
                 continue  # These pins pass through the OLED and IMU bores.
             # Allow contact at a terminal until the insulation first clears
             # it. Continue testing the rest of the curve for re-entry.
             start, stop = 0, len(path)
             def distance(p):
-                return dist(p, project(p, lo, hi))
+                return dist(p, nearest(p, first, second))
             if distance(path[0][0]) < 1e-5:
                 while start < stop and distance(path[start][0]) < route["r"]:
                     start += 1
-            if distance(path[-1][1]) < 1e-5:
+            # The exposed wire tip is soldered to the thin electrode. Its
+            # end cap can extend into the backing layers at that joint.
+            terminal = nearest is on_disc and path[-1][1] in (POSITIVE, BRASS)
+            if distance(path[-1][1]) < 1e-5 or terminal:
                 while stop > start and distance(path[stop-1][1]) < route["r"]:
                     stop -= 1
             for a, b in path[start:stop]:
@@ -106,7 +121,7 @@ def wire_boxes():
                 if any(min(u, v) > y + margin or max(u, v) < x - margin
                        for u, v, x, y in zip(a, b, lo, hi)):
                     continue
-                clearance, point = gap(a, b, lo, hi, project, route["r"])
+                clearance, point = gap(a, b, first, second, nearest, route["r"])
                 # Avoid flagging the sample exactly where a lead leaves its
                 # own terminal. Still report every overlap after that exit.
                 if clearance >= 0 and ((start and dist(point, path[start][0]) < 1e-6)
@@ -116,6 +131,15 @@ def wire_boxes():
 
 
 def box_pairs():
+    for name, centre, (radius, top) in diaphragm:
+        for other, lo, hi in bounds:
+            if other.startswith('10   Piezo'):continue  # Solder on electrodes.
+            p = project(centre,lo,hi)
+            radial = dist(centre[:2],p[:2])-radius
+            axial = max(lo[2]-top,centre[2]-hi[2])
+            clearance = max(radial,axial)
+            if clearance>0:clearance = hypot(max(0,radial),max(0,axial))
+            yield clearance,p,name,other
     for (first, a, b), (second, c, d) in combinations(bounds, 2):
         if first == second:
             continue

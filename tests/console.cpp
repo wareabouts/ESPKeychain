@@ -30,6 +30,8 @@ int main() {
   ++board.now;
   constexpr unsigned samples = KEYCHAIN_BATTERY_DIVIDER ? 16 : 0;
   auto s = c.status();
+  assert(s.slotBytes==1310720 && s.sketchBytes==ESP.image && ESP.reads==1);
+  assert(s.nvsUsed==37 && s.nvsTotal==630);
   assert(s.wifi == W::Off && !*s.password && adcReads == samples);
   assert(s.batteryMv == (samples ? 3700 : 0));
   adcReading = 0;
@@ -38,12 +40,25 @@ int main() {
   assert(c.status().wifi == W::Ready && *c.status().password);
   board.now += 5000;
   c.poll();
-  assert(!c.status().batteryMv && adcReads == 2*samples);
+  fakeNvs::statsFail=true;
+  s=c.status();
+  assert(!s.batteryMv && adcReads == 2*samples);
+  assert(s.slotBytes==1310720 && !s.nvsTotal && ESP.reads==1);
+  fakeNvs::statsFail=false;
+  fakeNvs::stats.used_entries=43;
   adcReading = 2100;
   hotspot::stations = 1;
   board.now += 600000;
   c.poll();
   assert(c.status().clients == 1 && c.status().batteryMv == (samples ? 4200 : 0));
+  assert(c.status().nvsUsed==43 && ESP.reads==1);
+  ESP.image=testSlot.size+1;
+  Console bad;
+  assert(!bad.status().slotBytes && !bad.status().sketchBytes);
+  ESP.image=1073216;
+  board.now+=1000;
+  assert(bad.status().sketchBytes==ESP.image && c.status().sketchBytes==1066704);
+  c.poll(); // The connected client is still present during the retry.
   hotspot::stations = 0;
   board.now += 599000;
   c.poll();

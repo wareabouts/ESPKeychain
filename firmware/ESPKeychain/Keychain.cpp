@@ -1,6 +1,7 @@
 #include "Keychain.h"
 #include "Devices.h"
 #include "PowerConfig.h"
+#include "Sound.h"
 #include <Arduino.h>
 #include <Wire.h>
 #include "driver/gpio.h"
@@ -59,6 +60,7 @@ bool isolateBus() {
 }
 
 void fault(uint8_t count, const char* message) {
+  speaker.stop();
   state = count == 5 ? State::Fatal : State::Retry;
   flashes = count;
   faultMessage = message;
@@ -208,6 +210,8 @@ void play() {
   }
   if (!powered()) return;
   if (!started) {
+    speaker.begin();
+    frame.audio = [](Cue cue) { speaker.play(cue); };
     game->begin();
     started = true;
   }
@@ -258,6 +262,7 @@ void renderFrame() {
   firstFrame = false;
   lastFrame = now;
   const bool wasOn = screen.panelOn;
+  if (frame.longPress) speaker.stop();
   game->update(frame, screen);
   clearButtonEvents();
   if (busStarted && screen.panelOn != wasOn) {
@@ -265,7 +270,10 @@ void renderFrame() {
     if (toggled != Result::Ok) return deviceFault(toggled);
   }
   if (busStarted && screen.dirty && powered()) {
-    const Result sent = devices::show(screen.pixels, sampleButton);
+    const Result sent = devices::show(screen.pixels, [] {
+      sampleButton();
+      speaker.poll();
+    });
     if (sent != Result::Ok) return deviceFault(sent);
     screen.dirty = false;
   }
@@ -305,6 +313,7 @@ void start(Game& selected, void (*diagnostic)()) {
 
 void tick() {
   delay(1);  // Yield without a blocking game loop or a wait for the host.
+  speaker.poll();
   const uint32_t now = millis();
   // A monitor opened after USB enumeration can miss startup errors. Answer
   // on demand without starting a transfer, waking modules or restarting play.
@@ -326,6 +335,7 @@ void tick() {
     matched = command == request[matched] ? matched+1 : 0;
     if (matched == sizeof(request)-1) {
       matched = 0;
+      speaker.stop();
       runDiagnostic();
       if (!powered()) return;
       // Preserve the game and its logical clock across a diagnostic session.
@@ -347,6 +357,7 @@ void tick() {
   const uint32_t changes = slideChanges;
   const bool on = digitalRead(D1) == slideOn;
   if (changes != seenChanges || on != sampledOn) {
+    speaker.stop();
     seenChanges = changes;
     sampledOn = on;
     stableSince = now;

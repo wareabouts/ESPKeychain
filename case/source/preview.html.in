@@ -127,7 +127,7 @@ footer .flex{flex-wrap:wrap;gap:16px}
  <div class="note" aria-live="polite"><b id="note">Before printing</b><p id="advice">Compare the model with your assembled boards. The wire paths and component positions are estimates.</p></div>
 </aside>
 </div>
-<footer><span>PLA &nbsp;·&nbsp; Bambu Lab P1S &nbsp;·&nbsp; Nominal dimensions</span><span class="flex"><a href="Fit-sheet.pdf">1:1 fit sheet</a><a href="../Wiring.html">Wiring</a><a href="README.md">Fit &amp; assembly notes</a></span></footer>
+<footer><span>PLA &nbsp;·&nbsp; Bambu Lab P1S &nbsp;·&nbsp; Nominal dimensions</span><span class="flex"><a href="Fit-sheet.pdf">1:1 fit sheet</a><a href="../Wiring.html">Wiring</a><a href="../Wiring.html#sound">Piezo</a><a href="README.md">Fit &amp; assembly notes</a></span></footer>
 </main>
 <script id="binary" type="application/octet-stream">/*GLB*/</script>
 <script>
@@ -149,8 +149,8 @@ const advice={
  button:['Check the return','The cap should move freely and spring back. If it sticks, check for a raised print seam and confirm the switch lines up with the guide.'],
  top:['Check both positions','Slide the switch end to end. If the stem catches, compare its position with the slot before fastening the halves.'],
  rear:['USB-C faces right here','Reset sits above the socket and Boot below it. Check both positions against the actual XIAO with the cable seated.'],
- open:['Check the wiring','Look for solder or wire loops above the rim. If the lid rocks, reopen it and clear the contact point before tightening.'],
- apart:['Separated for inspection','The shell halves and button move away from the wired stack. Use Assembled to see the actual spacing.']
+ open:['Check the wiring','The lid, piezo and flexible leads are hidden. Keep solder and slack away from the battery. Check the rim and rear stops before closing.'],
+ apart:['Inside the back cover','The optional piezo stays with the lid. Its two flexible leads are hidden here. Follow the Piezo link for wiring and mounting details.']
 };
 let mode='closed',view='hero',az=34*rad,el=20*rad,spread=0,zoom=1,dx=0,dy=0,panning=false;
 let refresh=0,anim=null,qualityDelay=0;
@@ -182,7 +182,7 @@ function decode(){
    }
   }
   if(group==='front'||group==='back'){include(hull,...box.slice(0,3));include(hull,...box.slice(3))}
-  const step={back:[0,0,33],front:[0,0,-33],button:[-16,0,0]}[group]||[0,0,0];
+  const step={back:[0,0,33],disc:[0,0,33],front:[0,0,-33],button:[-16,0,0]}[group]||[0,0,0];
   batches.push({v,rgb,box,group,step,kind});
  }
  const data=i=>{
@@ -192,7 +192,9 @@ function decode(){
  for(const node of doc.nodes){
   if(node.mesh==null)continue;
   const [tx,tz,ty]=node.translation||[0,0,0];
-  const group=(node.name.match(/^Case\s*\/\s*(Front|Back|Button|Divider)/i)?.[1]||'board').toLowerCase();
+  const shell=node.name.match(/^Case\s*\/\s*(Front|Back|Button|Divider)/i)?.[1];
+  const group=shell?.toLowerCase() || (/^10\s+Piezo/.test(node.name) ? 'disc' :
+    /^(R4 to piezo|Piezo brass)/.test(node.name) ? 'flex' : 'board');
   for(const prim of doc.meshes[node.mesh].primitives){
    const a=data(prim.attributes.POSITION),indices=prim.indices==null?null:data(prim.indices);
    const verts=new Float32Array(indices?indices.length*3:a.length);
@@ -227,7 +229,8 @@ function camera(w,h){
  const right=[-c,0,s],down=[-s*u,t,-c*u],eye=[-s*t,-u,-c*t];
  const box=emptyBox(),items=[];
  for(const part of scene){
-   if(mode==='open'&&part.group==='back')continue;
+   if(mode==='open' && (part.group==='back'||part.group==='disc'))continue;
+   if((mode!=='closed' || spread>0) && part.group==='flex')continue;
    const offset=part.step.map(x=>spread*x);
    items.push({...part,offset});
    for(let i=0;i<8;i++){

@@ -9,10 +9,10 @@ class Racing final : public keychain::Game {
   View view;
   race::Heat heat;
   race::Renderer renderer;
-  uint32_t countdown,debt;
-  float pedal;
+  uint32_t countdown,debt,lastSkid;
+  float pedal,neutralY,neutralZ;
   uint8_t course;
-  bool repaint,armed,locked;
+  bool repaint,armed,locked,wheelPose;
   uint8_t outline[4][36];
 
   static float input(float g) {
@@ -20,7 +20,27 @@ class Racing final : public keychain::Game {
     return g<0?-amount:amount;
   }
 
+  float downhill(const keychain::Frame& f) const {
+    // Turning an upright screen like a steering wheel moves some of
+    // its downhill reading into X. Keep that twist out of the pedals.
+    if(!wheelPose)return f.gravityY;
+    const float r2=f.gravityX*f.gravityX+f.gravityY*f.gravityY;
+    return copysignf(sqrtf(r2),f.gravityY);
+  }
+  void setNeutral(const keychain::Frame& f) {
+    wheelPose=fabsf(f.gravityY)>.45f;
+    const float y=downhill(f),z=f.accelZ;
+    const float length=sqrtf(y*y+z*z);
+    // Use the normal axis as well as Y so a small pitch change still
+    // has full effect at steep angles. Accept either sensor orientation.
+    const float scale=length>.1f?(z<-.05f?-1.f:1.f)/length:0;
+    neutralY=y*scale;
+    neutralZ=scale?z*scale:1;
+    locked=true;
+  }
+
   void grid() {
+    locked=false;
     heat.reset(course);
     memset(outline,0,sizeof outline);
     for(auto& point:heat.track.points) {
@@ -29,15 +49,12 @@ class Racing final : public keychain::Game {
     }
     pedal=0;
     debt=0;
+    lastSkid=0;
     countdown=3000;
     view=View::Countdown;
     repaint=true;
   }
   void choose(const keychain::Frame& f) {
-    if(f.redraw)locked=false; // A menu hold consumed the release.
-    if(f.pressed || f.tapReleased)locked=true;
-    if(f.singleTap)return grid();
-    if(locked)return;
     if(fabsf(f.gravityX)<.1f)armed=true;
     if(armed && fabsf(f.gravityX)>.21f) {
       course=(course+raceTracks::count+(f.gravityX>0?1:-1))%raceTracks::count;
@@ -47,14 +64,19 @@ class Racing final : public keychain::Game {
   }
   void advance(const keychain::Frame& f) {
     uint32_t ms=f.deltaMs;
-    const float throttle=input(-f.gravityY);
+    // Sine of the pitch difference, with the same dead zone as steering.
+    const float throttle=input(neutralY*f.accelZ-neutralZ*downhill(f));
     if(view==View::Countdown) {
       const auto previous=countdown;
       countdown=ms<countdown?countdown-ms:0;
       repaint=!countdown || (previous-1)/1000!=(countdown-1)/1000 ||
               int(pedal*22)!=int(throttle*22);
       pedal=throttle;
-      if(countdown)return;
+      if(countdown) {
+        if((previous-1)/1000!=(countdown-1)/1000)f.play(keychain::Cue::Tick);
+        return;
+      }
+      f.play(keychain::Cue::Go);
       view=View::Play;
       ms-=previous;
       repaint=true;
@@ -64,6 +86,8 @@ class Racing final : public keychain::Game {
     if(ms>160) { heat.elapsed+=ms-160;ms=160; }
     debt+=ms;
     const float wheel=input(f.gravityX);
+    const auto& player=heat.cars[0];
+    const bool bump=player.impacts>0, sliding=player.skid>.6f;
     while(debt>=race::Heat::tick) {
       debt-=race::Heat::tick;
       pedal=throttle;
@@ -71,9 +95,16 @@ class Racing final : public keychain::Game {
       repaint=true;
       if(heat.cars[0].finished) {
         view=View::Result;
+        f.play(keychain::Cue::Finish);
         reportScore(heat.elapsed,course);
-        break;
+        return;
       }
+    }
+    // One chirp on a fresh slide, never a steady whine on long bends.
+    if(!bump && player.impacts)f.play(keychain::Cue::Bump);
+    else if(!sliding && player.skid>.6f && heat.elapsed-lastSkid>650) {
+      lastSkid=heat.elapsed;
+      f.play(keychain::Cue::Skid);
     }
   }
 
@@ -102,7 +133,7 @@ class Racing final : public keychain::Game {
     text(s,7,82,"<");text(s,116,82,">");
     center(s,98,"FWD GAS / BACK BRAKE");
     fill(s,18,110,92,16);
-    center(s,114,"TAP TO RACE",1,false);
+    center(s,114,"TAP AT NEUTRAL",1,false);
   }
   void map(Screen& s) const {
     using namespace pixel;
@@ -194,6 +225,7 @@ class Racing final : public keychain::Game {
       const auto ms=heat.elapsed;
       snprintf(label,sizeof label,"%02u:%02u.%02u",unsigned(ms/60000),unsigned(ms/1000%60),unsigned(ms/10%100));
       center(s,69,label,2);
+    center(s,85,"SET YOUR ANGLE");
       center(s,97,"DOUBLE FOR COURSES");
       fill(s,16,109,96,15);
       center(s,113,"TAP TO RETRY",1,false);
@@ -216,11 +248,18 @@ class Racing final : public keychain::Game {
       view=View::Courses;
       armed=locked=false;
       repaint=true;
-    } else if(view==View::Courses) {
-      choose(f);
+    } else if(view==View::Courses || view==View::Result) {
+      if(f.redraw)locked=false; // A menu hold consumed the release.
+      // Freeze the starting angle and course on button down. The player
+      // can lean on the gas while the double-tap window is still open.
+      if(f.pressed || (!locked && (f.tapReleased || f.singleTap)))setNeutral(f);
+      if(f.singleTap) {
+        grid();
+        f.play(keychain::Cue::Tick);
+      }
+      else if(view==View::Courses && !locked)choose(f);
     } else if(f.singleTap && view!=View::Countdown) {
-      if(view==View::Result)grid();
-      else if(view==View::Play && heat.cars[0].towable())heat.tow(heat.cars[0]);
+      if(view==View::Play && heat.cars[0].towable())heat.tow(heat.cars[0]);
       else view=view==View::Play?View::Pause:View::Play;
       repaint=true;
     } else if(view==View::Play || view==View::Countdown)advance(f);

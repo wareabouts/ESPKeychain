@@ -233,7 +233,10 @@ class Sand final : public keychain::Game {
 
   void update(const keychain::Frame& f, keychain::Screen& screen) override {
     if (displayTest && f.doubleTap) screen.panelOn = !screen.panelOn;
-    if (f.singleTap || (!displayTest && f.doubleTap)) scatter();
+    if (f.singleTap || (!displayTest && f.doubleTap)) {
+      scatter();
+      f.play(keychain::Cue::Scatter);
+    }
     repaint |= f.redraw;
     const int ax = acceleration(f.gravityX), ay = acceleration(f.gravityY);
     debt += f.deltaMs < 96 ? int(f.deltaMs) : 96;

@@ -232,7 +232,11 @@ class Hunter final : public keychain::Game {
 
     // Fire at the last *visible* positions on release, before moving either
     // the target or the reticle. Single-tap confirmation would add 320 ms.
-    if (f.tapReleased) fire();
+    if (f.tapReleased) {
+      const int previous = hits;
+      fire();
+      f.play(previous == hits ? keychain::Cue::Shoot : keychain::Cue::Hit);
+    }
     debt += f.deltaMs;
     if (debt < 16 && !f.tapReleased && !f.redraw) return;
     const int dt = int(debt < 60000u ? debt : 60000u);
@@ -245,6 +249,7 @@ class Hunter final : public keychain::Game {
       flash = 0;
       if (++stage == 3) {
         view = View::Result;
+        f.play(keychain::Cue::Finish);
         if (points) reportScore(points);
         return draw(s);
       }

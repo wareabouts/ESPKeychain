@@ -19,7 +19,7 @@ With the switch ON, the 100 nF capacitor sees about 110 kΩ from the two resisto
 
 Open the [3D close-up](https://wareabouts.github.io/ESPKeychain/Wiring.html#parts) or print the [fit sheet](https://wareabouts.github.io/ESPKeychain/Fit-check.html) at 100%. Verify the 50 mm scale bar before comparing your parts.
 
-The model uses three ¼ W resistors with 6.3 × Ø2.4 mm bodies and 0.55 mm leads, based on [Yageo MFR-25](https://yageogroup.com/content/Resource%20Library/Datasheet/YAGEO-MFR_DATASHEET.pdf). The 100 nF ceramic marked **104** measures 3.81 × 3.14 × 2.54 mm with 2.54 mm lead spacing, based on [KEMET C315C104K5R5TA](https://search.kemet.com/component-documentation/download/specsheet/C315C104K5R5TA).
+The meter and switch use three ¼ W resistors with 6.3 × Ø2.4 mm bodies and 0.55 mm leads, based on [Yageo MFR-25](https://yageogroup.com/content/Resource%20Library/Datasheet/YAGEO-MFR_DATASHEET.pdf). The fourth resistor, R4 beside the button, belongs only to the [optional piezo](hardware.md#optional-piezo). The 100 nF ceramic marked **104** measures 3.81 × 3.14 × 2.54 mm with 2.54 mm lead spacing, based on [KEMET C315C104K5R5TA](https://search.kemet.com/component-documentation/download/specsheet/C315C104K5R5TA).
 
 With USB and the cell disconnected, try this layout from the rear with the slide at the top.
 

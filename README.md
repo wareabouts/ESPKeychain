@@ -34,16 +34,17 @@ To reach Racing from Sand, hold and release, tilt up and tap Apps, then tilt tow
 | Menu rings | Select the highlighted icon | Go up one level or resume from the main ring |
 | Scoreboard | Next table in the group | Back to the selection ring |
 | Diagnostic | Next instrument | Back to Settings |
+| Sound | Change volume and hear a sample when enabled | Back to Settings |
 
 All seven apps keep their place while you switch apps. Slide OFF puts the XIAO to sleep and disconnects the battery divider, screen and sensor. Wake or reset starts fresh. USB charging stays available.
 
 **[Labyrinth](firmware/Labyrinth-boards.png)** has 16 courses. The markings on the marble rotate as you roll it. The clock starts when the ball is released and resets on each attempt. In **Hunter**, take on 32 moving targets across Ridge, Tide and Moon. Each stage lasts 20 seconds. A hit scores 10, 20 or 30 by stage, with 10 extra for the center. In **Orbit**, tilt left and right through eight waves. Watch for diving enemies and finish quickly for bonus points. Both shooters fire on each short release.
 
-**[Racing](firmware/ESPKeychain/Racing.h)** runs in 3D on the XIAO. Level the device, tilt left or right to pick **Ridge**, **Harbor** or **Mesa**, then tap. All four cars line up side by side. You can hold the gas through the 3–2–1 countdown. The clock starts at GO.
+**[Racing](firmware/ESPKeychain/Racing.h)** runs in 3D on the XIAO. Tilt left or right to pick **Ridge**, **Harbor** or **Mesa**. Straighten the steering and **tap at your preferred driving angle**. Each start or retry sets that pitch as neutral. Hold the device like a steering wheel if you like. Pause and tow keep your calibration. All four cars line up side by side. Lean on the gas during the 3–2–1 countdown. The clock starts at GO.
 
 Tilt sideways to steer, forward for gas and back to brake. The **G** and **B** bars show your input. The hollow diamond on the map marks your car and dots mark your rivals. You steer every turn. Brake before the chevrons for a clean line.
 
-**Try a drift.** Carry speed into a bend and keep some gas on as you turn. When the tail swings out, ease off and steer toward the slide. Look for tyre smoke on asphalt, grit on the shoulder and sparks when you clip a rival or the rail. A fast sideways slide into gravel can catch the wheels and tip the car over.
+**Try a drift.** Carry speed into a bend and keep some gas on as you turn. When the tail swings out, ease off and steer toward the slide. Look for tyre smoke on asphalt, grit on the shoulder and sparks when you clip a rival or the rail. You can brush the edge without losing much speed. The gravel slows you progressively as you go wider. A fast sideways slide into gravel can catch the wheels and tip the car over.
 
 If you get stuck, wait for **TAP TO TOW** and tap once. You'll restart upright at the same point along the course. The clock keeps running.
 
@@ -56,6 +57,12 @@ If you get stuck, wait for **TAP TO TOW** and tap once. You'll restart upright a
 **Tilt toward a letter and tap.** The arrow holds its position when you lay the screen flat. Pause briefly between letters. Double-tap to undo, or double-tap with no letters to return to Apps. The third confirmed letter saves the record. Tap to return to the game.
 
 **Best** keeps the top five positive scores for each shooter, the five quickest three-lap times on each Racing course and the fastest successful attempt on each Labyrinth board. Tilt to choose a game. In Racing, tap to cycle through courses. Older times appear under Classic if present. For Labyrinth, choose a group of four boards. Names and records are stored locally in flash and survive sleep and reset. Erasing all flash removes them. A failed write keeps the entry on screen for another attempt.
+
+### Storage and sound
+
+The **Apps** header shows the percentage of the firmware slot in use. **Settings → Storage** gives the used, total and free space in KiB. The separate NVS count tracks entries shared by scores, settings and system data. **Settings → System** shows working memory.
+
+**Settings → Sound** starts at OFF. Tap to cycle through LOW, MED, HIGH and OFF. Hold to replay the two-note sample at the selected level. The console remembers the setting. All seven apps have effects, including the starting lights, skids and collisions in Racing. [Trace the optional piezo in 3D](https://wareabouts.github.io/ESPKeychain/Wiring.html#sound).
 
 ### Connections
 
@@ -80,6 +87,7 @@ Try the bundled [Ink](firmware/ESPKeychain/Ink.h), a tiny tilt sketchbook. Tap t
 | 1 set | Insulated hookup wire, flexible leads, insulation, spacers and strain relief | Use a USB-C data cable for uploads |
 | Optional | [Printed case](case/README.md), four M2 × 10 mm screws and keyring | First-fit design. Check the actual stack before printing |
 | 1 set | Three ¼ W axial resistors (2 × 220 kΩ at 1%, 1 × 1 kΩ), a 100 nF radial ceramic capacitor and insulation | [Switched meter on D0 and rail discharge for D1](docs/battery.md). [Inspect in 3D](https://wareabouts.github.io/ESPKeychain/Wiring.html#parts) |
+| Optional | 27 × 0.4 mm passive piezo disc, separate 1 kΩ ¼ W resistor R4, insulating rim pads and film | [D7 to the centre via R4, brass to GND](docs/hardware.md#optional-piezo) · [Back cover fit](case/README.md#piezo-on-the-back-cover) |
 
 ## Build the OLED version
 

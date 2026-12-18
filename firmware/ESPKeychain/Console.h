@@ -3,6 +3,8 @@
 #include "Hotspot.h"
 #include "MenuServices.h"
 #include "PowerConfig.h"
+#include "Sound.h"
+#include <esp_ota_ops.h>
 
 // The menu asks for a snapshot. Only an explicit user action starts a radio.
 class Console final : public MenuServices {
@@ -10,6 +12,32 @@ class Console final : public MenuServices {
   uint32_t lastClient = 0, lastCheck = 0;
   unsigned joined = 0;
   Wifi wifi = Wifi::Off;
+  // Verifying the sketch walks the entire running image. Do that once,
+  // never in a game's frame loop. Saved scores can change between visits.
+  mutable unsigned imageBytes = 0, capacity = 0, used = 0, total = 0;
+  mutable uint32_t statsTime = 0;
+
+  void storage(Status& s) const {
+    const uint32_t now = millis();
+    if (!capacity || now-statsTime >= 1000) {
+      statsTime = now;
+      if (!imageBytes) {
+        const auto* running = esp_ota_get_running_partition();
+        capacity = running ? running->size : 0;
+        const auto bytes = capacity ? ESP.getSketchSize() : 0;
+        if (bytes <= capacity) imageBytes = bytes;
+      }
+      nvs_stats_t stats{};
+      if (nvs_get_stats(nullptr, &stats) == ESP_OK && stats.used_entries <= stats.total_entries) {
+        used = stats.used_entries;
+        total = stats.total_entries;
+      } else used = total = 0;
+    }
+    s.sketchBytes = imageBytes;
+    s.slotBytes = imageBytes ? capacity : 0;
+    s.nvsUsed = used;
+    s.nvsTotal = total;
+  }
 
   static unsigned readBattery() {
 #if KEYCHAIN_BATTERY_DIVIDER
@@ -43,6 +71,8 @@ class Console final : public MenuServices {
   }
 
  public:
+  void setVolume(unsigned level) override { keychain::speaker.setVolume(level); }
+
   void setWifi(bool on) override {
     if (!on) {
       joined = 0;
@@ -90,6 +120,10 @@ class Console final : public MenuServices {
 
   Status status() const override {
     Status s;
+    storage(s);
+    s.volume = keychain::speaker.volume();
+    s.soundFault = keychain::speaker.failed();
+    s.volumeUnsaved = keychain::speaker.saveFailed();
     s.wifi = wifi;
     if (wifi == Wifi::Ready) {
       s.clients = joined;

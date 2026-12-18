@@ -20,6 +20,16 @@ This is a **first fit** based on the [wiring layout](../Wiring.html). Print the 
 | Keyring | Ø4.4 mm bore and a shorter exit through the right side. A cord can use the full bore. |
 | Rear service | Two Ø2.92 mm openings. Viewed from behind, RESET is above USB and BOOT below it. Verify the actual centers before using a blunt plastic probe. |
 
+## Piezo on the back cover
+
+In [Exploded view](Preview.html), rotate toward the inside of the back half. The optional **27 mm × 0.4 mm** disc travels with the lid. The viewer hides the two leads while the halves are separated. Use [Sound in the wiring study](https://wareabouts.github.io/ESPKeychain/Wiring.html#sound) to see their route.
+
+With the USB connector on the right in rear view, measure from the **OLED PCB's upper-left corner**. The disc centre sits 19.4 mm right and 33.45 mm down. Transfer the position to the inside of the back cover, accounting for the mirror when you flip the lid. The [full-size guide](../Fit-check.html) includes the outline. The printed shell is unchanged.
+
+Use four 1.4 mm thick insulating pads around the brass rim. Face the ceramic and shallow solder joints toward the lid, leave the centre free and cover the pack-facing brass with smooth insulating film. The model assumes 0.1 mm film and leaves about 2.7 mm to the nominal pack. Only **0.33 mm** separates the rim from the lower wall and **0.35 mm** from a support. Check lead bends and insulation by R4, where the nominal gap to the film is under 0.2 mm.
+
+Dry-fit with a dummy pack, route slack along the side and verify the lid seats without pressure. If anything touches the pouch or interferes with the required expansion space, reposition the assembly, deepen the lid or omit the disc. Keep the piezo supported entirely by the lid. [Wiring and USB test](../docs/hardware.md#optional-piezo) · [Cell clearance guidance](https://www.jauch.com/downloadfile/5c8fa8421814625c73ecb3a6beacac920/white_paper_guide_to_the_design_of_lipo_batteries_02-2019_en.pdf#page=7)
+
 ## Plate and hardware
 
 Import the [3MF](print/ESPKeychain.3mf) as separate objects at **100%**. It contains geometry and placement only. Pick your Bambu Lab P1S and PLA preset in the slicer. For a 0.4 mm nozzle, my first trial would use 0.16 mm layers, four walls, five top and bottom layers, 20% infill and supports off. Inspect the screw counterbore bridges and the thin divider in layer preview. Use a calibrated first layer. Keep seams away from the button bore and PCB seats.

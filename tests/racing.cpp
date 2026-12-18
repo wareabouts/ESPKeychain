@@ -6,6 +6,15 @@
 #include <cstdio>
 
 using keychain::Screen;
+using keychain::Cue;
+static unsigned ticks,starts,skids,bumps,finishes;
+static void listen(Cue c) {
+  ticks+=c==Cue::Tick;
+  starts+=c==Cue::Go;
+  skids+=c==Cue::Skid;
+  bumps+=c==Cue::Bump;
+  finishes+=c==Cue::Finish;
+}
 
 static bool same(const Screen& a,const Screen& b) {
   return !memcmp(a.pixels,b.pixels,sizeof a.pixels);
@@ -34,6 +43,11 @@ struct RacingDriver {
     f.singleTap=!twice;
     f.doubleTap=twice;
     step(0,0,0);
+  }
+  void pose(float pitch,float turn=0,unsigned ms=40,int normal=1) {
+    constexpr float rad=3.14159265f/180;
+    f.accelZ=normal*cosf(pitch*rad);
+    step(sinf(pitch*rad)*sinf(turn*rad),sinf(pitch*rad)*cosf(turn*rad),ms);
   }
   void redraw() {
     const auto before=s;
@@ -74,6 +88,7 @@ struct RacingDriver {
     step(tilt(race::clamp(wheel,-1,1)), -tilt(race::clamp(.35f*(desired-v),-1,1)));
   }
   void controls() {
+    f.audio=listen;
     const auto ridge=s;
     step(.4f);
     assert(!same(s,ridge) && game.course==1);
@@ -99,6 +114,7 @@ struct RacingDriver {
     for(auto& car:game.heat.cars)assert(car.travel==0 && car.speed()==0);
     step(0,-.4f,1);
     assert(game.view==Racing::View::Play && !game.heat.elapsed);
+    assert(ticks==3 && starts==1);
     const auto grid=s;
     for(int i=0;i<40;++i)step(0,-.5f);
     assert(pedal(112)==22 && !pedal(122));
@@ -121,8 +137,35 @@ struct RacingDriver {
     step(0,-.5f,400);
     assert(game.heat.elapsed==400 && game.heat.cars[0].travel<.3f);
   }
+  void wheelControls(int normal,int dir) {
+    f.pressed=true;
+    pose(70,0,40,normal);
+    f.tapReleased=true;
+    pose(60,25,40,normal);
+    f.singleTap=true;
+    pose(45,0,320,normal);
+    assert(game.view==Racing::View::Countdown && game.course==0);
+    pose(70,0,3000,normal);
+    assert(!pedal(112) && !pedal(122));
+    for(int i=0;i<32;++i)pose(45,0,40,normal);
+    const auto& car=game.heat.cars[0];
+    assert(pedal(112)==22 && car.speed()>10);
+    // Full steering-wheel turns at neutral must not feed the throttle.
+    for(int i=0;i<6;++i)pose(70,dir*30,40,normal);
+    assert(car.steer*dir>.9f && car.yawRate*dir>.1f);
+    assert(!pedal(112) && !pedal(122));
+    tap();
+    pose(25,0,500,normal);
+    tap();
+    pose(70,0,40,normal);
+    assert(!pedal(112) && !pedal(122));
+    // Full brakes can take the screen through vertical.
+    pose(95,0,40,normal);
+    assert(!pedal(112) && pedal(122)==22);
+  }
   void skid(bool record=false) {
     // The old scripted flip replay should now skid and stay upright.
+    if(!record)f.audio=listen;
     start();
     bool smoke=false,dust=false,spark=false;
     for(int frame=0;frame<160;++frame) {
@@ -137,6 +180,7 @@ struct RacingDriver {
       if(frame==84 || frame==101)redraw();
     }
     assert(smoke && dust && spark);
+    if(!record)assert(skids>0 && skids<=5 && bumps>0);
     const auto& car=game.heat.cars[0];
     assert(car.towable());
     const float distance=car.travel;
@@ -151,12 +195,12 @@ struct RacingDriver {
     start();
     bool entered=false,slid=false,tipped=false;
     for(int frame=0;frame<245;++frame) {
-      step(frame>=104 && frame<114?.45f:0,frame<114?-.45f:0);
+      step(frame>=105 && frame<117?.45f:0,frame<117?-.45f:0);
       const auto& car=game.heat.cars[0];
       entered|=fabsf(car.road.side)>race::asphalt;
       slid|=entered && fabsf(car.sideways())>5;
       if(car.tipped()) {
-        assert(frame>114 && slid);
+        assert(frame>117 && slid);
         tipped=true;
       }
       if(record && frame>=84)emit();
@@ -199,6 +243,8 @@ struct RacingDriver {
     assert(same(frontFirst,backFirst));
   }
   unsigned finish(unsigned id,bool pause) {
+    f.audio=listen;
+    const unsigned previous=finishes;
     start(id);
     for(unsigned i=0;i<6000;++i) {
       if(i==100 && pause) {
@@ -208,11 +254,19 @@ struct RacingDriver {
       const auto score=game.takeScore();
       if(score.value) {
         assert(game.heat.cars[0].finished && score.value==game.heat.elapsed);
+        assert(finishes==previous+1);
         assert(score.category==id && game.heat.rank==1);
         redraw();
         assert(!game.takeScore().value);
-        tap();
+        f.pressed=true;
+        pose(55);
+        f.singleTap=true;
+        pose(20);
         assert(game.countdown==3000 && game.heat.track.id==id);
+        pose(55);
+        assert(!pedal(112) && !pedal(122));
+        pose(30);
+        assert(pedal(112)==22 && !pedal(122));
         return score.value;
       }
     }
@@ -243,6 +297,7 @@ int main(int argc,char**) {
   if(argc>1)preview();
   else {
     RacingDriver().controls();
+    for(int normal:{-1,1})for(int dir:{-1,1})RacingDriver().wheelControls(normal,dir);
     RacingDriver().camera();
     RacingDriver().skid();
     RacingDriver().trip();

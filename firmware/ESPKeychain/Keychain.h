@@ -5,6 +5,10 @@
 namespace keychain {
 
 constexpr uint32_t holdMs = 700;
+// Games request short effects. The runtime owns the timer and sound pin.
+enum class Cue : uint8_t {
+  Tick, Go, Bump, Skid, Finish, Fall, Shoot, Hit, Scatter, Bounce, PenUp, PenDown
+};
 struct Frame {
   uint32_t nowMs, deltaMs;
   bool held, pressed, released;  // Debounced D8 level and one-frame edges.
@@ -16,6 +20,8 @@ struct Frame {
   float accelX, accelY, accelZ;  // Sensor axes in g, including support at rest.
   float gyroX, gyroY, gyroZ;     // Angular velocity in degrees/s when enabled.
   bool gyroReady;
+  void (*audio)(Cue) = nullptr;  // Absent in the silent benchmark and previews.
+  void play(Cue cue) const { if (audio) audio(cue); }
 };
 
 struct Screen {

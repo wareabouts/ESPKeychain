@@ -66,3 +66,7 @@ Racing, the previews and the wiring models use original project code and the rev
 ## Wiring viewer and legacy upload · 2026-12-18
 
 Reused the reviewed Arduino toolchain and Espressif esptool 5.3.1 for the original switch configuration with sensing disabled. The cached macOS arm64 esptool archive still matches the SHA-256 above. The wiring viewer remains self-contained. Local rendering checks use Apple's system WebKit with synthetic input and no external packages. Those timings depend on the browser, screen size and pixel density.
+
+## Storage and game sound · 2026-12-18
+
+Both builds reuse the reviewed Arduino CLI 1.5.1, Arduino-ESP32 3.3.12 and the bundled Espressif APIs for [LEDC](https://docs.espressif.com/projects/arduino-esp32/en/latest/api/ledc.html), [partition information](https://docs.espressif.com/projects/esp-idf/en/v5.5.5/esp32c6/api-reference/system/ota.html) and [NVS statistics](https://docs.espressif.com/projects/esp-idf/en/v5.5.5/esp32c6/api-reference/storage/nvs_flash.html). The original-wiring application was written and verified with the same esptool 5.3.1. No new dependencies, downloads or installer changes. Existing tests and system WebKit cover the controls and wiring study. Physical disc fit, tone levels and the switched divider still need a bench test.

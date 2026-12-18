@@ -80,6 +80,12 @@ class Sight final : public keychain::Game {
 
 A **700 ms hold** always opens the launcher. Do not bind it as an app action. A reset or full sleep discards in-memory state. The device starts in the first registered app again. The app’s own object is the right place to keep a score, board or canvas.
 
+## Game sounds
+
+Call `f.play(keychain::Cue::Bounce);` once when the ball hits the wall. A new sound replaces the previous one on the single channel, so trigger on the start of contact and avoid repeating it on every frame. See [Jelly](../firmware/ESPKeychain/Jelly.h) and the [list of cues](../firmware/ESPKeychain/Keychain.h).
+
+The runtime handles timing, the D7 [piezo](hardware.md#optional-piezo), mute and sleep. Keep updating the game while notes play. The default is OFF. Use Settings → Sound to enable it. Previews and benchmarks run silently.
+
 ## Saving records
 
 [Hunter](../firmware/ESPKeychain/Hunter.h) and [Orbit](../firmware/ESPKeychain/Orbit.h) call `reportScore(points)` once at the end of a run. [Labyrinth](../firmware/ESPKeychain/Labyrinth.h) calls `reportScore(milliseconds, zeroBasedBoard)` after reaching a flag. [Racing](../firmware/ESPKeychain/Racing.h) calls `reportScore(milliseconds, zeroBasedCourse)` after three laps. Each course keeps five times in ascending order. The earlier assisted times stay under the read-only Classic table. A zero value skips the entry. Keep drawing the result screen until the player chooses to continue. The launcher pauses the game, handles the three-letter wheel for qualifying results, and sends a redraw on return.
@@ -93,7 +99,7 @@ The origin is top left, with coordinates 0–127. `s.clear()` and `s.plot(x,y)` 
 - **Spend the bus on motion.** The display driver compares the finished picture to its last copy. Clearing and redrawing the same walls in RAM is fine. Leave the screen untouched on idle frames. Updating four full-width eight-row strips took 12.87 ms on this board. At 60 updates/s that leaves about 3.8 ms for everything else.
 - **Use elapsed time.** Tilt refreshes roughly every 8 ms while the bus is free. Loop cadence varies. Ink accumulates 8 ms steps and caps catch-up at 64 ms. A slow frame should never teleport a ball through a wall.
 - **Share the hardware.** Avoid delays, blocking loops, direct Wire calls, raw button polling and separate sleep logic. Reserve USB input for `?` status and the opt-in benchmark. Wi-Fi is user-controlled. A future network app should check `hotspot::active()`, handle a disappearing peer and avoid blocking while it waits.
-- **Check the build size.** The complete sketch with Wi-Fi and 3D Racing takes about 82% of the default 1,310,720-byte app slot. The Arduino build summary reports your actual size. Use small bitmaps, keep large arrays off the call stack and check free heap in Settings → System with and without Wi-Fi.
+- **Check the build size.** The Apps meter shows 83% of the 1,310,720-byte slot with the switched battery meter and 82% with the original wiring. Settings → Storage shows the free space in KiB and counts NVS entries separately. Recheck your own build after adding assets. Use small bitmaps, keep large arrays off the call stack and check free heap in Settings → System with and without Wi-Fi.
 
 [Labyrinth](../firmware/ESPKeychain/Labyrinth.h) demonstrates a cached maze and collision tests. [Sand](../firmware/ESPKeychain/Sand.h) shows a dense simulation. Try the [frame calculator](https://wareabouts.github.io/ESPKeychain/firmware/Benchmarks.html) to see how page count changes the budget.
 

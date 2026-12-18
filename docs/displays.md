@@ -26,9 +26,11 @@ Keep the existing 128 × 128 logical canvas centered at (56, 56). Its corners fi
 | SCK / SCL | D9 / GPIO20 |
 | MOSI / SDA | D10 / GPIO18 |
 | RES | D2 / GPIO2 |
-| DC | D7 / GPIO17 |
+| DC | D6 / GPIO16 |
 | CS | D3 / GPIO21 |
 
-Match **labels**, since pin order differs. Verify the module accepts 3.3 V for both supply and logic. A module with BLK or no CS needs its own pinout. Use `SPI.begin(D9, -1, D10, D3)` and explicitly control CS, DC and reset. Keep the [GY-521 on D4/D5](hardware.md#stack-and-pin-map), D1 on the switched supply for wake and D0 on the [switched divider](battery.md). Use the same two switch rows as the OLED. Check the TFT and backlight startup and running currents against the contact and regulator limits. D7 precludes simultaneous UART0 RX. [D8 is the default SPI clock](https://wiki.seeedstudio.com/xiao_esp32c6_getting_started/#pin-map) and the button shorts it to ground when pressed. Never drive D8 as a clock on this assembly.
+**Moving from the previous TFT drawing?** Move DC from D7 to D6 first. Keep D6 clear of the nearby GY-521 ground pad. Reserve D7 for [the piezo through its own 1 kΩ resistor](hardware.md#optional-piezo). These pins double as UART0 TX and RX. Use native USB for serial and keep CS inactive during startup so the TFT ignores traffic on DC.
+
+Match **labels**, since pin order differs. Verify the module accepts 3.3 V for both supply and logic. A module with BLK or no CS needs its own pinout. Use `SPI.begin(D9, -1, D10, D3)` and explicitly control CS, DC and reset. Keep the [GY-521 on D4/D5](hardware.md#stack-and-pin-map), D1 on the switched supply for wake and D0 on the [switched divider](battery.md). Use the same two switch rows as the OLED. [D8 is the default SPI clock](https://wiki.seeedstudio.com/xiao_esp32c6_getting_started/#pin-map) and the button shorts it to ground when pressed. Never drive D8 as a clock on this assembly.
 
 Check the backlight, sensor and startup current against the switch and regulator before routing power. A TFT with no backlight control may stay lit on a black frame. Release the SPI pins when the switched supply drops. Verify the rail really goes dark. Plan new board supports and a new case. The supplied firmware and print files target the square OLED only.

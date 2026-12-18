@@ -93,17 +93,22 @@ void testSketch() {
   pick(3,4);
   status("Settings");
   assert(!Wire.gyroOn && !Wire.gyroReads);
-  pick(1,7); // Accelerometer
+  pick(1,menu::settingsCount); // Accelerometer
   assert(!Wire.gyroOn && !Wire.gyroReads);
   tap(); tap();
-  pick(2,7); // Gyroscope
+  pick(2,menu::settingsCount); // Gyroscope
   for (int i=0;i<120;++i) loop();
   assert(Wire.gyroOn && Wire.gyroReads);
   tap(); tap();
   assert(!Wire.gyroOn);
+  pick(menu::soundPage,menu::settingsCount);
+  assert(!pwm.attached);
+  tap();
+  for (int i=0;i<285;++i) loop();
+  assert(pwm.attached && pwm.duty && fakeNvs::flash["volume"][0]==1);
   board.slide(slideOff);
   for (int i = 0; i < 41; ++i) loop();
-  assert(board.sleeping && board.isolated);
+  assert(board.sleeping && board.isolated && !pwm.attached && !pwm.duty);
 }
 
 struct TestGame final : keychain::Game {

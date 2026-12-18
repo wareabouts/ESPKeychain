@@ -15,7 +15,7 @@ using keychain::Screen;
 using Status = MenuServices::Status;
 using Wifi = MenuServices::Wifi;
 enum class Icon { App, Sand, Maze, Pen, Jelly, Target, Ship, Car, Apps, Cup, Signal, Gear, Qr, Info, Stop,
-                  Tilt, Accel, Gyro, Oled, Battery, Chip, Radios };
+                  Tilt, Accel, Gyro, Oled, Battery, Chip, Radios, Storage, Sound };
 enum class Ring { Home, Apps, Best, Boards, Wifi, Settings };
 
 inline void center(Screen& s, int y, const char* word, int size=1, bool ink=true) {
@@ -92,7 +92,9 @@ inline void header(Screen& s, const Status& info) {
   battery(s,info);
 }
 
-constexpr unsigned gyroProbe = 2, probeCount = 7, boardPages = 4;
+constexpr unsigned gyroProbe = 2, storageProbe = 7, probeCount = 8, boardPages = 4;
+// Sound is a control, so skip it when tapping NEXT through diagnostics.
+constexpr unsigned soundPage = probeCount, settingsCount = probeCount+1;
 
 // Hit testing and painting must divide the circle into identical sectors.
 constexpr unsigned countFor(Ring ring, unsigned appCount, bool hasScores) {
@@ -102,7 +104,7 @@ constexpr unsigned countFor(Ring ring, unsigned appCount, bool hasScores) {
     case Ring::Best: return 4;
     case Ring::Wifi: return 3;
     case Ring::Boards: return boardPages;
-    case Ring::Settings: return probeCount;
+    case Ring::Settings: return settingsCount;
   }
   return 0;
 }
@@ -131,8 +133,10 @@ inline void icon(Screen& s, Icon which, int x, int y, bool ink) {
     {0x0000,0x0000,0x1ffc,0x1004,0x16df,0x16dd,0x16dd,0x16dd,0x16df,0x1004,0x1ffc,0x0000,0x0000}, // Battery
     {0x0248,0x0248,0x07fc,0x1c07,0x05f4,0x05f4,0x1df7,0x05f4,0x05f4,0x1c07,0x07fc,0x0248,0x0248}, // Chip
     {0x0208,0x0404,0x0912,0x0a0a,0x1249,0x12e9,0x1249,0x0a4a,0x0952,0x04e4,0x02a8,0x01b0,0x0110}, // Radios
+    {0x00fc,0x01aa,0x03aa,0x07aa,0x0ffe,0x0ffe,0x0c06,0x0c06,0x0df6,0x0c06,0x0c06,0x0ffe,0x07fc}, // Storage
+    {0x0044,0x00c2,0x01d2,0x03c9,0x1fc9,0x1fc9,0x1fc9,0x1fc9,0x1fc9,0x03c9,0x01d2,0x00c2,0x0044}, // Sound
   };
-  static_assert(sizeof rows / sizeof rows[0] == unsigned(Icon::Radios));
+  static_assert(sizeof rows / sizeof rows[0] == unsigned(Icon::Sound));
   if (which==Icon::App) return;
   const auto& glyph = rows[unsigned(which)-1];
   for (int j=0; j<13; ++j)
@@ -201,6 +205,18 @@ inline void caption(Screen& s, const char* word, int y, bool primary) {
 
 struct Choice { Icon icon; const char* name; const char* hint; };
 
+// Use the size of the running firmware and its own partition. Keep the
+// percentage below 100 while any bytes are still available.
+inline int programPercent(const Status& info) {
+  if (!info.sketchBytes || info.sketchBytes>info.slotBytes) return -1;
+  return int(100ull*info.sketchBytes/info.slotBytes);
+}
+
+inline const char* volumeName(unsigned level) {
+  static constexpr const char* names[]={"OFF","LOW","MED","HIGH"};
+  return level<4 ? names[level] : "N/A";
+}
+
 // A null action hides the tap legend. The hint explains how to proceed.
 inline const char* wifiAction(Wifi state, bool available, unsigned selected, const char*& hint) {
   if (!available || state==Wifi::Starting) {
@@ -227,7 +243,7 @@ void dial(Screen& s, Ring ring, unsigned selected, const Status& info, const App
           unsigned appCount, bool hasScores=true, bool servicesAvailable=true, bool pressed=false) {
   static constexpr Choice home[] = {
     {Icon::Apps,"APPS","TILT/TAP"}, {Icon::Cup,"BEST","RECORDS"},
-    {Icon::Signal,"WI-FI","HOTSPOT"}, {Icon::Gear,"SETTINGS","TESTS"}
+    {Icon::Signal,"WI-FI","HOTSPOT"}, {Icon::Gear,"SETTINGS","CONTROLS"}
   };
   static constexpr Choice best[] = {
     {Icon::Target,"HUNTER","TOP FIVE"}, {Icon::Ship,"ORBIT","TOP FIVE"},
@@ -243,9 +259,10 @@ void dial(Screen& s, Ring ring, unsigned selected, const Status& info, const App
   static constexpr Choice settings[] = {
     {Icon::Tilt,"TILT","LIVE"}, {Icon::Accel,"ACCEL","G FORCE"}, {Icon::Gyro,"GYRO","DEG/SEC"},
     {Icon::Oled,"OLED","PIXELS"}, {Icon::Battery,"POWER","BATTERY"}, {Icon::Chip,"SYSTEM","XIAO"},
-    {Icon::Radios,"RADIOS","STATUS"}
+    {Icon::Radios,"RADIOS","STATUS"}, {Icon::Storage,"STORAGE","FIRMWARE"},
+    {Icon::Sound,"SOUND","VOLUME"}
   };
-  static_assert(sizeof settings/sizeof settings[0] == probeCount);
+  static_assert(sizeof settings/sizeof settings[0] == settingsCount);
   static_assert(sizeof boards/sizeof boards[0] == boardPages);
   static_assert(sizeof best/sizeof best[0] == countFor(Ring::Best,0,true));
 
@@ -263,7 +280,15 @@ void dial(Screen& s, Ring ring, unsigned selected, const Status& info, const App
     case Ring::Settings: choices=settings; heading="SETTINGS"; break;
   }
   const bool radioOn = info.wifi==Wifi::Ready || info.wifi==Wifi::StopError;
-  if (ring==Ring::Settings) text(s,1,3,heading);
+  char usage[12];
+  const int used=programPercent(info);
+  if (ring==Ring::Apps && used>=0) {
+    text(s,1,1,heading);
+    snprintf(usage,sizeof usage,"%d%%",used);
+    text(s,53-6*int(strlen(usage)),1,usage);
+    fill(s,1,9,51*used/100,2);
+    for (int x=1;x<=51;x+=5) dot(s,x,10);
+  } else if (ring==Ring::Settings) text(s,1,3,heading);
   else bold(s,1,3,heading);
   if (radioOn) radio(s,58,116,true,1);
   battery(s,info);
@@ -308,6 +333,13 @@ void dial(Screen& s, Ring ring, unsigned selected, const Status& info, const App
     current.hint=!servicesAvailable ? "DISABLED" : radioOn ? "AP ON" : "AP OFF";
   if (ring==Ring::Wifi)
     action=wifiAction(info.wifi,servicesAvailable,selected,current.hint);
+  if (ring==Ring::Settings && selected==storageProbe && used>=0) {
+    snprintf(usage,sizeof usage,"%d%% USED",used);
+    current.hint=usage;
+  }
+  if (ring==Ring::Settings && selected==soundPage)
+    current.hint=!servicesAvailable ? "DISABLED" : info.soundFault ? "D7 ERROR" :
+                 info.volumeUnsaved ? "NOT SAVED" : volumeName(info.volume);
   caption(s,current.name,48,true);
   caption(s,current.hint,64,false);
   gestures(s,action,nullptr);
@@ -407,8 +439,58 @@ inline void axes(Screen& s, const keychain::Frame& f, bool gyro) {
   }
 }
 
+inline void storage(Screen& s, const Status& info) {
+  const int used=programPercent(info);
+  char value[28];
+  if (used>=0) {
+    snprintf(value,sizeof value,"%d%% USED",used);
+    metric(s,36,"FIRMWARE",value);
+    frame(s,3,47,122,11);
+    fill(s,5,49,int(118ull*info.sketchBytes/info.slotBytes),7);
+    snprintf(value,sizeof value,"%u/%u KIB",1+(info.sketchBytes-1)/1024,info.slotBytes/1024);
+    metric(s,64,"SLOT",value);
+    snprintf(value,sizeof value,"%u KIB",(info.slotBytes-info.sketchBytes)/1024);
+    metric(s,78,"FREE",value);
+  } else {
+    metric(s,36,"FIRMWARE","N/A");
+    center(s,55,"CHECK APP PARTITION");
+    center(s,71,"AUTO RETRY 1S");
+  }
+  fill(s,3,90,122,1);
+  if (info.nvsTotal) {
+    snprintf(value,sizeof value,"%u/%u",info.nvsUsed,info.nvsTotal);
+    metric(s,97,"NVS ENTRIES",value);
+  } else metric(s,97,"NVS N/A","RETRYING");
+}
+
+inline void soundPanel(Screen& s, const Status& info, bool available) {
+  fill(s,1,15,126,15);
+  bold(s,5,19,"GAME SOUND",false);
+  icon(s,Icon::Sound,115,22,false);
+  if (!available) {
+    center(s,62,"AUDIO DISABLED");
+    return gestures(s,nullptr,nullptr);
+  }
+  center(s,36,volumeName(info.volume),2);
+  for (unsigned i=0;i<9;++i) {
+    const int x=6+i*13,h=6+i*2;
+    if (i<info.volume*3) fill(s,x,79-h,11,h);
+    else frame(s,x,79-h,11,h);
+  }
+  if (info.soundFault || info.volumeUnsaved) {
+    center(s,85,info.soundFault ? (info.volumeUnsaved ? "D7 + SAVE ERROR" : "D7 AUDIO ERROR")
+                                : "VOLUME NOT SAVED");
+    center(s,99,"HOLD TO RETRY");
+    return gestures(s,"VOL","RETRY");
+  }
+  char next[20];
+  snprintf(next,sizeof next,"TAP FOR %s",volumeName((info.volume+1)%4));
+  center(s,91,next);
+  gestures(s,"VOL",info.volume ? "TEST" : nullptr);
+}
+
 inline void diagnostics(Screen& s, unsigned probe, const keychain::Frame& f, const Status& info) {
-  static constexpr const char* names[probeCount] = {"LIVE TILT","ACCELEROMETER","GYROSCOPE","OLED CHECK","POWER","SYSTEM","RADIOS"};
+  static constexpr const char* names[probeCount] = {"LIVE TILT","ACCELEROMETER","GYROSCOPE","OLED CHECK","POWER","SYSTEM","RADIOS","STORAGE"};
   char value[28];
   fill(s,1,15,126,15);
   bold(s,5,19,names[probe],false);
@@ -455,6 +537,7 @@ inline void diagnostics(Screen& s, unsigned probe, const keychain::Frame& f, con
       fill(s,3,85,122,1);
       center(s,94,"AP ONLY");
       break;
+    case storageProbe: storage(s,info); break;
   }
   gestures(s,"NEXT",nullptr);
 }

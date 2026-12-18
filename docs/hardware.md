@@ -17,7 +17,7 @@ Lay the OLED on a clean, soft surface with the glass down and the header at the 
 | OLED posts | **VCC · GND · SCL · SDA** |
 | GY-521 | **VCC · GND · SCL · SDA** · XDA · XCL · AD0 · INT |
 | XIAO upper edge | D6 · **D5 · D4** · D3 · D2 · **D1** · **D0** |
-| XIAO lower edge | D7 · **D8** · D9 · D10 · **3V3 · GND** · VBUS |
+| XIAO lower edge | **D7** · **D8** · D9 · D10 · **3V3 · GND** · VBUS |
 
 Only the first four GY-521 holes use the OLED posts. The XIAO sits on its own ledges, shifted one column right. **The shared GND post lines up with D6, a UART output. Do not bridge them.** Use the printed marks on the actual boards to check every connection, especially if viewing the underside.
 
@@ -33,9 +33,24 @@ Only the first four GY-521 holes use the OLED posts. The XIAO sits on its own le
 | A common | R2 (220 kΩ) and C1 (100 nF) junction, then D0 / GPIO0 | 5.5 + 28.7 mm |
 | Other ends of R2, R3 and C1 | Grounded button lug | 9.7 mm |
 | Normally open pushbutton | D8 / GPIO19 and GND | 13.8 + 25.5 mm |
+| D7 / GPIO17 | R4 (1 kΩ), then piezo centre | 12.2 + 7.8 mm plus lid slack |
+| Piezo brass rim | XIAO GND | 9.0 mm plus lid slack |
 | Pack positive, negative | BAT+, BAT− respectively | 39.2 + 33.2 mm |
 
 These are wire centerlines inside the model. Leave extra for bends, strain relief, soldering and final trimming. Use the board’s [documented pin names](https://wiki.seeedstudio.com/xiao_esp32c6_getting_started/#pin-map). Leave VBUS, XDA, XCL and INT unused. Check the [GY-521](https://make.cs.umass.edu/uc/mpu6050.html) has a defined AD0 level. If it floats, tie it to GND for address 0x68.
+
+## Optional piezo
+
+[Trace sound in 3D](https://wareabouts.github.io/ESPKeychain/Wiring.html#sound) · [Check the mounting position](https://wareabouts.github.io/ESPKeychain/Wiring.html#piezo) · [Open the case model](https://wareabouts.github.io/ESPKeychain/case/Preview.html)
+
+<a href="https://wareabouts.github.io/ESPKeychain/Wiring.html#sound"><img width="480" alt="Rear view showing D7 through the separate R4 to the piezo centre and a return from the brass rim to XIAO ground" src="images/piezo.png"></a>
+
+Use a **passive, two-electrode piezo diaphragm** rated for a 3.3 V pulse drive. The drawing assumes a 27 × 0.4 mm disc. Check the actual electrode labels and drive rating. An active buzzer, low-impedance speaker or disc with a feedback electrode needs its own circuit.
+
+1. Unplug USB and isolate the cell. With USB-C pointing right in the rear view, find **D7** at the lower left of the XIAO, next to D8. Wire **D7 → R4 (1 kΩ) → metallized centre**. Connect the **outer brass rim → XIAO GND**. Keep D7 free of UART RX wiring. No connection to BAT+, 3V3 or either switch pole is needed.
+2. R4 is a separate ¼ W resistor beside the button. Leave R3 in the switch circuit. The drive follows [Murata's direct-drive guidance, case 2](https://www.murata.com/en-sg/support/faqs/sound/diaphragm/char/sch0001). The resistor limits current during transitions. The disc can also generate voltage when flexed. Avoid bending or striking it and check the part maker's protection requirements for an impact-prone mounting.
+3. Prefer prewired leads. Insulate the joints and give both wires enough slack to open the lid without tugging. Test on USB alone. Hold and release the game button, choose **Settings → Sound** and tap once for LOW. Hold to replay the two notes. If silent, unplug, verify the electrode connections and R4, and test with the centre free to vibrate. The XIAO can flag a timer error but cannot detect a disconnected disc.
+4. Mount the rim on the inside of the back cover using [the case dimensions](../case/README.md#piezo-on-the-back-cover). The ceramic and solder joints face the lid. Insulate the brass face toward the pouch. Leave room for expansion and check the lid with a dummy pack before installing a cell. [Jauch's pouch enclosure guidance](https://www.jauch.com/downloadfile/5c8fa8421814625c73ecb3a6beacac920/white_paper_guide_to_the_design_of_lipo_batteries_02-2019_en.pdf#page=7)
 
 ## Power switch
 

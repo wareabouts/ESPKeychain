@@ -7,6 +7,7 @@
 using nvs_handle_t = unsigned;
 constexpr int ESP_ERR_NVS_NOT_FOUND=11, NVS_READONLY=1, NVS_READWRITE=2;
 #include "driver/gpio.h"
+struct nvs_stats_t { unsigned used_entries, total_entries; };
 
 namespace fakeNvs {
 inline std::map<std::string,std::vector<uint8_t>> flash;
@@ -14,6 +15,13 @@ inline bool failRead, failWrite, failOpen;
 inline int writes;
 inline std::string key;
 inline std::vector<uint8_t> blob;
+inline nvs_stats_t stats{37,630};
+inline bool statsFail;
+}
+inline int nvs_get_stats(const char* partition,nvs_stats_t* stats) {
+  assert(!partition);
+  *stats=fakeNvs::stats;
+  return fakeNvs::statsFail ? -1 : ESP_OK;
 }
 inline int nvs_open(const char* name, int mode,nvs_handle_t* h) {
   assert(!strcmp(name,"arcade"));
@@ -45,4 +53,11 @@ inline int nvs_commit(nvs_handle_t h) {
   fakeNvs::flash[fakeNvs::key]=fakeNvs::blob;
   ++fakeNvs::writes;
   return ESP_OK;
+}
+inline int nvs_get_u8(nvs_handle_t h,const char* key,uint8_t* value) {
+  size_t n=1;
+  return nvs_get_blob(h,key,value,&n);
+}
+inline int nvs_set_u8(nvs_handle_t h,const char* key,uint8_t value) {
+  return nvs_set_blob(h,key,&value,1);
 }

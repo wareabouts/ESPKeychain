@@ -348,6 +348,7 @@ class Labyrinth final : public keychain::Game {
   }
 
   void update(const keychain::Frame& f, Screen& screen) override {
+    const Phase prior = phase;
     // Only game time advances timers. Long presses are handled by the launcher.
     const unsigned dt = f.deltaMs < 96 ? f.deltaMs : 96;
     const unsigned before = elapsed;
@@ -371,6 +372,7 @@ class Labyrinth final : public keychain::Game {
     } else {
       if (f.singleTap) {
         slow = !slow;
+        f.play(keychain::Cue::Tick);
         redraw = true;
       }
       if (phase == Phase::Ready) {
@@ -389,6 +391,10 @@ class Labyrinth final : public keychain::Game {
           roll(f.gravityX, f.gravityY);
         }
       }
+    }
+    if (prior != phase) {
+      if (phase == Phase::Falling) f.play(keychain::Cue::Fall);
+      if (phase == Phase::Clear || phase == Phase::Complete) f.play(keychain::Cue::Finish);
     }
     if (redraw || f.redraw) draw(screen);
     redraw = false;

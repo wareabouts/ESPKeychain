@@ -21,7 +21,7 @@ inline void fill(Screen& s, int x, int y, int w, int h, bool ink = true) {
 
 // Five columns, least significant bit at the top.
 inline void text(Screen& s, int x, int y, const char* str, int scale = 1, bool ink = true) {
-  static constexpr char alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.:/-+!<> ";
+  static constexpr char alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.:/-+!<>% ";
   static constexpr uint8_t font[][5] = {
     {126,9,9,9,126}, {127,73,73,73,54}, {62,65,65,65,34}, {127,65,65,34,28},
     {127,73,73,73,65}, {127,9,9,9,1}, {62,65,73,73,122}, {127,8,8,8,127},
@@ -34,7 +34,7 @@ inline void text(Screen& s, int x, int y, const char* str, int scale = 1, bool i
     {24,20,18,127,16}, {39,69,69,69,57}, {62,73,73,73,50}, {1,1,113,9,7},
     {54,73,73,73,54}, {38,73,73,73,62},
     {0,96,96,0,0}, {0,0,36,0,0}, {64,48,8,6,1}, {8,8,8,8,8},
-    {8,8,62,8,8}, {0,0,95,0,0}, {8,20,34,65,0}, {0,65,34,20,8}, {}
+    {8,8,62,8,8}, {0,0,95,0,0}, {8,20,34,65,0}, {0,65,34,20,8}, {67,35,16,100,98}, {}
   };
   static_assert(sizeof font / sizeof font[0] == sizeof alphabet - 1);
   for (; *str; ++str, x += 6*scale) {

@@ -114,13 +114,14 @@ class Orbit final : public keychain::Game {
     }
   }
 
-  void shoot() {
+  bool shoot() {
     for (auto& p : lasers) {
       if (!p.y) {
         p = {shipX,pilotY-7};
-        return;
+        return true;
       }
     }
+    return false;
   }
 
   void advanceLasers() {
@@ -303,7 +304,8 @@ class Orbit final : public keychain::Game {
       return;
     }
     // Fire on each short release, even if the next tap follows immediately.
-    if (f.tapReleased) shoot();
+    const bool fired = f.tapReleased && shoot();
+    const int priorLives = lives, priorKills = kills;
     const int aim = clamp(64+int(f.gravityX*132),7,120);
     debt += int(f.deltaMs < 160 ? f.deltaMs : 160);
     if (debt<tickMs && !f.redraw && !f.tapReleased) return;
@@ -311,6 +313,11 @@ class Orbit final : public keychain::Game {
       debt -= tickMs;
       step(aim);
     }
+    if (view==View::Result || view==View::Clear)
+      f.play(view==View::Clear || won ? keychain::Cue::Finish : keychain::Cue::Fall);
+    else if (lives < priorLives) f.play(keychain::Cue::Bump);
+    else if (kills > priorKills) f.play(keychain::Cue::Hit);
+    else if (fired) f.play(keychain::Cue::Shoot);
     draw(s);
   }
 };
