@@ -30,7 +30,7 @@ To reach Racing from Sand, hold and release, tilt up and tap Apps, then tilt tow
 | Jelly | Bounce away from the wall | Recenter the drop |
 | Hunter | Start, fire at the crosshairs or retry | Two shots during play |
 | Orbit | Start, fire, enter the next wave or retry | Two shots during play |
-| Racing | Start, pause, resume or retry | Restart the race |
+| Racing | Start, pause, resume or retry | Return to course selection |
 | Menu rings | Select the highlighted icon | Go up one level or resume from the main ring |
 | Scoreboard | Next table in the group | Back to the selection ring |
 | Diagnostic | Next instrument | Back to Settings |
@@ -39,7 +39,9 @@ All seven apps keep their place while you switch apps. Slide OFF puts the XIAO t
 
 **[Labyrinth](firmware/Labyrinth-boards.png)** has 16 courses. The markings on the marble rotate as you roll it. The clock starts when the ball is released and resets on each attempt. In **Hunter**, take on 32 moving targets across Ridge, Tide and Moon. Each stage lasts 20 seconds. A hit scores 10, 20 or 30 by stage, with 10 extra for the center. In **Orbit**, tilt left and right through eight waves. Watch for diving enemies and finish quickly for bonus points. Both shooters fire on each short release.
 
-**[Racing](firmware/ESPKeychain/Racing.h)** puts you behind the wheel for three laps against three rivals. The camera banks into turns and follows the hills. Watch the chevrons for tight bends. Tilt left or right to steer, forward for gas and back to brake. The **G** and **B** bars show your input. The hollow diamond on the map marks your car, and dots mark your rivals.
+**[Racing](firmware/ESPKeychain/Racing.h)** runs in 3D on the XIAO. Level the device, tilt left or right to pick **Ridge**, **Harbor** or **Mesa**, then tap. All four cars line up side by side. You can hold the gas through the 3–2–1 countdown. The clock starts at GO.
+
+Tilt sideways to steer, forward for gas and back to brake. The **G** and **B** bars show your input. The hollow diamond on the map marks your car and dots mark your rivals. You steer every turn. Brake before the chevrons. A hard turn at speed can roll the car, and bumping another car pushes you both. If you hit the rail, follow the turn prompt and ease back onto the road.
 
 ### Leave your initials
 
@@ -49,7 +51,7 @@ All seven apps keep their place while you switch apps. Slide OFF puts the XIAO t
 
 **Tilt toward a letter and tap.** The arrow holds its position when you lay the screen flat. Pause briefly between letters. Double-tap to undo, or double-tap with no letters to return to Apps. The third confirmed letter saves the record. Tap to return to the game.
 
-**Best** keeps the top five positive scores for each shooter, the five quickest three-lap times in Racing and the fastest successful attempt on each Labyrinth board. Tilt to choose a game. For Labyrinth, choose a group of four boards. Names and records are stored locally in flash and survive sleep and reset. Erasing all flash removes them. A failed write keeps the entry on screen for another attempt.
+**Best** keeps the top five positive scores for each shooter, the five quickest three-lap times on each Racing course and the fastest successful attempt on each Labyrinth board. Tilt to choose a game. In Racing, tap to cycle through courses. Older times appear under Classic if present. For Labyrinth, choose a group of four boards. Names and records are stored locally in flash and survive sleep and reset. Erasing all flash removes them. A failed write keeps the entry on screen for another attempt.
 
 ### Connections
 

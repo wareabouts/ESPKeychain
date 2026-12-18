@@ -1,225 +1,213 @@
-// Drive the race using only tilt and button events. Read the HUD, cars and
-// pedals from the same page buffer that goes to the OLED.
+// Exercise the complete game with simulated button gestures and accelerometer
+// samples. The preview is recorded from the exact 128 x 128 OLED buffer.
 #include "Racing.h"
-#include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <cstdio>
 
 using keychain::Screen;
 
-static bool lit(const Screen& screen, int x, int y) {
-  return (screen.pixels[y/8*128+x] >> (y%8)) & 1;
-}
-
-static bool same(const Screen& a, const Screen& b) {
+static bool same(const Screen& a,const Screen& b) {
   return !memcmp(a.pixels,b.pixels,sizeof a.pixels);
 }
-
-struct Driver {
+struct RacingDriver {
   Racing game;
   Screen s;
   keychain::Frame f{};
-
-  Driver() {
+  RacingDriver() {
     game.begin();
     f.nowMs=UINT32_MAX-1000;
-    step(0,0,0);
-    assert(s.dirty);
+    step(-.5f,0,0); // entering from the upper-left icon must not pick Mesa
+    assert(s.dirty && !game.course);
     step(0,0);
     assert(!s.dirty);
-    tap();
-    assert(lap()==1);
   }
-
-  void step(float x, float y, unsigned ms=40) {
-    f.gravityX=x;
-    f.gravityY=y;
+  void step(float x=0,float y=0,unsigned ms=40) {
+    s.dirty=false;
     f.deltaMs=ms;
     f.nowMs+=ms;
-    s.dirty=false;
+    f.gravityX=x;f.gravityY=y;
     game.update(f,s);
-    f.tapReleased=f.released=f.doubleTap=f.redraw=false;
+    f.redraw=f.singleTap=f.doubleTap=f.pressed=f.tapReleased=false;
   }
-
-  void tap(bool second=false) {
-    f.tapReleased=f.released=true;
-    f.doubleTap=second;
-    step(0,0);
+  void tap(bool twice=false) {
+    f.singleTap=!twice;
+    f.doubleTap=twice;
+    step(0,0,0);
   }
-
   void redraw() {
-    const Screen before=s;
+    const auto before=s;
     s.clear();
     f.redraw=true;
-    step(f.gravityX,f.gravityY,0);
+    step(0,0,0);
     assert(s.dirty && same(s,before));
   }
-
-  int lap() const {
-    for (int n=1;n<=3;++n) {
-      Screen expected;
-      char caption[]="LAP 1/3";
-      caption[4]=char('0'+n);
-      pixel::text(expected,2,2,caption);
-      bool match=true;
-      for (int y=2;y<=8;++y)
-        for (int x=2;x<43;++x)
-          if (lit(s,x,y)!=lit(expected,x,y)) match=false;
-      if (match) return n;
+  void select(unsigned id) {
+    if(id)step(id==1?.38f:-.38f);
+    assert(game.course==id);
+    tap();
+    assert(game.view==Racing::View::Countdown);
+    assert(game.heat.track.id==id);
+  }
+  void start(unsigned id=0) {
+    select(id);
+    step(0,-.5f,3000);
+    assert(game.view==Racing::View::Play && game.heat.elapsed==0);
+  }
+  int pedal(int y) const {
+    int n=0;
+    for(int x=103;x<125;++x)n+=(s.pixels[y/8*128+x]>>(y%8))&1;
+    return n;
+  }
+  static float tilt(float value) {
+    return value==0?0:copysignf(.04f+.34f*fabsf(value),value);
+  }
+  // Only the host test has a driver for the player's car.
+  void drive(float desired=25) {
+    const auto& c=game.heat.cars[0];
+    const auto& ahead=game.heat.track.at(c.road.index+3);
+    const auto aim=(ahead.center-c.position).unit();
+    step(tilt(race::clamp(4*aim.dot(c.heading.right()),-1,1)),
+         -tilt(race::clamp(.4f*(desired-c.speed()),-1,1)));
+  }
+  void controls() {
+    const auto ridge=s;
+    step(.4f);
+    assert(!same(s,ridge) && game.course==1);
+    step(.4f,0,1200);
+    assert(game.course==1);
+    step();
+    step(-.4f);
+    assert(game.course==0 && same(s,ridge));
+    step();
+    f.pressed=true;
+    step(-.4f);
+    f.tapReleased=true;
+    step(-.4f);
+    select(0);
+    step(0,-.4f,999);
+    const auto three=s;
+    step(0,-.4f,1);
+    const auto two=s;
+    step(0,-.4f,1000);
+    assert(!same(s,two) && !same(three,two));
+    step(.35f,-.4f,999);
+    assert(game.countdown==1);
+    for(auto& car:game.heat.cars)assert(car.travel==0 && car.speed()==0);
+    step(0,-.4f,1);
+    assert(game.view==Racing::View::Play && !game.heat.elapsed);
+    const auto grid=s;
+    for(int i=0;i<40;++i)step(0,-.5f);
+    assert(pedal(112)==22 && !pedal(122));
+    bool moved=false;
+    for(int i=0;i<4;++i)
+      moved|=memcmp(grid.pixels+i*128+92,s.pixels+i*128+92,36)!=0;
+    assert(moved);
+    redraw();
+    for(int i=0;i<30;++i)step(0,.5f);
+    assert(game.heat.cars[0].speed()<.1f && !pedal(112) && pedal(122)==22);
+    tap();
+    const auto paused=s;
+    const auto time=game.heat.elapsed;
+    step(.5f,-.5f,5000);
+    assert(same(paused,s) && time==game.heat.elapsed);
+    redraw();
+    tap(true);
+    assert(same(s,ridge));
+    start();
+    step(0,-.5f,400);
+    assert(game.heat.elapsed==400 && game.heat.cars[0].travel<.3f);
+  }
+  void tumble(bool record=false) {
+    start();
+    bool rolled=false, airborne=false, inverted=false;
+    for(int frame=0;frame<120;++frame) {
+      step(frame>=72 && frame<89?.45f:0,-.45f);
+      const auto& c=game.heat.cars[0];
+      rolled|=c.rolling;
+      airborne|=c.bounce>.1f;
+      inverted|=c.roll>=3 && c.roll<=3.5f;
+      if(record)emit();
+      if(frame==92)redraw();
     }
+    assert(rolled && airborne && inverted && !game.heat.cars[0].rolling);
+  }
+  void camera() {
+    RacingDriver other;
+    start();
+    other.start();
+    for(int i=0;i<35;++i) {
+      const float steer=i<30?0:.45f;
+      step(-steer,-.5f);
+      other.step(steer,-.5f);
+    }
+    assert(!same(s,other.s));
+    assert(!memcmp(s.pixels,other.s.pixels,128*2));
+    assert(pedal(112)==22 && other.pedal(112)==22);
+    // Swap the draw order of two cars directly ahead in the same lane.
+    game.heat.reset(0);
+    auto& heat=game.heat;
+    auto& a=heat.cars[1];
+    auto& b=heat.cars[2];
+    a.position=heat.cars[0].position+a.heading*5;
+    b.position=heat.cars[0].position+b.heading*10;
+    Screen frontFirst,backFirst;
+    game.renderer.draw(frontFirst,heat);
+    const auto temp=a;
+    a=b;
+    b=temp;
+    game.renderer.draw(backFirst,heat);
+    assert(same(frontFirst,backFirst));
+  }
+  unsigned finish(unsigned id,bool pause) {
+    start(id);
+    for(unsigned i=0;i<6000;++i) {
+      if(i==100 && pause) {
+        tap();step(1,0,3000);tap();
+      }
+      drive();
+      const auto score=game.takeScore();
+      if(score.value) {
+        assert(game.heat.cars[0].finished && score.value==game.heat.elapsed);
+        assert(score.category==id && game.heat.rank==1);
+        redraw();
+        assert(!game.takeScore().value);
+        tap();
+        assert(game.countdown==3000 && game.heat.track.id==id);
+        return score.value;
+      }
+    }
+    assert(false && "Three laps did not finish");
     return 0;
   }
-
-  int carX() const {
-    // The rear bumper and two adjacent fenders form one 23-pixel row.
-    for (int x=30;x<=98;++x) {
-      if (lit(s,x-12,108) || lit(s,x+12,108)) continue;
-      int i=-11;
-      while (i<=11 && lit(s,x+i,108)) ++i;
-      if (i==12) return x;
-    }
-    return -1;
-  }
-
-  int pedal(int y) const {
-    int filled=0;
-    for (int x=103;x<=124;++x) filled+=lit(s,x,y);
-    return filled;
-  }
-
-  bool stopped() const {
-    Screen expected;
-    pixel::text(expected,47,2,"000");
-    for (int y=2;y<=8;++y)
-      for (int x=47;x<64;++x)
-        if (lit(s,x,y)!=lit(expected,x,y)) return false;
-    return true;
-  }
-
-  int rivals() const {
-    // Each opponent has a solid 2×2 dot. The player is a hollow diamond.
-    int count=0;
-    for (int y=0;y<29;++y)
-      for (int x=92;x<127;++x)
-        if (lit(s,x,y) && lit(s,x+1,y) && lit(s,x,y+1) && lit(s,x+1,y+1)) ++count;
-    return count;
-  }
-
-  void drive(int frame) {
-    // Follow the visible bumper. Give the other cars some space on the
-    // starting straight, then tap the brakes going into the first bend.
-    const int x=carX();
-    assert(x>=0);
-    const float aim=64+6*std::sin(.052f*frame);
-    const float steer=std::clamp((aim-x)*.035f,-.38f,.38f);
-    step(steer,frame>=110 && frame<124 ? .22f : -.42f);
-  }
+  void emit() const { fwrite(s.pixels,1,sizeof s.pixels,stdout); }
 };
 
-static void controls() {
-  Driver left, right;
-  const Screen grid=left.s;
-  assert(left.stopped() && left.rivals()==3);
-  for (int t=0;t<1500;t+=40) {
-    const float steer=t<800 ? 0 : .16f;
-    left.step(-steer,-.45f);
-    right.step(steer,-.45f);
-  }
-  assert(left.carX()>0 && left.carX()+10<right.carX());
-  assert(!right.stopped() && right.pedal(112)>15 && !right.pedal(122));
-  bool moved=false;
-  for (int y=0;y<30;++y)
-    for (int x=92;x<128;++x)
-      if (lit(grid,x,y)!=lit(left.s,x,y)) moved=true;
-  assert(moved && left.rivals()==3);
-  right.redraw();
-  for (int i=0;i<30;++i) right.step(0,.45f);
-  assert(right.stopped() && !right.pedal(112) && right.pedal(122)>15);
-  right.tap();
-  const auto paused=right.s;
-  right.step(.5f,-.5f,5000);
-  assert(same(paused,right.s));
-  right.redraw();
-  right.tap(true);
-  assert(same(grid,right.s));
-}
-
-static void camera() {
-  Driver left, right;
-  for(int i=0;i<27;++i) {
-    left.step(0,-.42f);
-    right.step(0,-.42f);
-  }
-  assert(same(left.s,right.s));
-  // From the same spot on the opening straight, steer in opposite
-  // directions. The horizon rolls, but the instrument panel stays level.
-  for(int i=0;i<5;++i) {
-    left.step(-.44f,-.42f);
-    right.step(.44f,-.42f);
-  }
-  auto horizon=[](const Screen& s,int x) {
-    // The banked line can step one pixel even across this small window.
-    for(int y=64;y>=42;--y) {
-      int hits=0;
-      for(int dx=-3;dx<=3;++dx) hits+=lit(s,x+dx,y)||lit(s,x+dx,y-1);
-      if(hits>=6) return y;
-    }
-    return -1;
-  };
-  const int a=horizon(left.s,4),b=horizon(left.s,121);
-  const int c=horizon(right.s,4),d=horizon(right.s,121);
-  assert(a>0 && d>0 && b-a>5 && c-d>5);
-  assert(!memcmp(left.s.pixels,right.s.pixels,128*2));
-  assert(left.pedal(112)==22 && right.pedal(112)==22);
-  left.redraw();
-  right.redraw();
-}
-
-static unsigned race(bool pause, bool steer=true) {
-  Driver d;
-  int lap=1;
-  for (unsigned elapsed=40;elapsed<=180000;elapsed+=40) {
-    if (pause && elapsed==5040) {
-      d.tap();
-      d.step(1,0,3000);
-      d.tap();
-    }
-    if (steer) d.drive(int(elapsed/40)-1);
-    else d.step(0,-.45f);
-    const auto score=d.game.takeScore();
-    if (score.value) {
-      assert(lap==3 && !score.category && score.value<=elapsed);
-      d.redraw();
-      assert(!d.game.takeScore().value);
-      d.tap();
-      assert(d.lap()==1 && !d.game.takeScore().value);
-      return score.value;
-    }
-    const int now=d.lap();
-    assert(now==lap || now==lap+1);
-    lap=now;
-  }
-  assert(false && "No finish time after three minutes at full throttle");
-  return 0;
-}
-
 static void preview() {
-  Driver d;
-  for (int i=0;i<240;++i) {
-    d.drive(i);
-    fwrite(d.s.pixels,1,sizeof d.s.pixels,stdout);
+  RacingDriver d;
+  d.tumble(true);
+  d.tap(true);
+  for(int i=0;i<38;++i) {
+    d.step(i==19?.4f:0);
+    d.emit();
+  }
+  d.tap();
+  for(int i=0;i<340;++i) {
+    if(i<75)d.step(0,-.42f);
+    else d.drive(i<175?27:20);
+    d.emit();
   }
 }
-
 int main(int argc,char**) {
-  if (argc>1) preview();
+  if(argc>1)preview();
   else {
-    controls();
-    camera();
-    const auto time=race(false);
-    assert(time==race(true));
-    assert(time<race(false,false)); // A driver who corners beats one who never steers.
-    puts("Racing passed: tilt, horizon banking, level HUD, gas, brake, minimap, pause, restart, three laps and timing");
+    RacingDriver().controls();
+    RacingDriver().camera();
+    RacingDriver().tumble();
+    for(unsigned i=0;i<raceTracks::count;++i) {
+      const auto t=RacingDriver().finish(i,false);
+      assert(t==RacingDriver().finish(i,true));
+    }
+    puts("Racing passed: course selection, countdown, pedals, map, pause and three timed races");
   }
 }

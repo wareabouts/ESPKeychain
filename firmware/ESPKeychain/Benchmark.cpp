@@ -1,11 +1,12 @@
 // Optional, repeatable board measurements. Enter via BENCH! on native USB.
-// Separate game instances mean that a run cannot change either saved scene.
+// Separate game instances keep the active scene intact.
 #include "Benchmark.h"
 #ifdef ARDUINO
 #include "Keychain.h"
 #include "Devices.h"
 #include "Sand.h"
 #include "Labyrinth.h"
+#include "Racing.h"
 #include "Launcher.h"
 #include <Arduino.h>
 #include <Wire.h>
@@ -38,6 +39,7 @@ bool running() {
 struct Suite {
   Sand sand;
   Labyrinth maze;
+  Racing racing;
   Screen screen;
   Sample rows[capacity];
   uint32_t ordered[capacity];
@@ -220,41 +222,57 @@ struct Suite {
     if ((error=devices::setPanel(false))!=Result::Ok) return false;
     Launcher::App apps[] = {{sand,"SAND","SCATTER",Launcher::Icon::Sand},
                             {maze,"LABYRINTH","PRECISION",Launcher::Icon::Maze}};
-    Launcher launcher(apps);
+    Scores scores;
+    Launcher launcher(apps,nullptr,&scores);
     launcher.begin();
     Traffic io;
     uint32_t t=0;
-    auto draw = [&](bool hold,bool tap) {
+    float tiltY=-.6f; // Up selects Apps on Home, then Sand on the two-app ring.
+    enum Event { Tilt, Press, Hold, Release, Tap, Confirm, Back };
+    auto step = [&](Event event,uint32_t ms,bool timed=false) {
       Frame f{};
-      f.nowMs=t+=hold?900:500;
-      f.longPress=hold;
-      f.tapReleased=tap;
-      f.held=hold;
+      f.nowMs=t+=ms;
+      f.deltaMs=ms;
+      f.gravityY=tiltY;
+      f.held=event==Press || event==Hold;
+      f.pressed=event==Press;
+      f.longPress=event==Hold;
+      f.tapReleased=event==Tap || event==Back;
+      f.released=event==Release || f.tapReleased;
+      f.singleTap=event==Confirm;
+      f.doubleTap=event==Back;
       screen.dirty=false;
       uint32_t start=micros();
       launcher.update(f,screen);
-      if (!screen.dirty || !show(io)) return false;
-      add(micros()-start,0,0,io);
+      if (!screen.dirty) return !timed;
+      if (!show(io)) return false;
+      if (timed) add(micros()-start,0,0,io);
       delay(2);
-      if (hold) {
-        f={};
-        f.released=true;
-        f.nowMs=t+=100;
-        launcher.update(f,screen);
-      }
       return true;
     };
-    Frame f{};
-    launcher.update(f,screen);
-    if (!show(io)) return false;
+    auto open = [&](bool timed) {
+      return step(Press,32) && step(Hold,holdMs,timed) && step(Release,50)
+          && !strcmp(launcher.name(),"Menu");
+    };
+    auto tap = [&] { return step(Press,40) && step(Tap,50); };
+    if (!step(Tilt,0)) return false;
+    // Show the intermediate latch frames, but time only the transition
+    // frames. A double tap from Home returns to the active game.
     count=0;
-    for(int i=0;i<24;++i) if (!draw(true,false)) return false;
+    for(int i=0;i<12;++i) {
+      if (!open(true) || !tap() || !step(Press,80) || !step(Back,50,true)
+          || strcmp(launcher.name(),"SAND")) return false;
+    }
     report("menu","Open and resume Sand");
-    if (!draw(true,false)) return false;
+    if (!open(false) || !tap() || !step(Confirm,321) || strcmp(launcher.name(),"Apps")) return false;
     count=0;
-    for(int i=0;i<32;++i) if (!draw(false,true)) return false;
+    for(int i=0;i<32;++i) {
+      tiltY=-tiltY;
+      if (!step(Tilt,40,true)) return false;
+    }
     report("menu","Move highlight");
-    if (!draw(false,true) || !draw(true,false) || strcmp(launcher.name(),"LABYRINTH")) return false;
+    tiltY=.6f;
+    if (!step(Tilt,40) || !tap() || !step(Confirm,321) || strcmp(launcher.name(),"LABYRINTH")) return false;
     screen.clear();
     return show(io) && (error=devices::setPanel(true))==Result::Ok;
   }
@@ -348,8 +366,55 @@ struct Suite {
     return true;
   }
 
+  bool raceTest() {
+    // Hold full throttle on Ridge, then turn hard enough to lift the
+    // wheels. Real loop pacing includes the sensor, physics and OLED.
+    Frame f{};
+    racing.begin();
+    f.singleTap=true;
+    racing.update(f,screen);
+    f.singleTap=false;
+    f.deltaMs=3000;
+    racing.update(f,screen);
+    Traffic io{};
+    if (!show(io)) return false;
+    count=0;
+    uint32_t start=millis(),last=start,poll=start,prior=0;
+    while (millis()-start<4400) {
+      delay(1);
+      if (!running()) return false;
+      const uint32_t now=millis();
+      if (now-poll>=8) {
+        int16_t x,y,z;
+        if (!tilt(x,y,z)) return false;
+        poll=now;
+      }
+      f.nowMs=now-start;
+      f.deltaMs=now-last;
+      last=now;
+      f.gravityY=-.45f;
+      f.gravityX=f.nowMs>=2880 && f.nowMs<3560?.45f:0;
+      screen.dirty=false;
+      const uint32_t a=micros();
+      racing.update(f,screen);
+      const uint32_t b=micros();
+      if (!screen.dirty) continue;
+      if (!show(io)) return false;
+      const uint32_t c=micros();
+      if (io.spans) {
+        if (prior) add(c-prior,b-a,c-b,io);
+        prior=c;
+      }
+    }
+    if (!count || count==capacity) return false;
+    report("game","Racing");
+    report("logic","Racing",&Sample::logic);
+    report("transfer","Racing",&Sample::transfer);
+    return true;
+  }
+
   bool measure() {
-    return running() && sensor() && cpu() && display() && menuTest()
+    return running() && raceTest() && sensor() && cpu() && display() && menuTest()
         && replay("Gentle tilt", Gentle) && replay("Left to right", Across)
         && replay("Top to bottom", Vertical) && replay("Corner to corner", Corner)
         && replay("Off-axis diagonal", OtherCorner) && replay("Repeated scatter", Pour)
@@ -361,7 +426,7 @@ struct Suite {
 void run() {
   uint32_t start=millis();
   stop=false;
-  Serial.printf("BEGIN,1,%u,%u,%u,%u,%u,%u,%u\n",
+  Serial.printf("BEGIN,2,%u,%u,%u,%u,%u,%u,%u\n",
     unsigned(ESP.getCpuFreqMHz()),unsigned(Wire.getClock()),unsigned(ESP.getHeapSize()),
     unsigned(ESP.getFreeHeap()),unsigned(ESP.getMaxAllocHeap()),
     unsigned(ESP.getSketchSize()),unsigned(sizeof(Suite)));

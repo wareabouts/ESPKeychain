@@ -253,15 +253,25 @@ int main(int argc,char** argv) {
   assert(d.named("Menu"));
   d.pick(1,4);
   assert(d.named("Best"));
-  constexpr unsigned sectors[]={0,1,3}, pages[]={0,1,Scores::racingPage};
-  for (unsigned i=0;i<3;++i) {
-    d.pick(sectors[i],4);
-    assert(d.named("Scores") && scores.currentPage()==pages[i]);
+  for (unsigned i=0;i<2;++i) {
+    d.pick(i,4);
+    assert(d.named("Scores") && scores.currentPage()==i);
     d.tap();
-    assert(scores.currentPage()==pages[(i+1)%3]);
+    assert(scores.currentPage()==1-i);
     d.back();
     assert(d.named("Best"));
   }
+  d.pick(3,4);
+  for (unsigned i=0;i<raceTracks::count;++i) {
+    assert(d.named("Scores") && scores.currentPage()==Scores::racingPage+i);
+    if (i+1<raceTracks::count) d.tap();
+  }
+  d.f.gravityX=d.f.gravityY=0;
+  d.back();
+  assert(d.named("Best"));
+  d.tap(); // Back from Mesa leaves Racing selected on the Best ring.
+  assert(d.named("Scores") && scores.currentPage()==Scores::racingPage);
+  d.back();
   d.pick(2,4);
   for (unsigned page=0;page<4;++page) {
     assert(d.named("Boards"));

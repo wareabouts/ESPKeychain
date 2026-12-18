@@ -74,7 +74,7 @@ class Launcher final : public keychain::Game {
         if (result==Scores::Result::Menu) {
           if (view==View::Entry) return openRing(Ring::Apps,active,f,screen);
           const unsigned page=scores->currentPage();
-          if (page==Scores::racingPage) return openRing(Ring::Best,3,f,screen);
+          if (page>=Scores::racingPage) return openRing(Ring::Best,3,f,screen);
           if (page<Scores::firstMaze) return openRing(Ring::Best,page,f,screen);
           return openRing(Ring::Boards,page-Scores::firstMaze,f,screen);
         }

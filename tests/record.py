@@ -40,6 +40,7 @@ def status(fd):
 
 def record(fd, run, directory):
     rows = []
+    expected = None
     status(fd)
     os.write(fd, b'BENCH!\n')
     with (directory / f'run-{run}.txt').open('x') as data:
@@ -48,7 +49,9 @@ def record(fd, run, directory):
                 continue
             if line.startswith(('BEGIN,', 'END,', 'AXIS,', 'WINDOW,', 'ROW,', 'ABORT,')):
                 print(line, file=data, flush=True)
-            if line.startswith('ROW,'):
+            if line.startswith('BEGIN,'):
+                expected = {'1': 56, '2': 59}.get(line.split(',')[1])
+            elif line.startswith('ROW,'):
                 fields = [run] + line.split(',')[1:]
                 if len(fields) != len(HEADER):
                     raise RuntimeError(f"Partial row for run {run}. Check USB and retry.")
@@ -59,7 +62,7 @@ def record(fd, run, directory):
                 raise RuntimeError(line[6:])
             elif line.startswith('END,'):
                 print(line, flush=True)
-                if len(rows) != 56 or len({(r[1],r[2]) for r in rows}) != len(rows):
+                if len(rows) != expected or len({(r[1],r[2]) for r in rows}) != len(rows):
                     raise RuntimeError("Incomplete timing table. Retain the partial files and repeat the run.")
                 return rows
 

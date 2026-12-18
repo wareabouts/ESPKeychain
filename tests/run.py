@@ -44,7 +44,7 @@ def make_preview(frames, filename, interval):
 
 
 with tempfile.TemporaryDirectory() as tmp:
-    cases = ['runtime', 'sand', 'labyrinth', 'console', 'ink', 'hotspot', 'launcher', 'jelly', 'arcade', 'racing', 'scores']
+    cases = ['runtime', 'sand', 'labyrinth', 'console', 'ink', 'hotspot', 'launcher', 'jelly', 'arcade', 'race_physics', 'racing', 'scores']
     for name in cases:
         exe = Path(tmp) / name
         sources = [TESTS / (name + '.cpp')]

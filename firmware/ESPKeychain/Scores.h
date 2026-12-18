@@ -1,5 +1,6 @@
 #pragma once
 #include "MenuArt.h"
+#include "RaceTracks.h"
 #include "TiltRing.h"
 #include <nvs.h>
 
@@ -13,6 +14,7 @@ class Scores {
   static_assert(sizeof(Record)==8);
   static constexpr unsigned depth = 5, levels = 16;
   static constexpr unsigned firstMaze = 2, racingPage = firstMaze+levels/4;
+  static constexpr unsigned classicPage = racingPage+raceTracks::count;
   using Screen = keychain::Screen;
   using Frame = keychain::Frame;
   using Score = keychain::Game::Score;
@@ -24,16 +26,17 @@ class Scores {
 
   void browse(unsigned firstPage=0) {
     pending = {};
-    page = firstPage <= racingPage ? firstPage : 0;
+    page = firstPage <= classicPage ? firstPage : 0;
     load();
   }
 
   bool offer(Table game, Score score, uint32_t now) {
     if (game==Table::None || !score.value ||
-        (game==Table::Maze && score.category>=levels)) return false;
+        (game==Table::Maze && score.category>=levels) ||
+        (game==Table::Racing && score.category>=raceTracks::count)) return false;
     pending = score;
     page = game==Table::Maze ? firstMaze+score.category/4 :
-           game==Table::Racing ? racingPage : game==Table::Orbit ? 1 : 0;
+           game==Table::Racing ? racingPage+score.category : game==Table::Orbit ? 1 : 0;
     started = now;
     selected = letters = 0;
     chosen = -1;
@@ -79,7 +82,8 @@ class Scores {
           // Cycle within the selected ring so Back always has one parent.
           if (state==State::Browse) {
             if (maze()) page=firstMaze+(page-firstMaze+1)%(levels/4);
-            else page=racing() ? 0 : page==1 ? racingPage : 1;
+            else if (racing()) page=page==classicPage ? racingPage : page+1;
+            else page=1-page;
           }
           if (!load()) return Result::Continue;
           if (state==State::Delay) state=State::Initials;
@@ -94,7 +98,7 @@ class Scores {
     s.clear();
     if (state==State::Initials) return wheel(s);
     if (state==State::ReadError || state==State::WriteError) {
-      pixel::center(s,9,"SCORES",2);
+      pixel::center(s,9,racing() ? course() : "SCORES",2);
       pixel::center(s,37,state==State::ReadError ? "FLASH READ FAILED" : "SAVE FAILED");
       if (state==State::WriteError) pixel::center(s,55,name,2);
       pixel::center(s,81,"TAP TO RETRY");
@@ -104,9 +108,15 @@ class Scores {
     const bool saved = state==State::Saved;
     pixel::fill(s,0,0,128,15);
     pixel::text(s,4,4,maze() ? "LABYRINTH" : racing() ? "RACING" : page ? "ORBIT" : "HUNTER",1,false);
+    if (racing()) pixel::text(s,46,4,course(),1,false);
     char line[24];
-    snprintf(line,sizeof line,"%u/%u",maze() ? page-firstMaze+1 : racing() ? 3 : page+1,maze() ? levels/4 : 3u);
-    pixel::text(s,saved ? 93 : 106,4,saved ? "SAVED" : line,1,false);
+    if (saved) pixel::text(s,93,4,"SAVED",1,false);
+    else if (page!=classicPage) {
+      const unsigned first=maze() ? firstMaze : racing() ? racingPage : 0;
+      const unsigned count=maze() ? levels/4 : racing() ? raceTracks::count : firstMaze;
+      snprintf(line,sizeof line,"%u/%u",page-first+1,count);
+      pixel::text(s,106,4,line,1,false);
+    }
     pixel::center(s,20,maze() ? "BOARD   BEST TIME" : racing() ? "RANK    RACE TIME" : "RANK     POINTS");
     for (unsigned i=0; i<(maze() ? 4 : depth); ++i) {
       const unsigned j=maze() ? (page-firstMaze)*4+i : i;
@@ -131,8 +141,17 @@ class Scores {
   int chosen=-1;
   char name[4] = "---";
   bool maze() const { return page>=firstMaze && page<racingPage; }
-  bool racing() const { return page==racingPage; }
-  const char* key() const { return maze() ? "maze1" : racing() ? "racing1" : page ? "orbit1" : "hunter1"; }
+  bool racing() const { return page>=racingPage; }
+  const char* course() const {
+    return page==classicPage ? "CLASSIC" : raceTracks::names[page-racingPage];
+  }
+  const char* key() const {
+    static constexpr const char* tracks[]={"ridge1","harbor1","mesa1"};
+    static_assert(sizeof tracks/sizeof *tracks==raceTracks::count);
+    if (page==classicPage) return "racing1";
+    if (racing()) return tracks[page-racingPage];
+    return maze() ? "maze1" : page ? "orbit1" : "hunter1";
+  }
   bool beats(uint32_t value, uint32_t previous) const {
     return value && (!previous || (racing() ? value<previous : value>previous));
   }
@@ -161,7 +180,13 @@ class Scores {
   }
 
   bool load() {
-    if (!read()) { state=State::ReadError; return true; }
+    bool ok=read();
+    // Assisted times are read-only. Skip the archive on a fresh device.
+    if (ok && page==classicPage && !entries[0].value) {
+      page=racingPage;
+      ok=read();
+    }
+    if (!ok) { state=State::ReadError; return true; }
     if (!pending.value) { state=State::Browse; return true; }
     if (maze()) {
       rank=pending.category;
@@ -217,7 +242,7 @@ class Scores {
     }
     char value[24];
     format(value,sizeof value,pending.value);
-    pixel::center(s,37,maze() ? "NEW BEST" : "TOP FIVE");
+    pixel::center(s,37,maze() ? "NEW BEST" : racing() ? course() : "TOP FIVE");
     pixel::center(s,47,value);
     pixel::center(s,60,name,2);
     pixel::fill(s,47+letters*12,58,11,17);

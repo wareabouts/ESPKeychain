@@ -126,7 +126,7 @@ void checkFlash() {
   assert(!r.offer(Table::Racing,0));
   i=0;
   for (unsigned ms : {41320,42760,46240,50720,55560})
-    assert(saved("racing1",i++).value==ms);
+    assert(saved("ridge1",i++).value==ms);
   assert(saved("maze1").value==1847 && saved("hunter1").value==400);
   assert(r.offer(Table::Orbit,600));
   r.initials("ORB");
@@ -147,6 +147,46 @@ void checkFlash() {
   assert(r.offer(Table::Orbit,990));
   assert(r.scores.state==State::ReadError && r.back()==Result::Menu);
   assert(fakeNvs::flash["orbit1"].size()==7);
+}
+
+void checkCourses() {
+  fakeNvs::flash.clear();
+  Run r;
+  assert(!r.offer(Table::Racing,100,3)); // Classic can't accept new times.
+  assert(!r.offer(Table::Racing,100,255));
+  const char* keys[]={"ridge1","harbor1","mesa1"};
+  for (uint8_t i=0;i<raceTracks::count;++i) {
+    assert(r.offer(Table::Racing,40000+i,i));
+    assert(r.scores.currentPage()==Scores::racingPage+i);
+    r.initials("CAR");
+    assert(r.scores.state==State::Saved);
+  }
+  assert(!fakeNvs::flash.count("racing1"));
+  r.scores.browse(Scores::racingPage);
+  for (unsigned i=0;i<raceTracks::count;++i) {
+    assert(saved(keys[i]).value==40000+i && !saved(keys[i],1).value);
+    assert(r.scores.currentPage()==Scores::racingPage+i);
+    r.tap();
+  }
+  assert(r.scores.currentPage()==Scores::racingPage);
+
+  // Seed a complete table in the previous build's format.
+  const auto classic=fakeNvs::flash.at("ridge1");
+  fakeNvs::flash["racing1"]=classic;
+  assert(r.offer(Table::Racing,36000,0));
+  r.initials("NEW");
+  assert(saved("ridge1").value==36000);
+  const int writes=fakeNvs::writes;
+  r.scores.browse(Scores::classicPage-1);
+  fakeNvs::failRead=true;
+  r.tap();
+  assert(r.scores.state==State::ReadError);
+  fakeNvs::failRead=false;
+  r.tap();
+  assert(r.scores.state==State::Browse && r.scores.currentPage()==Scores::classicPage);
+  r.tap();
+  assert(r.scores.currentPage()==Scores::racingPage && r.back()==Result::Menu);
+  assert(fakeNvs::writes==writes && fakeNvs::flash.at("racing1")==classic);
 }
 
 void checkLauncher() {
@@ -185,8 +225,9 @@ int main(int argc,char**) {
   if (argc==1) {
     checkWheel();
     checkFlash();
+    checkCourses();
     checkLauncher();
-    puts("Scores passed: 26 sectors, undo, cancel, points, 16 mazes, race times, pause, persistence and retry");
+    puts("Scores passed: 26 sectors, undo, cancel, points, 16 mazes, three circuits, Classic, pause, persistence and retry");
     return 0;
   }
   preview=true;

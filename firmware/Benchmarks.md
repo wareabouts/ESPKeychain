@@ -25,6 +25,21 @@ The table shows **time between completed pixel writes**. The rate is the recipro
 
 **Why Labyrinth works.** The maze stays in memory. A ball crossing the first corridor averaged 30 bus bytes across two writes each time its visible position changed. Precision mode deliberately lowers speed. Moving between adjacent pixels takes longer even though each display write still costs about 0.87 ms. The menu changes many pixels at once. Its measured highlight changes averaged 40.13 ms, while opening and resuming Sand averaged 46.82 ms across both directions. These times exclude gesture recognition.
 
+## 3D Racing
+
+On December 18, 2026, the original-wiring XIAO averaged **28.9 screen updates per second** in a 4.4-second [Racing replay](ESPKeychain/Benchmark.cpp). All four cars accelerate from the line on Ridge. The player holds full throttle, then steers hard right from 2.88 to 3.56 seconds to trigger a rollover. The countdown and initial screen write are excluded.
+
+| XIAO build | Intervals | Physics and drawing | OLED writes | Mean interval | P95 interval | Updates/s |
+|---|---:|---:|---:|---:|---:|---:|
+| Direct projection | 103 | 22.96 ms | 18.62 ms | 42.43 ms | 52.60 ms | 23.6 |
+| Indexed geometry | 126 | 16.41 ms | 17.49 ms | 34.65 ms | 43.33 ms | 28.9 |
+
+[Recorded timing rows](benchmarks/racing.csv) · [3D preview](Racing-preview.png)
+
+The [mesh builder](ESPKeychain/RaceModels.h) shares vertices between faces at compile time. The [renderer](ESPKeychain/RaceRenderer.h) uses fixed-point arithmetic to project each shared point once per object. Mean game work fell by 29%. I²C traffic also changed slightly because each run used real frame timing. The interval includes sensor polling and the loop yield. These are two short runs on one board. Other circuits, traffic patterns and steering inputs will change the rate.
+
+The Racing window completed on both builds. The first run later stopped at a menu test that still used the original button sequence. The current replay uses the tilt rings and confirmed taps. Version 2 of `BENCH!` adds the Racing rows before the original suite. The earlier three-run charts below use the December 17 data.
+
 ## What fits in a frame
 
 The shared bus ran at [400 kHz, the rated ceiling](https://docs.espressif.com/projects/esp-idf/en/v5.5.5/esp32c6/api-reference/peripherals/i2c.html#introduction). At this setting a continuous stream of full writes could finish **19.49 per second** before any game work. The measured 51.31 ms is already close to the [48.96 ms wire minimum](Hardware-limits.md#frame-budget). Optimizing only the processor has little room to improve that case.

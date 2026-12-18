@@ -61,7 +61,7 @@ Reused the same verified CLI, Espressif core, compiler, Wire and esptool version
 
 ## Racing and through-hole parts · 2026-12-18
 
-Racing, the previews and the wiring models use original project code and the reviewed tools above. No new dependencies or installers were added. Both wiring profiles were compiled with Arduino CLI 1.5.1 and Arduino-ESP32 3.3.12. Racing reuses the existing NVS score format under its own key. Native simulations cover game behavior. Real display performance, enclosure fit and meter accuracy still require hardware tests.
+Racing, the previews and the wiring models use original project code and the reviewed tools above. No new dependencies or installers were added. Both wiring profiles were compiled with Arduino CLI 1.5.1 and Arduino-ESP32 3.3.12. Racing reuses the existing NVS score format with a separate key per course. Its perspective renderer, mesh indexing and physics use project code and the standard library. The same reviewed esptool 5.3.1 wrote the original-wiring application at 0x10000. [Hardware timings](firmware/Benchmarks.md#3d-racing) cover one replay. Enclosure fit and meter accuracy still require physical checks.
 
 ## Wiring viewer and legacy upload · 2026-12-18
 

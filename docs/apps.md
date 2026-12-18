@@ -82,7 +82,7 @@ A **700 ms hold** always opens the launcher. Do not bind it as an app action. A 
 
 ## Saving records
 
-[Hunter](../firmware/ESPKeychain/Hunter.h) and [Orbit](../firmware/ESPKeychain/Orbit.h) call `reportScore(points)` once at the end of a run. [Labyrinth](../firmware/ESPKeychain/Labyrinth.h) calls `reportScore(milliseconds, zeroBasedBoard)` after reaching a flag. [Racing](../firmware/ESPKeychain/Racing.h) calls `reportScore(milliseconds)` after three laps. Its table keeps the five lowest times. A zero value skips the entry. Keep drawing the result screen until the player chooses to continue. The launcher pauses the game, handles the three-letter wheel for qualifying results, and sends a redraw on return.
+[Hunter](../firmware/ESPKeychain/Hunter.h) and [Orbit](../firmware/ESPKeychain/Orbit.h) call `reportScore(points)` once at the end of a run. [Labyrinth](../firmware/ESPKeychain/Labyrinth.h) calls `reportScore(milliseconds, zeroBasedBoard)` after reaching a flag. [Racing](../firmware/ESPKeychain/Racing.h) calls `reportScore(milliseconds, zeroBasedCourse)` after three laps. Each course keeps five times in ascending order. The earlier assisted times stay under the read-only Classic table. A zero value skips the entry. Keep drawing the result screen until the player chooses to continue. The launcher pauses the game, handles the three-letter wheel for qualifying results, and sends a redraw on return.
 
 The fifth app registration field selects a `Scores::Table`. Its default, `None`, leaves records disabled. To give a new game a separate table, extend [Scores.h](../firmware/ESPKeychain/Scores.h) with a distinct table identifier, page, ranking rule and versioned storage key. Update the Best ring labels and counts in [MenuArt.h](../firmware/ESPKeychain/MenuArt.h) and the page mapping in [Launcher.h](../firmware/ESPKeychain/Launcher.h). Reusing another game's key would mix their leaderboards. Simulate the flow and a failed write with [the score tests](../tests/scores.cpp).
 
@@ -93,9 +93,17 @@ The origin is top left, with coordinates 0–127. `s.clear()` and `s.plot(x,y)` 
 - **Spend the bus on motion.** The display driver compares the finished picture to its last copy. Clearing and redrawing the same walls in RAM is fine. Leave the screen untouched on idle frames. Updating four full-width eight-row strips took 12.87 ms on this board. At 60 updates/s that leaves about 3.8 ms for everything else.
 - **Use elapsed time.** Tilt refreshes roughly every 8 ms while the bus is free. Loop cadence varies. Ink accumulates 8 ms steps and caps catch-up at 64 ms. A slow frame should never teleport a ball through a wall.
 - **Share the hardware.** Avoid delays, blocking loops, direct Wire calls, raw button polling and separate sleep logic. Reserve USB input for `?` status and the opt-in benchmark. Wi-Fi is user-controlled. A future network app should check `hotspot::active()`, handle a disappearing peer and avoid blocking while it waits.
-- **Check the build size.** The menu with Wi-Fi takes about 78% of the default 1,310,720-byte app slot. The Arduino build summary reports your actual size. Use small bitmaps, keep large arrays off the call stack and check free heap in Settings → System with and without Wi-Fi.
+- **Check the build size.** The complete sketch with Wi-Fi and 3D Racing takes about 81% of the default 1,310,720-byte app slot. The Arduino build summary reports your actual size. Use small bitmaps, keep large arrays off the call stack and check free heap in Settings → System with and without Wi-Fi.
 
 [Labyrinth](../firmware/ESPKeychain/Labyrinth.h) demonstrates a cached maze and collision tests. [Sand](../firmware/ESPKeychain/Sand.h) shows a dense simulation. Try the [frame calculator](https://wareabouts.github.io/ESPKeychain/firmware/Benchmarks.html) to see how page count changes the budget.
+
+### Building a 3D scene
+
+[Racing](../firmware/ESPKeychain/Racing.h) keeps simulation and drawing separate. [RacePhysics.h](../firmware/ESPKeychain/RacePhysics.h) advances all four cars every 16 ms of game time. The player's heading follows steering input. Only rivals aim at points on the track. To make a new course, start with the sixteen plan-view knots and matching heights in `Track`. Leave space on either side of the opening straight for the starting grid.
+
+The [car](../firmware/ESPKeychain/RaceCar.h) and [scenery](../firmware/ESPKeychain/RaceScenery.h) use local coordinates in metres. X points right, Y points up and Z points forward. [RaceModels.h](../firmware/ESPKeychain/RaceModels.h) turns the faces into indexed meshes at compile time. The [renderer](../firmware/ESPKeychain/RaceRenderer.h) transforms each shared vertex once and depth-tests both black and white surfaces. Its 128 × 106 array of 16-bit depths costs 27,136 bytes. Keep it inside a persistent app object, off the loop stack.
+
+[Drive all three courses](../tests/racing.cpp) with scripted inputs on the desktop or [measure the hardware](../firmware/Benchmarks.md#3d-racing). The animated preview uses 40 ms steps. Your board's actual cadence depends on the visible geometry and how many pixels change.
 
 ## Check before gifting
 
