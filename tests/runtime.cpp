@@ -77,6 +77,30 @@ void testSketch() {
     pick(++index,1 + sizeof titles / sizeof titles[0]);
     status(title);
   }
+  // From the upper-left Racing icon, sweep straight to the right and keep
+  // leaning. Inspect the highlighted card in the simulated SH1107 RAM.
+  auto courseCard=[](int selected) {
+    for(int i=0;i<3;++i) {
+      const int x=5+42*i,y=43;
+      assert(((Wire.ram[(y/8)*128+x]>>(y%8))&1)==(i==selected));
+    }
+  };
+  courseCard(0);
+  Wire.tilt(.29f,.75f);
+  for(int i=0;i<140;++i)loop();
+  courseCard(1);
+  for(int i=0;i<520;++i)loop();
+  courseCard(2);
+  Wire.tilt(0,.82f);
+  for(int i=0;i<100;++i)loop();
+  courseCard(2);
+  tap();
+  for(int i=0;i<380;++i)loop();
+  tap(); tap(); // Back from the countdown preserves Mesa.
+  courseCard(2);
+  Wire.tilt(-.65f,.65f);
+  for(int i=0;i<50;++i)loop();
+  courseCard(0);
   hold();
   pick(1,4);
   status("Best");

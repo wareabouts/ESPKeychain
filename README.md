@@ -40,7 +40,9 @@ All seven apps keep their place while you switch apps. Slide OFF puts the XIAO t
 
 **[Labyrinth](firmware/Labyrinth-boards.png)** has 16 courses. The markings on the marble rotate as you roll it. The clock starts when the ball is released and resets on each attempt. In **Hunter**, take on 32 moving targets across Ridge, Tide and Moon. Each stage lasts 20 seconds. A hit scores 10, 20 or 30 by stage, with 10 extra for the center. In **Orbit**, tilt left and right through eight waves. Watch for diving enemies and finish quickly for bonus points. Both shooters fire on each short release.
 
-**[Racing](firmware/ESPKeychain/Racing.h)** runs in 3D on the XIAO. Tilt left or right to pick **Ridge**, **Harbor** or **Mesa**. Straighten the steering and **tap at your preferred driving angle**. Each start or retry sets that pitch as neutral. Hold the device like a steering wheel if you like. Pause and tow keep your calibration. All four cars line up side by side. Lean on the gas during the 3–2–1 countdown. The clock starts at GO.
+**[Racing](firmware/ESPKeychain/Racing.h)** runs in 3D on the XIAO. Nudge sideways to move one card. From **Ridge**, tilt right briefly for **Harbor** or hold right for half a second for **Mesa**. A steep tilt jumps to that end. The arrow fills as you hold, and the selection stays put when you straighten up.
+
+**Tap at your preferred driving angle**. Each start or retry sets that pitch as neutral. Hold the device like a steering wheel if you like. Pause and tow keep your calibration. All four cars line up side by side. Lean on the gas during the 3–2–1 countdown. The clock starts at GO.
 
 Tilt sideways to steer, forward for gas and back to brake. The **G** and **B** bars show your input. The hollow diamond on the map marks your car and dots mark your rivals. You steer every turn. Brake before the chevrons for a clean line.
 

@@ -57,7 +57,9 @@ struct RacingDriver {
     assert(s.dirty && same(s,before));
   }
   void select(unsigned id) {
-    if(id)step(id==1?.38f:-.38f);
+    if(id)step(.3f);
+    if(id==2)step(.3f,0,600);
+    step();
     assert(game.course==id);
     tap();
     assert(game.view==Racing::View::Countdown);
@@ -92,7 +94,7 @@ struct RacingDriver {
     const auto ridge=s;
     step(.4f);
     assert(!same(s,ridge) && game.course==1);
-    step(.4f,0,1200);
+    step(.4f,0,120);
     assert(game.course==1);
     step();
     step(-.4f);
@@ -136,6 +138,66 @@ struct RacingDriver {
     start();
     step(0,-.5f,400);
     assert(game.heat.elapsed==400 && game.heat.cars[0].travel<.3f);
+  }
+  void coursePicker() {
+    const auto ridge=s;
+    step(-.65f);
+    assert(!game.course && same(s,ridge)); // No wrap to Mesa.
+    step(.27f); // Sweep straight across, without a centred sample.
+    assert(game.course==1);
+    step(.27f,0,240);
+    const auto scrolling=s;
+    step(.04f);
+    assert(game.course==1 && !same(s,scrolling));
+    const auto harbor=s;
+    step(-.08f,0,900);
+    assert(game.course==1 && same(s,harbor));
+    step(-.36f);
+    assert(!game.course);
+    f.nowMs=UINT32_MAX-200;
+    step(.28f);
+    step(.28f,0,460);
+    assert(game.course==1);
+    step(.28f,0,80);
+    assert(game.course==2);
+    const auto mesa=s;
+    step(.85f,0,2000);
+    assert(game.course==2 && same(s,mesa) && !s.dirty);
+    step(-.65f);
+    assert(!game.course && same(s,ridge));
+    step(.2f);
+    step(.6f);
+    assert(game.course==2 && same(s,mesa));
+    // The Apps gesture on resume should not take Mesa away.
+    f.redraw=true;
+    step(-.55f);
+    step(-.55f,0,1000);
+    assert(game.course==2);
+    pose(70);
+    assert(same(s,mesa));
+    f.pressed=true;
+    pose(70);
+    f.tapReleased=true;
+    pose(60,-35);
+    f.singleTap=true;
+    pose(55,-35,320);
+    assert(game.heat.track.id==2 && game.view==Racing::View::Countdown);
+    pose(70);
+    assert(!pedal(112) && !pedal(122));
+    tap(true);
+    step(-.25f);
+    step(-.25f,0,600);
+    assert(!game.course && same(s,ridge));
+    // A press just before a repeat keeps the highlighted middle course.
+    step(.25f);
+    step(.25f,0,460);
+    f.pressed=true;
+    step(.25f);
+    f.tapReleased=true;
+    step(.55f,0,80);
+    f.singleTap=true;
+    step(.65f,0,320);
+    assert(game.heat.track.id==1 && game.view==Racing::View::Countdown);
   }
   void wheelControls(int normal,int dir) {
     f.pressed=true;
@@ -282,10 +344,16 @@ static void preview() {
   d.tap(true);
   d.trip(true);
   d.tap(true);
-  for(int i=0;i<38;++i) {
-    d.step(i==19?.4f:0);
+  // A single lean scrolls all the way to Mesa. Straighten before tapping.
+  for(int i=0;i<56;++i) {
+    d.step(i>=13 && i<35?.3f:0);
     d.emit();
   }
+  d.f.pressed=true;
+  d.step();
+  d.emit();
+  d.f.tapReleased=true;
+  for(int i=0;i<8;++i) { d.step();d.emit(); }
   d.tap();
   for(int i=0;i<340;++i) {
     if(i<75)d.step(0,-.42f);
@@ -296,6 +364,7 @@ static void preview() {
 int main(int argc,char**) {
   if(argc>1)preview();
   else {
+    RacingDriver().coursePicker();
     RacingDriver().controls();
     for(int normal:{-1,1})for(int dir:{-1,1})RacingDriver().wheelControls(normal,dir);
     RacingDriver().camera();

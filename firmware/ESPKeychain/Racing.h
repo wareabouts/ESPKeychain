@@ -11,8 +11,10 @@ class Racing final : public keychain::Game {
   race::Renderer renderer;
   uint32_t countdown,debt,lastSkid;
   float pedal,neutralY,neutralZ;
-  uint8_t course;
-  bool repaint,armed,locked,wheelPose;
+  uint8_t course,scroll;
+  int8_t lean;
+  uint32_t leanStart;
+  bool repaint,locked,wheelPose;
   uint8_t outline[4][36];
 
   static float input(float g) {
@@ -54,12 +56,46 @@ class Racing final : public keychain::Game {
     view=View::Countdown;
     repaint=true;
   }
+  // Ignore the tilt that selected Racing in Apps or returned from the race.
+  // Reversing direction always works, even if no sample landed at centre.
+  void resetPicker(float x) {
+    locked=false;
+    lean=x>.12f?1:x<-.12f?-1:0;
+    scroll=0;
+  }
+  bool atEdge() const {
+    return lean<0 ? course==0 : course==raceTracks::count-1;
+  }
   void choose(const keychain::Frame& f) {
-    if(fabsf(f.gravityX)<.1f)armed=true;
-    if(armed && fabsf(f.gravityX)>.21f) {
-      course=(course+raceTracks::count+(f.gravityX>0?1:-1))%raceTracks::count;
-      armed=false;
+    const float x=f.gravityX,amount=fabsf(x);
+    const int dir=x>0?1:-1;
+    if(amount<.12f || dir!=lean) {
+      if(lean && !atEdge())repaint=true;
+      lean=scroll=0;
+    }
+    if(!lean && amount>=.18f) {
+      lean=dir;
+      if(atEdge())return;
+      course+=dir;
       repaint=true;
+      // A small nudge advances one card. Start the repeat indicator only
+      // if there's another card in this direction.
+      if(!atEdge()) {
+        leanStart=f.nowMs;
+        scroll=1;
+      }
+    }
+    if(!scroll)return;
+    constexpr unsigned holdMs=520;
+    const uint32_t elapsed=f.nowMs-leanStart;
+    if(amount>=.50f || elapsed>=holdMs) {
+      course=lean>0?raceTracks::count-1:0;
+      scroll=0;
+      repaint=true;
+    } else {
+      const unsigned length=1+elapsed*12/holdMs;
+      if(length!=scroll)repaint=true;
+      scroll=length;
     }
   }
   void advance(const keychain::Frame& f) {
@@ -117,7 +153,8 @@ class Racing final : public keychain::Game {
         if(x>20 && x<105)continue;
         fill(s,x,5+y*5,5,5,(x/5+y)%2==0);
       }
-    center(s,29,"TILT TO PICK");
+    const bool inheritedTilt=lean && !scroll && !atEdge();
+    center(s,29,locked?"COURSE LOCKED":inheritedTilt?"CENTER OR REVERSE":"HOLD TILT TO SCROLL");
     for(unsigned map=0;map<raceTracks::count;++map) {
       const int x=3+42*map;
       const bool selected=course==map;
@@ -130,10 +167,14 @@ class Racing final : public keychain::Game {
         }
     }
     center(s,79,raceTracks::names[course],2);
-    text(s,7,82,"<");text(s,116,82,">");
+    if(!locked) {
+      if(course>0)text(s,7,82,"<");
+      if(course<raceTracks::count-1)text(s,116,82,">");
+      if(scroll)fill(s,lean>0?116-scroll:12,85,scroll,2);
+    }
     center(s,98,"FWD GAS / BACK BRAKE");
     fill(s,18,110,92,16);
-    center(s,114,"TAP AT NEUTRAL",1,false);
+    center(s,114,locked?"ANGLE SET":"TAP AT NEUTRAL",1,false);
   }
   void map(Screen& s) const {
     using namespace pixel;
@@ -240,19 +281,22 @@ class Racing final : public keychain::Game {
   void begin() override {
     view=View::Courses;
     course=0;
-    armed=locked=false;
+    resetPicker(0);
     repaint=true;
   }
   void update(const keychain::Frame& f,Screen& s) override {
     if(f.doubleTap) {
       view=View::Courses;
-      armed=locked=false;
+      resetPicker(f.gravityX);
       repaint=true;
     } else if(view==View::Courses || view==View::Result) {
-      if(f.redraw)locked=false; // A menu hold consumed the release.
+      if(f.redraw)resetPicker(f.gravityX); // A menu hold consumed the release.
       // Freeze the starting angle and course on button down. The player
       // can lean on the gas while the double-tap window is still open.
-      if(f.pressed || (!locked && (f.tapReleased || f.singleTap)))setNeutral(f);
+      if(f.pressed || (!locked && (f.tapReleased || f.singleTap))) {
+        setNeutral(f);
+        if(view==View::Courses)repaint=true;
+      }
       if(f.singleTap) {
         grid();
         f.play(keychain::Cue::Tick);
