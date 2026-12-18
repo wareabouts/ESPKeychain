@@ -35,7 +35,7 @@ ITAGS = ['VCC','GND','SCL','SDA','XDA','XCL','AD0','INT']
 Xpads = {s:(x,y) for row,y in [(XTAGS,TOP),(BTAGS,BOT)] for s,x in zip(row,pinx[1:])}
 Ipads = {s:(x,1.5) for s,x in zip(ITAGS,pinx)}
 colors = dict(VCC='ef6753',GND='424b62',SCL='f7b31c',SDA='08bfb5',KEY='9766e6',
-              POS='d83042',NEG='292737',WAKE='288ad0')
+              POS='d83042',NEG='292737',WAKE='288ad0',SENSE='00786b',TAP='c35329',BLEED='5966bc')
 pcb='1663a1'; imu='244f9c'; black='222d37'; chip='232933'; steel='b3bfca'
 silk='f7f6ea'; brass='e6bc6a'; dark='111824'; plastic='38424c'
 groups = {}
@@ -222,6 +222,21 @@ for z in (4.55,7.95):
 part('08   Slide actuator   /   nominal OFF',1.58)
 group['travel']=2
 box(4.15,-1.9,5.5,1.5,1.975,1.5,black,.1)
+
+# Example insulated support in the gap between the rear case fingers.
+# Four 0603 footprints. Rows face the switch (top) and button (bottom).
+# The copper islands join C1 and R2 at D0, and R3, C1 and R2 at GND.
+SENSE = {'R3':3.,'C1':5.,'R2':7.,'R1':9.}
+part('09   Sensing support   /   example 8 x 5 mm',1.58)
+box(2.,9.3,7.55,8.,5.,.64,'304d48',.24)
+for x,y,w in [(2.4,9.64,1.2),(4.4,9.64,3.2),(8.4,9.64,1.2),
+              (2.4,12.6,5.2),(8.4,12.6,1.2)]:
+    box(x,y,8.19,w,1.36,.06,brass,.12)
+for code,x in SENSE.items():
+    label = dict(R1='200 kOhm feed',R2='200 kOhm return',C1='100 nF filter',R3='1 kOhm discharge')[code]
+    part('09   '+code+'   /   '+label,1.58)
+    box(x-.4,11.,8.25,.8,1.6,.53,steel)
+    box(x-.4,11.34,8.25,.8,.92,.55,'d5a564' if code=='C1' else chip)
 routes=[]
 def wire(name,net,pts,r=.27):
     # Each vertex has an assembly layer, used only by the exploded viewer.
@@ -237,22 +252,36 @@ for sig,pin in [('SCL','D5'),('SDA','D4')]:
     x=Ipads[sig][0]
     wire(sig+' to '+pin,sig,[(x,1.5,GT+.62,1),(x,2.4,GT+.62,1),
         (x,Y-.83,XT+.61,2),(x,TOP,XT+.61,2),(x,TOP,XT,2)])
-# B common is the 3V3 feed. Its ON contact powers the shared VCC post.
-wire('3V3 to B common','VCC',[(*Xpads['3V3'],XIAO_Z,2),(*Xpads['3V3'],GT+.58,1),
-     (25.89,18.5,GT+.58,1),(13.69,6.3,GT+.58,1),(7.15,6.3,6.23,1.5),
-     (5.9,6.3,7.53,1.58),(5.9,5.07,7.95,1.58)],.32)
-wire('B ON to VCC','VCC',[(13.19,1.5,6.01,1),(13.19,2.92,6.01,1),(11.84,2.92,6.01,1),
-     (10.98,5.07,7.95,1.58),(8.4,5.07,7.95,1.58)],.32)
+# Pole B common is downstream. Its OFF contact discharges VCC via R3.
+wire('3V3 to B ON','VCC',[(*Xpads['3V3'],XIAO_Z,2),(*Xpads['3V3'],GT+.58,1),
+     (25.89,18.5,GT+.58,1),(13.69,6.3,GT+.58,1),(9.7,6.3,6.23,1.5),
+     (8.4,6.3,7.53,1.58),(8.4,5.07,7.95,1.58)],.32)
+wire('B common to VCC','VCC',[(13.19,1.5,6.01,1),(13.19,2.92,6.01,1),
+     (11.84,2.92,6.01,1),(10.84,5.07,9.1,1.58),(7.,5.07,9.1,1.58),
+     (5.9,5.07,7.95,1.58)],.32)
 wire('GND to GND','GND',[(15.73,1.5,GT+.61,1),(15.73,4.42,GT+.61,1),
      (28.43,17.12,GT+.61,1),(28.43,BOT,GT+.61,1),(28.43,BOT,XIAO_Z,2)])
-# D1 is a wake-capable input. Route beneath the XIAO to clear both USB buttons.
-# A and B close on the same end. Both OFF throws are isolated.
-wire('D1 to A common','WAKE',[(*Xpads['D1'],XIAO_Z,2),(*Xpads['D1'],6.79,2),
-     (26.11,8.6,6.79,2),(11.72,8.6,6.79,2),(8.65,8.6,5.8,1.58),
-     (5.9,5.85,4.55,1.58),(5.9,5.07,4.55,1.58)],.22)
-wire('A ON to ground','GND',[(8.4,5.07,4.55,1.58),(8.4,7.8,4.55,1.58),
-     (5.42,10.78,4.55,1.58),(5.42,20.7,4.55,1.58),(5.42,22.25,5.07,1.58),
-     (5.42,22.25,7.2,1.58)],.31)
+# D1 is a high-impedance, active-HIGH input in this wiring revision.
+wire('D1 to B common','WAKE',[(*Xpads['D1'],XT,2),(*Xpads['D1'],9.37,2),
+     (26.11,3.98,10.,2),(7.3,3.98,10.,1.58),(5.9,3.98,9.5,1.58),
+     (5.9,4.16,8.06,1.58)],.22)
+wire('B OFF to R3','BLEED',[(3.4,4.65,8.06,1.58),(4.2,4.65,8.6,1.58),
+     (4.2,8.86,8.6,1.58),(3,10.1,8.6,1.58),(3,10.1,8.19,1.58)],.21)
+wire('Sensing return to button GND','GND',[(7,13.48,8.19,1.58),(7,13.48,8.8,1.58),
+     (8.06,14.66,8.8,1.58),(8.06,21.5,8.8,1.58),(6.25,22.25,8.8,1.58),
+     (5.42,22.25,7.2,1.58)],.22)
+# Rise around the lower corner of the support before crossing the BAT− lead.
+# A common is the D0 junction. Only the small sensing current crosses A.
+wire('BAT+ to R1','POS',[(16.85,13.03,XIAO_Z,2),(16.85,13.03,6.52,2),
+     (14.92,13.45,6.52,2),(10.68,13.8,6.6,1.58),(10.4,14.85,7.56,1.58),
+     (9.,15.15,8.92,1.58),(9.,13.5,8.92,1.58),(9.,13.5,8.19,1.58)],.22)
+wire('R1 to A ON','TAP',[(8.4,5.07,4.55,1.58),(8.4,7.5,4.55,1.58),
+     (9.,8.52,5.65,1.58),(9.,8.52,8.65,1.58),(9.,10.1,8.65,1.58),(9.,10.1,8.19,1.58)],.21)
+wire('A common to C1 and R2','SENSE',[(5.9,5.07,4.55,1.58),(5.9,7.1,4.55,1.58),
+     (5.,8.03,5.65,1.58),(5.,8.03,8.9,1.58),(5.,10.1,8.9,1.58),(5.,10.1,8.19,1.58)],.21)
+wire('D0 to C1 and R2','SENSE',[(*Xpads['D0'],XIAO_Z,2),(*Xpads['D0'],6.79,2),
+     (28.65,8.6,6.79,2),(11.72,8.6,6.79,2),(9.1,7.38,7.68,1.58),
+     (7.,8.6,8.82,1.58),(7.,10.1,8.82,1.58),(7.,10.1,8.19,1.58)],.22)
 wire('Button to D8','KEY',[(6.4,17.75,7.2,1.58),(10.2,17.75,7.2,1.58),
      (12.6,20.15,6.47,2),(16.9,20.15,6.47,2),(*Xpads['D8'],6.47,2),(*Xpads['D8'],XIAO_Z,2)],.35)
 wire('Button return','GND',[(6.4,22.25,7.2,1.58),(8.15,24,7.2,1.58),(27.25,24,7.2,2),
@@ -260,8 +289,8 @@ wire('Button return','GND',[(6.4,22.25,7.2,1.58),(8.15,24,7.2,1.58),(27.25,24,7.
 # Hardwired flexible leads. Retain strain relief and slack at the cell.
 wire('Pack positive to BAT+','POS',[(cx,28.6,6.72,1.45),(-.45,26.9,6.72,1.45),
      (-.45,24.8,3.18,1.43),(-.45,13.45,3.18,1.43),(1.65,11.35,3.18,1.43),
-     (2.88,10.12,5.9,1.43),(9.62,10.12,6.52,1.43),(12.13,12.63,6.52,2),
-     (bats[0][0],12.63,6.52,2),(*bats[0],XIAO_Z,2)],.39)
+     (2.88,10.12,5.9,1.43),(9.62,10.12,6.52,1.43),(11.73,12.23,6.52,2),
+     (bats[0][0],12.23,6.52,2),(bats[0][0],12.23,XIAO_Z,2)],.39)
 wire('Pack negative to BAT−','NEG',[(cx,27.33,5.08,1.45),(.53,26.28,4.22,1.45),
      (.72,24.4,3.13,1.43),(.72,14.51,3.13,1.43),(2.31,12.92,5.32,1.43),
      (6.9,12.92,6.5,1.43),(9.15,15.17,6.5,1.43),(bats[1][0],15.17,6.5,2),
@@ -344,7 +373,7 @@ def draw_round():
         wire('TFT '+net+' to '+pin,net,[(x,y,.44,0),(x,y,1.03,0),(x,via,1.03,0),
              (x,via,z,1),(a,via,z,1),(a,2.4,z,1),(a,4.17,XT+.61,2),
              (a,b,XT+.61,2),(a,b,XT,2)],.22)
-    return make_glb(), dict(bats=bats,xpads=Xpads,ipads=Ipads,tpads=tft,
+    return make_glb(), dict(bats=bats,xpads=Xpads,ipads=Ipads,tpads=tft,sense=SENSE,
                             routes=routes,colors=colors), bounds
 
 
@@ -408,7 +437,7 @@ if __name__=='__main__':
     round_glb,round_data,_=round_scene()
     (OUT/'ESPKeychain-round.glb').write_bytes(round_glb)
     scene=dict(xiao=[X,Y,21,17.8],gyro=GY,cell=CELL,key=BTN,slide=SW,xpads=Xpads,ipads=Ipads,
-               bats=bats,service=SERVICE,routes=routes,colors=colors)
+               bats=bats,service=SERVICE,routes=routes,colors=colors,sense=SENSE)
     images = OUT/'docs'/'images'
     images.mkdir(parents=True, exist_ok=True)
     (images/'wiring.svg').write_text(render(scene, wiring_only=True))

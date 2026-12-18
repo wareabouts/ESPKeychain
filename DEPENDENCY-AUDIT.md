@@ -41,7 +41,7 @@ Reused the same verified CLI, Espressif core, compiler, Wire and esptool version
 ## Publishing and battery input · 2026-12-18
 
 - Publication uses GitHub’s existing [cli/cli v2.95.0](https://github.com/cli/cli/releases/tag/v2.95.0), [Homebrew core gh](https://formulae.brew.sh/formula/gh), [pinned registry receipt](https://github.com/Homebrew/homebrew-core/blob/ef0c2c30b76739c27a81822330364a9691d0cdb3/Formula/g/gh.rb). The arm64 Tahoe bottle SHA-256 `b124594105ed7619f64f34ae8b85fe9e09b22a1a788c13fc81bb98d03b81b255` matches that registry revision. Formula and installed executable matched cached members, executable SHA-256 `798882434e7f6ae5846194191263ecc59d56bc201f13f016270f44cb4f34499e`. Local code signature validated. No new installations or runtime dependencies. Reviewed [Go module pins](https://github.com/cli/cli/blob/v2.95.0/go.mod), [make tasks](https://github.com/cli/cli/blob/v2.95.0/Makefile), formula and release changes. Go is build-only, no post-install scripts or ownership change identified. The tool is older than the current release. [Advisories](https://github.com/cli/cli/security/advisories) include escape handling in raw API responses (GHSA-45h6-2fh4-pr93), extension, agent-task, attestation, skills and Codespaces issues. Use bounded JSON fields from the authenticated GitHub API and a new repository only, no user-supplied code or extensions. Prebuilt transitive modules were not independently rebuilt or proven safe. No CLI needed on a player's machine.
-- Battery monitoring uses the already reviewed Arduino-ESP32 3.3.12 built-in ADC functions and ESP-IDF calibration, no extra dependencies. It defaults off.
+- Battery monitoring uses the already reviewed Arduino-ESP32 3.3.12 built-in ADC functions and ESP-IDF calibration, no extra dependencies. The original wiring defaults to sensing off.
 
 ## On-demand Wi-Fi · 2026-12-18
 
@@ -53,3 +53,8 @@ Reused the same verified CLI, Espressif core, compiler, Wire and esptool version
 
 - The games, tilt wheel, 3D views and extra sensor pages use project code and existing tools only. Reused the reviewed Espressif 3.3.12 Arduino package and ESP32-C6 SDK archives. SHA-256 checks matched both pinned values above. No new third-party packages, build scripts, network services or storage drivers.
 - The score tables use the existing [ESP-IDF 5.5.5 NVS API](https://docs.espressif.com/projects/esp-idf/en/v5.5.5/esp32c6/api-reference/storage/nvs_flash.html) in the packaged core. The firmware opens one local namespace, checks fixed record lengths and writes only after initials are confirmed. The project never erases the NVS partition. Treat the three letters as public arcade initials. They are unencrypted and viewable on the console. Native fault tests substitute a memory store. Hardware flash wear and sudden power loss remain unmeasured.
+
+## Switched sensing and tilt menus · 2026-12-18
+
+- Reused the Arduino IDE 2.3.10 CLI and pinned Arduino-ESP32 3.3.12 core and ESP32-C6 libraries above. The archive hashes match the recorded review. This revision adds no dependencies, installation steps or third-party code. It uses the bundled ADC, [EXT1 wake](https://docs.espressif.com/projects/esp-idf/en/stable/esp32c6/api-reference/system/sleep_modes.html#external-wakeup-ext1) and math functions. The current wiring enables sensing by default. The legacy profile retains the old defaults.
+- The builds and simulated tests do not establish physical rail discharge, current, ADC accuracy or clearances. See the [bench checks](docs/battery.md#first-upload-and-meter-checks).

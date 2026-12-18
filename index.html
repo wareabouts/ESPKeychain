@@ -49,7 +49,8 @@ footer{font-size:.9rem;margin-bottom:24px}
 <div><small>XIAO ESP32-C6 &nbsp; / &nbsp; 1-bit OLED</small>
 <h1>One button.<br>128 × 128 pixels.<br>Gravity.</h1>
 <p class="intro">What would you make for a screen that fits on a keyring? Start with a tilt sketchbook, then turn it into a game of your own.</p>
-<div class="buttons"><a class="cta" href="https://github.com/wareabouts/ESPKeychain/blob/main/docs/apps.md">Make an app ↗</a><a href="firmware/ESPKeychain.zip" download>Get the firmware ↓</a></div></div>
+<div class="buttons"><a class="cta" href="https://github.com/wareabouts/ESPKeychain/blob/main/docs/apps.md">Make an app ↗</a><a href="firmware/ESPKeychain.zip" download>Get the firmware ↓</a></div>
+<p class="hint">Before uploading, <a href="https://github.com/wareabouts/ESPKeychain/blob/main/docs/battery.md">match the sketch to your switch</a>. The default wiring now reads D1 HIGH in ON.</p></div>
 <div class="play">
 <div class="mono playhead"><span>Ink / Try it here</span><span id="state" role="status">Pen down</span></div>
 <div id="shell"><canvas id="ink" width="128" height="128" aria-label="Ink drawing board. Drag or use arrow keys. Space lifts the pen. C clears the drawing." tabindex="0">Ink requires a canvas-capable browser. Download the example below.</canvas></div>
@@ -58,8 +59,8 @@ footer{font-size:.9rem;margin-bottom:24px}
 <noscript>Enable JavaScript for the drawing board or <a href="https://github.com/wareabouts/ESPKeychain/blob/main/firmware/ESPKeychain/Ink.h">read the Ink example</a>.</noscript>
 </div>
 </section>
-<section id="play" class="games"><small>Six apps on the keychain</small><h2>Hold to switch.</h2>
-<p class="controls">Hold for 0.7 seconds, then release. Tap to move, hold to select and double-tap to go back. Pause briefly between taps to step through the list.</p>
+<section id="play" class="games"><small>Six apps on the keychain</small><h2>Tilt to choose.</h2>
+<p class="controls">Hold for 0.7 seconds, then release. Tilt toward Apps ↑, Best →, Wi-Fi ↓ or Settings ← and tap. Pick an icon on the next ring the same way. Double-tap to go back one level.</p>
 <div class="lineup">
 <article><img alt="Moving sand on the OLED" src="firmware/Sand-preview.png"><div><h3>01 &nbsp; Sand</h3><p>Pour 1,024 grains from corner to corner. Tap to scatter them, or double-tap to turn the screen off and on.</p></div></article>
 <article><img alt="Ball rolling around two walls toward the finish line" src="firmware/Labyrinth-preview.png"><div><h3>02 &nbsp; Labyrinth</h3><p>Roll the marble to the flag on 16 boards. Each course keeps its fastest time. Tap for precision steering. Double-tap to retry.</p></div></article>
@@ -70,13 +71,13 @@ footer{font-size:.9rem;margin-bottom:24px}
 </div>
 <section class="scores" id="scores"><div><small>Best / Scoreboards</small><h2>Sign with a tilt.</h2>
 <p>Point the arrow at a letter, then tap. Double-tap to undo. Your third letter saves the score on the keychain.</p>
-<p>Open <strong>Best</strong> for the top five runs in Hunter and Orbit, plus each maze record. Open <strong>Tests</strong> to see how the tilt, accelerometer and gyroscope respond.</p></div>
-<img src="firmware/Scores-preview.png" alt="A circular initials picker selecting I, N and K"><img src="firmware/Games.png" alt="Launcher and live diagnostic screens"></section>
+<p>Open <strong>Best</strong> for the top five runs in Hunter and Orbit, plus each maze record. Open <strong>Settings</strong> to see how the tilt, accelerometer and gyroscope respond.</p></div>
+<img src="firmware/Scores-preview.png" alt="A circular initials picker selecting I, N and K"><img src="firmware/Games.png" alt="Tilt rings, game choices and live instruments"></section>
 <p class="caption">Firmware previews use simulated motion and menu data.</p></section>
 <section class="build">
 <figure><a href="Wiring.html"><img alt="Assembled and separated circuit boards from the OLED wiring study" src="docs/images/stack.png"></a><figcaption class="caption">Wiring study · Rear view and separated layers</figcaption></figure>
 <div><small>On the bench</small><h2>Follow the wires.</h2>
-<p>The OLED and motion sensor share four posts. Explore the OLED stack, trace the optional battery divider or rotate the round SPI display to see how its seven wires connect.</p>
+<p>The OLED and motion sensor share four posts. Explore the OLED stack, trace the switched battery meter or rotate the round SPI display to see how its seven wires connect.</p>
 <div class="buttons"><a class="cta" href="Wiring.html">Explore in 3D →</a><a href="Wiring.html#battery">Battery sensing</a><a href="Wiring.html#v2">Round TFT in 3D</a></div>
 <div class="buttons"><a href="https://github.com/wareabouts/ESPKeychain#parts">Parts list</a><a href="Fit-check.html">Fit sheet</a><a href="case/Preview.html">Print a case</a></div>
 </div>

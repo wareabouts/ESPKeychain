@@ -2,11 +2,16 @@
 #include <cassert>
 #include <cstdint>
 #include <string>
+#include "PowerConfig.h"
 
 #define CONFIG_IDF_TARGET_ESP32C6 1
 #define ARDUINO_ISR_ATTR
 constexpr int D1 = 1, D4 = 22, D5 = 23, D8 = 19, LED_BUILTIN = 15;
 constexpr int LOW = 0, HIGH = 1, INPUT = 0, OUTPUT = 1, INPUT_PULLUP = 2, CHANGE = 3;
+constexpr int INPUT_PULLDOWN = 4;
+constexpr int slideOn = KEYCHAIN_LEGACY_WIRING ? LOW : HIGH;
+constexpr int slideOff = KEYCHAIN_LEGACY_WIRING ? HIGH : LOW;
+constexpr int slideMode = KEYCHAIN_LEGACY_WIRING ? INPUT_PULLUP : INPUT_PULLDOWN;
 
 struct Board {
   uint32_t now = 0;
@@ -14,6 +19,7 @@ struct Board {
   void (*edge)() = nullptr;
   bool wake = false, sleeping = false, isolated = false, armFails = false;
   bool pullup = false, pulldownDisabled = false, armed = false;
+  bool pulldown = false, pullupDisabled = false;
   uint32_t holds = 0;
 
   void slide(int value) {
@@ -26,7 +32,8 @@ inline Board board;
 inline uint32_t millis() { return board.now; }
 inline void delay(uint32_t ms) { board.now += ms; }
 inline void pinMode(int pin, int mode) {
-  if (pin == D1) assert(mode == INPUT_PULLUP);
+  if (pin == D1) assert(mode == slideMode);
+  if (pin == 0) assert(mode == INPUT);
   board.mode[pin] = mode;
 }
 inline int digitalRead(int pin) { return board.level[pin]; }
@@ -53,6 +60,10 @@ inline unsigned getCpuFrequencyMhz() { return 160; }
 struct TestEsp { unsigned getFreeHeap() const { return 300*1024; } };
 inline TestEsp ESP;
 constexpr int D0 = 0, A0 = 0, ADC_11db = 3;
-inline unsigned adcReading = 0, adcReads = 0;
+inline unsigned adcReading = 0, adcReads = 0, cutAdcAt = 0;
 inline void analogSetPinAttenuation(int pin, int db) { assert(pin == A0 && db == ADC_11db); }
-inline unsigned analogReadMilliVolts(int pin) { assert(pin == A0); ++adcReads; return adcReading; }
+inline unsigned analogReadMilliVolts(int pin) {
+  assert(pin == A0 && digitalRead(D1) == slideOn);
+  if (++adcReads == cutAdcAt) board.slide(slideOff);
+  return adcReading;
+}

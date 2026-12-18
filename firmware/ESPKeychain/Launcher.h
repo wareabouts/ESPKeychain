@@ -1,9 +1,9 @@
 #pragma once
 #include "Scores.h"
+#include "TiltRing.h"
 
-// The sketch owns both the registered app array and the app instances.
-// Holding D8 belongs to the launcher. A release following a hold cannot
-// trigger a second action as a new screen appears.
+// The sketch owns the app list and each game's state. Menu navigation and
+// recording scores pause the app's clock, including the button's tap window.
 class Launcher final : public keychain::Game {
  public:
   using Icon = menu::Icon;
@@ -23,21 +23,28 @@ class Launcher final : public keychain::Game {
   }
 
   bool needsGyro() const override {
-    return view==View::Test ? probe==menu::gyroProbe :
+    return view==View::Test ? selected==menu::gyroProbe :
            view==View::Play && apps[active].game.needsGyro();
   }
 
   const char* name() const override {
-    if (view==View::Scores || (cursor==count && scores)) return "Scores";
-    if (view == View::Play) return apps[active].title;
-    if (cursor < count) return "Games";
-    return cursor == wifiIndex() ? "Wi-Fi" : "Diagnostics";
+    if (view==View::Play) return apps[active].title;
+    if (view==View::Entry || view==View::Browse) return "Scores";
+    switch (ring) {
+      case Ring::Home: return "Menu";
+      case Ring::Apps: return "Apps";
+      case Ring::Best: return "Best";
+      case Ring::Boards: return "Boards";
+      case Ring::Wifi: return "Wi-Fi";
+      case Ring::Settings: return "Settings";
+    }
+    return "";
   }
 
   void begin() override {
-    active = cursor = 0;
+    active = selected = 0;
     view = View::Play;
-    ignoreUntilUp = false;
+    ignoreUntilUp = pending = false;
     for (unsigned i=0; i<count; ++i) {
       apps[i].started = false;
       apps[i].elapsed = 0;
@@ -53,33 +60,36 @@ class Launcher final : public keychain::Game {
       f.held = f.pressed = f.released = f.tapReleased = false;
       f.singleTap = f.doubleTap = f.longPress = false;
     }
-
-    if (view == View::Scores) {
-      if (f.held || f.released || f.redraw) lastAction=f.nowMs;
-      const auto action=scores->state==Scores::State::Browse && f.nowMs-lastAction>=120000u
-          ? Scores::Result::Menu : scores->update(f,screen);
-      if (action==Scores::Result::Stay) return;
-      if (action==Scores::Result::Menu) return open(View::Tabs,f,screen);
-      resume(f,screen);
-    } else if (view == View::Play) {
-      if (f.longPress) {
-        cursor = active;
-        screen.panelOn = true;
-        return open(View::Tabs, f, screen);
-      }
+    if (view==View::Play) {
+      if (f.longPress) return openRing(Ring::Home,0,f,screen);
     } else {
-      if (f.pressed || f.released || f.redraw) lastAction = f.nowMs;
-      const uint32_t idle = f.nowMs - lastAction;
-      const bool timeout = !f.held && idle >= (view == View::Tabs ? 30000u : 120000u);
-      if (timeout || (f.doubleTap && view == View::Tabs)) {
-        resume(f, screen);
+      if (f.held || f.released || f.redraw || f.singleTap) lastAction=f.nowMs;
+      const uint32_t timeout = view==View::Dial ? 30000u : 120000u;
+      // Never time out in the middle of signing a score or retrying a save.
+      if (view!=View::Entry && f.nowMs-lastAction>=timeout) {
+        resume(f,screen);
+      } else if (view==View::Entry || view==View::Browse) {
+        const auto result=scores->update(f,screen);
+        if (result==Scores::Result::Stay) return;
+        if (result==Scores::Result::Menu) {
+          if (view==View::Entry) return openRing(Ring::Apps,active,f,screen);
+          const unsigned page=scores->currentPage();
+          return openRing(page<2 ? Ring::Best : Ring::Boards,page<2 ? page : page-2,f,screen);
+        }
+        resume(f,screen);
       } else if (f.doubleTap) {
-        return open(View::Tabs, f, screen);
-      } else if (view == View::Tabs && f.longPress && cursor < count) {
-        active = cursor;
-        resume(f, screen);
+        if (view!=View::Dial) return openRing(ring,selected,f,screen);
+        if (ring==Ring::Boards) return openRing(Ring::Best,2,f,screen);
+        if (ring!=Ring::Home) return openRing(Ring::Home,homeIndex(),f,screen);
+        resume(f,screen);
+      } else if (view==View::Dial) {
+        if (!f.singleTap) return point(f,screen);
+        pending=false;
+        if (ring!=Ring::Apps) return select(f,screen);
+        active=selected;
+        resume(f,screen);
       } else {
-        return navigate(f,screen);
+        return detail(f,screen);
       }
     }
 
@@ -89,29 +99,40 @@ class Launcher final : public keychain::Game {
     app.game.update(f, screen);
     const auto score = app.game.takeScore();
     if (score.value && scores && scores->offer(app.table,score,frame.nowMs)) {
-      cursor = active;
       screen.panelOn = true;
-      view = View::Scores;
+      view = View::Entry;
       if (scores->state==Scores::State::ReadError) scores->draw(screen);
     }
   }
 
  private:
-  enum class View { Play, Tabs, QR, Credentials, Test, Scores };
+  enum class View { Play, Dial, QR, Credentials, Test, Browse, Entry };
+  using Ring = menu::Ring;
   using Wifi = MenuServices::Wifi;
   using Status = MenuServices::Status;
+  using Frame = keychain::Frame;
+  using Screen = keychain::Screen;
   App* const apps;
   const unsigned count;
   MenuServices* const services;
   Scores* const scores;
-  unsigned wifiIndex() const { return count + (scores ? 1 : 0); }
-  unsigned active = 0, cursor = 0, probe = 0;
+  unsigned active = 0, selected = 0;
   View view = View::Play;
-  bool ignoreUntilUp = false;
+  Ring ring = Ring::Home;
+  bool ignoreUntilUp = false, pending = false;
   uint32_t lastAction = 0, lastPaint = 0;
-  unsigned progress = 0;
 
   Status status() const { return services ? services->status() : Status{}; }
+  unsigned homeCount() const { return menu::countFor(Ring::Home,count,scores!=nullptr); }
+  unsigned homeIndex() const {
+    if (ring==Ring::Apps) return 0;
+    if (ring==Ring::Best) return 1;
+    return homeCount()-(ring==Ring::Wifi ? 2 : 1);
+  }
+  unsigned size() const {
+    static_assert(Scores::levels == 4*menu::boardPages, "Update the maze record ring");
+    return menu::countFor(ring,count,scores!=nullptr);
+  }
 
   void startApp() {
     if (!apps[active].started) {
@@ -120,9 +141,10 @@ class Launcher final : public keychain::Game {
     }
   }
 
-  void resume(keychain::Frame& f, keychain::Screen& screen) {
+  void resume(Frame& f, Screen& screen) {
     startApp();
     view = View::Play;
+    pending=false;
     ignoreUntilUp = f.held;
     f.deltaMs=0;
     f.held=f.released=f.pressed=f.singleTap=f.doubleTap=false;
@@ -131,113 +153,97 @@ class Launcher final : public keychain::Game {
     screen.clear();
   }
 
-  void open(View next, const keychain::Frame& f, keychain::Screen& screen) {
-    view = next;
-    ignoreUntilUp = f.held;
-    lastAction = f.nowMs;
-    progress = 0;
-    paint(f, screen, status());
+  void openRing(Ring next, unsigned initial, const Frame& f, Screen& screen) {
+    ring=next;
+    view=View::Dial;
+    screen.panelOn=true;
+    selected=TiltRing::point(f,initial,size());
+    pending=false;
+    ignoreUntilUp=f.held;
+    lastAction=f.nowMs;
+    paint(f,screen);
   }
 
-  void navigate(const keychain::Frame& f, keychain::Screen& screen) {
-    if (f.longPress) {
-      if (view == View::Tabs && cursor==count && scores) {
-        scores->browse();
-        view = View::Scores;
-        ignoreUntilUp = f.held;
+  void point(const Frame& f, Screen& screen) {
+    const unsigned was=selected;
+    const bool locked=pending;
+    // Latch the visible selection on press. The second tap goes back without
+    // ever starting an app, enabling the radio or showing the password.
+    if (f.redraw || f.longPress) pending=false;
+    else if (f.pressed || f.tapReleased) pending=true;
+    if (!pending && !f.held) selected=TiltRing::point(f,selected,size());
+    if (was!=selected) lastAction=f.nowMs;
+    if (was!=selected || locked!=pending || f.redraw || f.nowMs-lastPaint>=500)
+      paint(f,screen);
+  }
+
+  void select(const Frame& f, Screen& screen) {
+    switch (ring) {
+      case Ring::Home:
+        if (!selected) return openRing(Ring::Apps,active,f,screen);
+        if (scores && selected==1) return openRing(Ring::Best,0,f,screen);
+        return openRing(selected==homeCount()-2 ? Ring::Wifi : Ring::Settings,0,f,screen);
+      case Ring::Apps: return;  // Handled by resume() in update.
+      case Ring::Best:
+        if (selected==2) return openRing(Ring::Boards,0,f,screen);
+        [[fallthrough]];
+      case Ring::Boards:
+        scores->browse(selected+(ring==Ring::Boards ? 2 : 0));
+        view=View::Browse;
         return scores->draw(screen);
-      }
-      if (view == View::Tabs && cursor > wifiIndex()) {
-        probe = 0;
-        return open(View::Test, f, screen);
-      }
-      if (view == View::Tabs && services) {
-        const Wifi wifi = status().wifi;
-        if (wifi == Wifi::StopError) {
-          services->setWifi(false);
-          return open(View::Tabs, f, screen);
+      case Ring::Settings:
+        view=View::Test;
+        break;
+      case Ring::Wifi:
+        if (services) {
+          const Wifi state=status().wifi;
+          if (!selected) {
+            if (state==Wifi::Off || state==Wifi::Error) services->setWifi(true);
+            if (status().wifi==Wifi::Ready) view=View::QR;
+          } else if (selected==1 && state==Wifi::Ready) {
+            view=View::Credentials;
+          } else if (selected==2 && (state==Wifi::Ready || state==Wifi::StopError)) {
+            services->setWifi(false);
+          }
         }
-        if (wifi == Wifi::Off || wifi == Wifi::Error) services->setWifi(true);
-        return open(View::QR, f, screen);
-      }
-      if (view == View::Credentials) {
-        services->setWifi(false);
-        return open(View::Tabs, f, screen);
-      }
+        break;
     }
-    // Updating the cursor immediately permits tap-then-hold. Defer detail
-    // changes until singleTap, so double-tap never exposes the password.
-    if (view == View::Tabs && f.tapReleased) {
-      cursor = (cursor+1) % (wifiIndex()+2);
-      return open(View::Tabs, f, screen);
-    }
-    if (f.singleTap && view != View::Tabs) {
-      if (view == View::Test) {
-        probe = (probe+1) % menu::probeCount;
-        return open(View::Test, f, screen);
-      }
-      return open(view == View::QR ? View::Credentials : View::QR, f, screen);
-    }
-
-    const bool canHold = view == View::Tabs || view == View::Credentials;
-    unsigned amount = 0;
-    if (canHold && f.held) {
-      const uint32_t held = f.nowMs-lastAction;
-      amount = held >= keychain::holdMs ? 124 : unsigned(held*124/keychain::holdMs);
-    }
-    const unsigned interval = view == View::Test && probe<=menu::gyroProbe ? 50 : 500;
-    const bool timed = f.nowMs-lastPaint >= interval;
-    if (amount == progress && !f.redraw && !timed) return;
-    progress = amount;
-    const auto info = status();
-    // A QR code stays still while scanning. Redraw only after a panel reset
-    // or remove it immediately if the network has stopped.
-    if (view == View::QR && info.wifi == Wifi::Ready && !f.redraw) {
-      lastPaint = f.nowMs;
-      return;
-    }
-    paint(f,screen,info);
+    paint(f,screen);
   }
 
-  void paint(const keychain::Frame& f, keychain::Screen& screen, const Status& info) {
-    lastPaint = f.nowMs;
-    screen.clear();
-    if ((view == View::QR || view == View::Credentials) && info.wifi != Wifi::Ready)
-      view = View::Tabs;
-    if (view == View::QR) return services->drawQR(screen);
-
-    menu::header(screen, info);
-    if (view == View::Test) {
-      menu::diagnostics(screen, probe, f, info);
-    } else if (view == View::Credentials) {
-      menu::credentials(screen, info);
-    } else {
-      menu::tabs(screen, cursor < count ? 0 : cursor-count+1, scores!=nullptr);
-      if (cursor < count) {
-        const unsigned first = cursor - cursor%2;
-        for (unsigned i=first; i<count && i<first+2; ++i) {
-          const App& app = apps[i];
-          menu::row(screen, i-first, app.icon, app.title, app.action, i==cursor);
-        }
-        menu::gestures(screen, "NEXT", "SELECT");
-        if (count>2) {
-          const int pages=(count+1)/2;
-          for (int i=0; i<pages; ++i)
-            pixel::fill(screen,64-4*pages+8*i,108,6,i==int(first/2) ? 3 : 1);
-        }
-      } else if (cursor == count && scores) {
-        menu::bold(screen,27,38,"HIGH SCORES");
-        menu::center(screen,56,"HUNTER / ORBIT");
-        menu::center(screen,69,"TOP FIVE");
-        pixel::fill(screen,9,83,110,1);
-        menu::center(screen,93,"16 LABYRINTH TIMES");
-        menu::gestures(screen,"NEXT","OPEN");
-      } else if (cursor == wifiIndex()) {
-        menu::connect(screen, info, services != nullptr);
-      } else {
-        menu::tests(screen, info);
+  void detail(const Frame& f, Screen& screen) {
+    if (view==View::Credentials && f.longPress) {
+      services->setWifi(false);
+      return openRing(Ring::Wifi,2,f,screen);
+    }
+    if (f.singleTap) {
+      if (view==View::Test) selected=(selected+1)%menu::probeCount;
+      else {
+        view=view==View::QR ? View::Credentials : View::QR;
+        selected=view==View::QR ? 0 : 1;
+      }
+    } else if (!f.redraw) {
+      const uint32_t interval=view==View::Test && selected<=menu::gyroProbe ? 50 : 500;
+      if (f.nowMs-lastPaint<interval) return;
+      if (view==View::QR && status().wifi==Wifi::Ready) {
+        lastPaint=f.nowMs;
+        return; // Keep the QR code still while scanning.
       }
     }
-    if (progress) pixel::fill(screen, 2, 108, progress, 2);
+    paint(f,screen);
+  }
+
+  void paint(const Frame& f, Screen& screen) {
+    lastPaint=f.nowMs;
+    const auto info=status();
+    if ((view==View::QR || view==View::Credentials) && info.wifi!=Wifi::Ready)
+      view=View::Dial;
+    screen.clear();
+    if (view==View::QR) return services->drawQR(screen);
+    if (view==View::Dial)
+      return menu::dial(screen,ring,selected,info,apps,count,scores!=nullptr,services!=nullptr,pending);
+    menu::header(screen,info);
+    if (view==View::Test) menu::diagnostics(screen,selected,f,info);
+    else menu::credentials(screen,info);
   }
 };

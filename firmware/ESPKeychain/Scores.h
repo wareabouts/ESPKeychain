@@ -1,5 +1,6 @@
 #pragma once
 #include "MenuArt.h"
+#include "TiltRing.h"
 #include <nvs.h>
 
 // Each table has an independent, versioned key. A failed read must never
@@ -18,9 +19,11 @@ class Scores {
   State state = State::Browse;
   enum class Result { Stay, Menu, Continue };
 
-  void browse() {
+  unsigned currentPage() const { return page; }
+
+  void browse(unsigned firstPage=0) {
     pending = {};
-    page = 0;
+    page = firstPage < 2+levels/4 ? firstPage : 0;
     load();
   }
 
@@ -71,7 +74,8 @@ class Scores {
         if (state==State::Saved) return Result::Continue;
         if (state==State::WriteError) save();
         else {
-          if (state==State::Browse) page=(page+1)%(2+levels/4);
+          // Cycle within the selected ring so Back always has one parent.
+          if (state==State::Browse) page=maze() ? 2+(page-2+1)%(levels/4) : 1-page;
           if (!load()) return Result::Continue;
           if (state==State::Delay) state=State::Initials;
         }
@@ -96,7 +100,7 @@ class Scores {
     pixel::fill(s,0,0,128,15);
     pixel::text(s,4,4,maze() ? "LABYRINTH" : page ? "ORBIT" : "HUNTER",1,false);
     char line[24];
-    snprintf(line,sizeof line,"%u/6",page+1);
+    snprintf(line,sizeof line,"%u/%u",maze() ? page-1 : page+1,maze() ? levels/4 : 2u);
     pixel::text(s,saved ? 93 : 106,4,saved ? "SAVED" : line,1,false);
     pixel::center(s,20,maze() ? "BOARD   BEST TIME" : "RANK     POINTS");
     for (unsigned i=0; i<(maze() ? 4 : depth); ++i) {
@@ -183,41 +187,22 @@ class Scores {
     else snprintf(line,len,"%lu",(unsigned long)value);
   }
 
-  // Unit vectors scaled by 1000, clockwise from twelve o'clock.
-  struct Direction { int16_t x,y; };
-  static constexpr Direction ring[26] = {
-    {0,-1000},{239,-971},{465,-885},{663,-749},{823,-568},{935,-355},
-    {993,-121},{993,121},{935,355},{823,568},{663,749},{465,885},
-    {239,971},{0,1000},{-239,971},{-465,885},{-663,749},{-823,568},
-    {-935,355},{-993,121},{-993,-121},{-935,-355},{-823,-568},{-663,-749},
-    {-465,-885},{-239,-971}
-  };
-
-  void point(const Frame& f) {
-    const int x=int(f.gravityX*1000), y=int(f.gravityY*1000);
-    if (x*x+y*y<120*120) return; // Keep the last choice while resting flat.
-    auto alignment = [&](unsigned i) { return x*ring[i].x+y*ring[i].y; };
-    int best=alignment(selected)+8*((x<0 ? -x : x)+(y<0 ? -y : y));
-    for (unsigned i=0; i<26; ++i) {
-      int score=alignment(i);
-      if (score>best) { selected=i; best=score; }
-    }
-  }
+  void point(const Frame& f) { selected = TiltRing::point(f, selected, 26); }
 
   void wheel(Screen& s) const {
     auto at = [](int d,int r){ return 64+(d*r+(d<0 ? -500 : 500))/1000; };
     for (unsigned i=0; i<26; ++i) {
-      const int x=at(ring[i].x,57), y=at(ring[i].y,57);
+      const int x=at(TiltRing::x(i,26),57), y=at(TiltRing::y(i,26),57);
       const char glyph[] = {char('A'+i),0};
       if (i==selected) pixel::fill(s,x-4,y-5,9,11);
       pixel::text(s,x-2,y-3,glyph,1,i!=selected);
     }
-    const auto d=ring[selected];
+    const int dx=TiltRing::x(selected,26), dy=TiltRing::y(selected,26);
     // Rasterize in the arrow's local coordinates to avoid holes on diagonals.
-    const int ax=at(d.x,45), ay=at(d.y,45);
+    const int ax=at(dx,45), ay=at(dy,45);
     for (int y=ay-8; y<=ay+8; ++y) for (int x=ax-8; x<=ax+8; ++x) {
-      const int along=(x-64)*d.x+(y-64)*d.y;
-      const int cross=(x-64)*d.y-(y-64)*d.x;
+      const int along=(x-64)*dx+(y-64)*dy;
+      const int cross=(x-64)*dy-(y-64)*dx;
       const int half=along<44000 ? 1100 : (51500-along)*2/3;
       if (along>=39700 && along<=51100 && cross>=-half && cross<=half) s.plot(x,y);
     }

@@ -45,8 +45,8 @@ struct Device {
   Launcher launcher;
   keychain::Frame f{};
   keychain::Screen screen;
-  template<size_t N> Device(Launcher::App (&apps)[N], SimulatedServices& services)
-    : launcher(apps,&services) {
+  template<size_t N> Device(Launcher::App (&apps)[N], SimulatedServices& services, Scores* scores=nullptr)
+    : launcher(apps,&services,scores) {
     launcher.begin();
     f.nowMs = UINT32_MAX-1000;
     f.gravityX = .325f;
@@ -61,6 +61,13 @@ struct Device {
     launcher.update(f,screen);
     f.tapReleased=f.doubleTap=f.singleTap=f.pressed=f.released=f.longPress=false;
   }
+  void point(unsigned i,unsigned n) {
+    const float a=6.2831853f*i/n;
+    f.gravityX=.55f*sinf(a);
+    f.gravityY=-.55f*cosf(a);
+    step(16);
+  }
+  void pick(unsigned i,unsigned n) { point(i,n); tap(); }
   void tap(bool wait=true) {
     f.pressed=f.held=true;
     step(10);
@@ -107,120 +114,184 @@ static void checkRegistration() {
   Device d(apps,services);
   assert(a.starts==1 && !b.starts && !c.starts);
   d.hold();
-  d.tap();
-  d.tap();
-  d.hold();
+  assert(d.named("Menu"));
+  d.pick(0,3); // A launcher without records omits Best.
+  assert(d.named("Apps"));
+  d.point(2,3);
+  d.tap(false);
+  d.point(1,3); // Button movement should not change the selection.
+  d.f.singleTap=true;
+  d.step(321);
   assert(d.named("THIRD") && c.starts==1 && !b.starts);
   d.hold();
-  d.tap();
-  assert(d.named("Wi-Fi"));
-  d.tap();
-  assert(d.named("Diagnostics"));
-  d.tap();
-  d.hold();
+  d.pick(0,3);
+  d.pick(0,3);
   assert(d.named("FIRST") && a.starts==1 && !services.starts);
 }
 
-int main(int argc, char** argv) {
+static void checkSectors() {
+  keychain::Frame f{};
+  for (unsigned n=1; n<=26; ++n) {
+    for (unsigned i=0;i<n;++i) {
+      f.gravityX=TiltRing::x(i,n)/1500.f;
+      f.gravityY=TiltRing::y(i,n)/1500.f;
+      for (unsigned j=0;j<n;++j) assert(TiltRing::point(f,j,n)==i);
+      f.gravityX=.07f; f.gravityY=.04f;
+      assert(TiltRing::point(f,i,n)==i);
+    }
+  }
+  f.gravityX=.53f; f.gravityY=-.5f;
+  assert(TiltRing::point(f,0,4)==0 && TiltRing::point(f,1,4)==1);
+  f.gravityX=-.53f;
+  assert(TiltRing::point(f,0,4)==0 && TiltRing::point(f,3,4)==3);
+}
+
+static void checkWifi(Device& d,SimulatedServices& services) {
+  d.pick(2,4);
+  assert(d.named("Wi-Fi") && !services.starts);
+  d.pick(1,3);
+  assert(!services.starts && !services.codes);
+  d.point(0,3);
+  d.back();
+  assert(d.named("Menu") && !services.starts); // Back never starts a radio.
+  d.pick(2,4);
+  d.point(0,3);
+  const auto offline=d.screen;
+  services.fail=true;
+  d.tap();
+  assert(services.starts==1 && !services.codes && !equal(offline,d.screen));
+  services.fail=false;
+  d.tap();
+  assert(services.starts==2 && services.codes==1);
+  const auto qr=d.screen;
+  d.step(1000);
+  assert(services.codes==1 && !d.screen.dirty);
+  d.back();
+  assert(d.named("Wi-Fi") && !services.stops && !equal(offline,d.screen));
+  d.pick(1,3);
+  const auto details=d.screen;
+  d.tap();
+  assert(equal(qr,d.screen) && services.codes==2);
+  d.tap(false);
+  assert(equal(qr,d.screen)); // Don't flash credentials before a confirmed tap.
+  d.f.singleTap=true;
+  d.step(321);
+  assert(equal(details,d.screen));
+  d.back();
+  services.failStop=true;
+  d.pick(2,3);
+  assert(services.stops==1 && services.info.wifi==MenuServices::Wifi::StopError);
+  services.failStop=false;
+  d.tap();
+  assert(services.stops==2 && services.starts==2);
+  d.pick(0,3);
+  assert(equal(qr,d.screen));
+  services.info.wifi=MenuServices::Wifi::Off;
+  d.step(500);
+  assert(equal(offline,d.screen));
+  d.tap();
+  d.tap();
+  d.hold(); // Preserve the credentials screen's stop shortcut.
+  assert(services.stops==3 && d.named("Wi-Fi"));
+  d.back();
+  assert(d.named("Menu"));
+}
+
+int main(int argc,char** argv) {
   checkRegistration();
-  Sand sand;
-  Labyrinth maze;
+  checkSectors();
+  Sand sand; Labyrinth maze; Ink ink; Jelly jelly; Hunter hunter; Orbit orbit;
+  Scores scores;
   SimulatedServices services;
   Launcher::App apps[]={{sand,"SAND","SCATTER",Launcher::Icon::Sand},
-                        {maze,"LABYRINTH","PRECISION",Launcher::Icon::Maze}};
-  Device d(apps,services);
+                        {maze,"LABYRINTH","PRECISION",Launcher::Icon::Maze},
+                        {ink,"INK","PEN",Launcher::Icon::Pen},
+                        {jelly,"JELLY","BOUNCE",Launcher::Icon::Jelly},
+                        {hunter,"HUNTER","FIRE",Launcher::Icon::Target,Scores::Table::Hunter},
+                        {orbit,"ORBIT","FIRE",Launcher::Icon::Ship,Scores::Table::Orbit}};
+  Device d(apps,services,&scores);
   const bool preview = argc == 1 || strcmp(argv[1],"--check");
-  if (preview) {
-    Scores scores;
-    Ink ink; Jelly jelly; Hunter hunter; Orbit orbit;
-    Launcher::App list[]={{sand,"SAND","SCATTER",Launcher::Icon::Sand},
-                          {maze,"LABYRINTH","PRECISION",Launcher::Icon::Maze},
-                          {ink,"INK","PEN",Launcher::Icon::Pen},
-                          {jelly,"JELLY","BOUNCE",Launcher::Icon::Jelly},
-                          {hunter,"HUNTER","FIRE",Launcher::Icon::Target},
-                          {orbit,"ORBIT","FIRE",Launcher::Icon::Ship}};
-    Launcher system(list,&services,&scores);
-    system.begin();
-    keychain::Frame f{};
-    f.longPress=true;
-    f.accelX=.537f; f.accelY=.291f; f.accelZ=.771f;
-    f.gravityX=-f.accelY; f.gravityY=-f.accelX;
-    f.gyroReady=true; f.gyroX=45.f; f.gyroY=-62.f; f.gyroZ=23.f;
-    for (int i=0; i<=9+int(menu::probeCount)-1; ++i) {
-      f.nowMs+=1000;
-      f.longPress=i==0 || i==9;
-      f.tapReleased=i>0 && i<9;
-      f.singleTap=i>9;
-      system.update(f,d.screen);
-      if (i==1 || i==3 || i==5) continue;
-      fwrite(d.screen.pixels,1,sizeof d.screen.pixels,stdout);
-    }
-    return 0;
-  }
-
   d.hold();
-  const auto stock = d.screen;
+  d.point(0,4);
+  const auto stock=d.screen;
   services.info.batteryMv=3952;
   d.step(500);
   assert(!equal(stock,d.screen));
+  if (preview) {
+    auto capture=[&] { fwrite(d.screen.pixels,1,sizeof d.screen.pixels,stdout); };
+    capture();
+    d.tap();
+    for (int i=0;i<6;++i) { d.point(i,6); capture(); }
+    d.back(); d.point(1,4); capture();
+    d.tap(); d.point(2,3); capture();
+    d.tap(); d.point(1,4); capture();
+    d.back(); d.back(); d.point(2,4); capture();
+    d.tap(); d.point(0,3); capture();
+    d.back(); d.point(3,4); capture();
+    d.tap();
+    d.f.accelX=.537f; d.f.accelY=.291f; d.f.accelZ=.771f;
+    d.f.gyroReady=true; d.f.gyroX=45.f; d.f.gyroY=-62.f; d.f.gyroZ=23.f;
+    for (unsigned i=0;i<menu::probeCount;++i) {
+      d.point(i,menu::probeCount);
+      capture();
+      d.tap();
+      d.f.gravityX=-d.f.accelY; d.f.gravityY=-d.f.accelX;
+      d.step(500);
+      capture();
+      d.back();
+    }
+    return 0;
+  }
   services.info.batteryMv=0;
   d.step(500);
   assert(equal(stock,d.screen));
   d.tap();
-  d.tap();
-  assert(d.named("Wi-Fi") && !services.starts);
-  const auto offline = d.screen;
-  services.fail=true;
-  d.hold();
-  assert(services.starts==1 && !services.codes && !equal(offline,d.screen));
-  services.fail=false;
-  d.hold();
-  assert(services.starts==2 && services.codes==1);
-  const auto qr = d.screen;
-  d.step(1000);
-  assert(services.codes==1 && !d.screen.dirty);
-  d.tap(false);
-  assert(equal(qr,d.screen)); // No credential flash on the first half of Back.
-  d.f.singleTap=true;
-  d.step(321);
-  assert(!equal(qr,d.screen));
-  d.tap();
-  assert(equal(qr,d.screen) && services.codes==2);
   d.back();
-  assert(d.named("Wi-Fi") && !services.stops && !equal(offline,d.screen));
-  d.hold();
-  d.tap();
-  services.failStop=true;
-  d.hold();
-  assert(!equal(offline,d.screen) && services.stops==1 && d.named("Wi-Fi"));
-  services.failStop=false;
-  d.hold();
-  assert(equal(offline,d.screen) && services.stops==2 && services.starts==2);
-  d.hold();
-  assert(equal(qr,d.screen));
-  services.info.wifi=MenuServices::Wifi::Off;
-  d.step(500);
-  assert(equal(offline,d.screen)); // The QR disappears if a session expires.
-
-  d.tap();
-  assert(d.named("Diagnostics"));
-  d.hold();
-  const auto tilt = d.screen;
-  d.f.gravityX=-.4f;
-  d.step(50);
-  assert(!equal(tilt,d.screen));
-  for (unsigned i=1; i<menu::probeCount; ++i) {
+  assert(d.named("Menu"));
+  d.pick(1,4);
+  assert(d.named("Best"));
+  for (unsigned page=0;page<2;++page) {
+    d.pick(page,3);
+    assert(d.named("Scores") && scores.currentPage()==page);
     d.tap();
+    assert(scores.currentPage()==1-page);
+    d.back();
+    assert(d.named("Best"));
+  }
+  d.pick(2,3);
+  for (unsigned page=0;page<4;++page) {
+    assert(d.named("Boards"));
+    d.pick(page,4);
+    assert(d.named("Scores") && scores.currentPage()==page+2);
+    d.tap();
+    assert(scores.currentPage()==2+(page+1)%4);
+    d.back();
+  }
+  d.back(); d.back();
+  assert(d.named("Menu"));
+  checkWifi(d,services);
+  d.pick(3,4);
+  assert(d.named("Settings"));
+  for (unsigned i=0;i<menu::probeCount;++i) {
+    d.pick(i,menu::probeCount);
+    assert(d.launcher.needsGyro()==(i==menu::gyroProbe));
+    if (!i) {
+      const auto tilt=d.screen;
+      d.f.gravityX=-.4f;
+      d.step(50);
+      assert(!equal(tilt,d.screen));
+    }
+    d.back();
+    assert(!d.launcher.needsGyro() && d.named("Settings"));
   }
   d.back();
-  assert(d.named("Diagnostics"));
+  assert(d.named("Menu"));
   d.back();
   assert(d.named("SAND"));
   d.hold();
-  d.tap();
-  d.tap();
-  d.hold();
-  assert(equal(qr,d.screen));
+  d.pick(2,4);
+  d.pick(0,3);
   d.step(120001);
-  assert(d.named("SAND") && !equal(qr,d.screen));
+  assert(d.named("SAND"));
+  puts("Launcher passed: sectors, latching, navigation, Wi-Fi, records and sensors");
 }

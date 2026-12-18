@@ -6,6 +6,8 @@ A pocket-sized game platform built around a Seeed Studio XIAO ESP32-C6. Tilt it 
 
 [**Try Ink in your browser**](https://wareabouts.github.io/ESPKeychain/) · [**Make an app**](docs/apps.md) · [**Explore the wiring**](https://wareabouts.github.io/ESPKeychain/Wiring.html) · [**Download the sketch**](https://wareabouts.github.io/ESPKeychain/firmware/ESPKeychain.zip)
 
+> **Before uploading** — the default sketch now expects D1 HIGH in ON. [Rewire the slide for switched battery sensing](docs/battery.md) or set `KEYCHAIN_LEGACY_WIRING` to `1` in [PowerConfig.h](firmware/ESPKeychain/PowerConfig.h) for an original build that grounds D1.
+
 | Sand | Labyrinth | Ink |
 |:---:|:---:|:---:|
 | ![1,024 grains flowing across the OLED](firmware/Sand-preview.png) | ![Marble rolling toward a flag](firmware/Labyrinth-preview.png) | ![A tilt sketch](firmware/Ink-preview.png) |
@@ -16,7 +18,9 @@ A pocket-sized game platform built around a Seeed Studio XIAO ESP32-C6. Tilt it 
 
 ## Play
 
-Slide ON to start Sand. **Hold the button for 0.7 seconds**, then release. Pause briefly between taps to move through six apps, Best, Wi-Fi and Tests. Hold to select. Double-tap to go back.
+Slide ON to start Sand. **Hold the button for 0.7 seconds**, then release. **Tilt toward an icon and tap to select.** The four directions are Apps ↑, Best →, Wi-Fi ↓ and Settings ←. Tilt again on the next ring to pick any game, record table, Wi-Fi action or diagnostic. Lay it flat to keep the last selection. Double-tap to step back one level. From the first ring, double-tap resumes your game.
+
+To reach Orbit from Sand, hold and release, tilt up and tap Apps, then tilt toward the upper left and tap Orbit. A press locks the highlighted icon while the console waits 320 ms for a possible second tap.
 
 | Screen | Tap | Double-tap |
 |---|---|---|
@@ -26,27 +30,27 @@ Slide ON to start Sand. **Hold the button for 0.7 seconds**, then release. Pause
 | Jelly | Bounce away from the wall | Recenter the drop |
 | Hunter | Start, fire at the crosshairs or retry | Two shots during play |
 | Orbit | Start, fire, enter the next wave or retry | Two shots during play |
-| Best | Cycle through the scoreboards | Back to the tabs |
-| Apps | Highlight the next entry | Return to the paused app |
-| Tests | Cycle through live tilt, accelerometer, gyroscope, OLED patterns, power, system and radios | Back to the tabs |
+| Menu rings | Select the highlighted icon | Go up one level or resume from the main ring |
+| Scoreboard | Next table in the group | Back to the selection ring |
+| Diagnostic | Next instrument | Back to Settings |
 
-All six apps keep their place while you switch apps. Slide OFF puts the XIAO to sleep and disconnects the display and sensor supply. Wake or reset starts fresh. USB charging stays available.
+All six apps keep their place while you switch apps. Slide OFF puts the XIAO to sleep and disconnects the battery divider, screen and sensor. Wake or reset starts fresh. USB charging stays available.
 
 **[Labyrinth](firmware/Labyrinth-boards.png)** has 16 courses. The markings on the marble rotate as you roll it. The clock starts when the ball is released and resets on each attempt. In **Hunter**, take on 32 moving targets across Ridge, Tide and Moon. Each stage lasts 20 seconds. A hit scores 10, 20 or 30 by stage, with 10 extra for the center. In **Orbit**, tilt left and right through eight waves. Watch for diving enemies and finish quickly for bonus points. Both shooters fire on each short release.
 
 ### Leave your initials
 
-| Enter a record | Find it later |
+| Enter a record | Explore the rings |
 |:---:|:---:|
-| ![Arrow pointing at letters on a tilt wheel](firmware/Scores-preview.png) | ![App list and live instrument panels](firmware/Games.png) |
+| ![Arrow pointing at letters on a tilt wheel](firmware/Scores-preview.png) | ![Tilt rings for apps, records, Wi-Fi and diagnostics](firmware/Games.png) |
 
 **Tilt toward a letter and tap.** The arrow holds its position when you lay the screen flat. Pause briefly between letters. Double-tap to undo, or double-tap with no letters to return to Apps. The third confirmed letter saves the record. Tap to return to the game.
 
-**Best** keeps the top five positive scores for each shooter and the fastest successful attempt on each Labyrinth board. Hold to open, then tap to page through the tables. Names and records are stored locally in flash and survive sleep and reset. Erasing all flash removes them. A failed write keeps the entry on screen for another attempt.
+**Best** keeps the top five positive scores for each shooter and the fastest successful attempt on each Labyrinth board. Tilt to choose a game. For Labyrinth, choose a group of four boards. Names and records are stored locally in flash and survive sleep and reset. Erasing all flash removes them. A failed write keeps the entry on screen for another attempt.
 
 ### Connections
 
-**Local Wi-Fi** starts only when you hold on Wi-Fi. Scan the code to join from one phone, or tap to see the network, password and IP. Hold on that details screen to stop. The access point shuts down on sleep or after ten minutes without a client. It provides a local network for future games, with no internet, game server or firmware upload service. Bluetooth LE and Matter are unused.
+**Local Wi-Fi** starts only when you select **Wi-Fi → Join**. Scan the code to join from one phone, or tap to see the network, password and IP. Choose **Wi-Fi → Stop** or hold on the details screen to stop. The access point shuts down on sleep or after ten minutes without a client. It provides a local network for future games, with no internet, game server or firmware upload service. Bluetooth LE and Matter are unused.
 
 ## Make something
 
@@ -66,18 +70,18 @@ Try the bundled [Ink](firmware/ESPKeychain/Ink.h), a tiny tilt sketchbook. Tap t
 | 1 | Protected 1S 3.7 V LiPo | Prototype size LP502030, 250 mAh. Check 4.2 V charge, charge current and radio peak load |
 | 1 set | Insulated hookup wire, flexible leads, insulation, spacers and strain relief | Use a USB-C data cable for uploads |
 | Optional | [Printed case](case/README.md), four M2 × 10 mm screws and keyring | First-fit design. Check the actual stack before printing |
-| Optional | Two 200 kΩ 1% resistors and a 100 nF ceramic capacitor | [Battery voltage on D0](docs/battery.md). [See the pads and circuit](https://wareabouts.github.io/ESPKeychain/Wiring.html#battery). Stock wiring shows N/A |
+| 1 set | Two 200 kΩ 1% resistors, one 1 kΩ resistor, one 100 nF ceramic capacitor and an insulated support | [Switched meter on D0 and rail discharge for D1](docs/battery.md). [Inspect in 3D](https://wareabouts.github.io/ESPKeychain/Wiring.html#battery) |
 
 ## Build the OLED version
 
 [![Assembled rear and separated layers from the wiring study](docs/images/stack.png)](https://wareabouts.github.io/ESPKeychain/Wiring.html)
 
-*Rear views from the wiring model. The right view separates the layers to show the shared display and sensor posts. The battery sits over an insulating divider.*
+*Rear views from the wiring model. The four parts below the switch make up the sensing and discharge circuit. The right view shows the shared display and sensor posts. The battery sits over an insulating divider.*
 
 1. Read the [wiring and pack checks](docs/hardware.md). Start on USB with the pack isolated. Leave EN free. Keep USB-C, BOOT and RESET reachable.
-2. Wire D4 to SDA, D5 to SCL, D8 to the button and D1 to the switch’s wake pole. Follow the [rear wiring diagram](docs/images/wiring.svg) for both power rails and the two switch poles.
+2. Wire D4 to SDA, D5 to SCL, D8 to the button and D1 to the switched module supply. Verify [the meter midpoint](docs/battery.md#first-upload-and-meter-checks) before connecting D0. Follow the [rear wiring diagram](docs/images/wiring.svg) for both power rails and the two switch poles.
 3. Open [ESPKeychain.ino](firmware/ESPKeychain/ESPKeychain.ino) with the whole sketch folder in Arduino IDE. Select **esp32 by Espressif Systems 3.3.12 → XIAO_ESP32C6**, USB CDC On Boot enabled and the default 4 MB partition layout. Slide ON, select the USB port and upload. No extra Arduino libraries are needed.
-4. Try **Tests → Live tilt** before closing the case. [Recover a blank screen or missing USB port](docs/hardware.md#troubleshooting).
+4. Try **Settings → Live tilt** and **Settings → Power** before closing the case. [Recover a blank screen or missing USB port](docs/hardware.md#troubleshooting).
 
 [3D wiring](https://wareabouts.github.io/ESPKeychain/Wiring.html) · [Full-size fit sheet](https://wareabouts.github.io/ESPKeychain/Fit-check.html) · [Case preview](https://wareabouts.github.io/ESPKeychain/case/Preview.html) · [Printable parts](case/print) · [Test methods](firmware/Benchmarks.md) · [Dependency audit](DEPENDENCY-AUDIT.md)
 

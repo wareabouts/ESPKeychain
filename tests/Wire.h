@@ -13,13 +13,20 @@ struct FakeWire {
   uint8_t ram[2048] = {};
   uint8_t oled = 0x3c, mpu = 0x68, id = 0x68, target = 0;
   std::vector<uint8_t> tx, rx;
+  int16_t ax = 4096, ay = -8192;
+
+  void tilt(float x, float y) {
+    assert(x >= -1 && x <= 1 && y >= -1 && y <= 1);
+    ax = int16_t(-y * 16384);
+    ay = int16_t(-x * 16384);
+  }
 
   size_t setBufferSize(size_t n) {
     assert(!running);
     return capacity = n;
   }
   bool begin(int sda, int scl, uint32_t hz) {
-    assert(!running && board.isolated && !board.holds && digitalRead(D1) == LOW);
+    assert(!running && board.isolated && !board.holds && digitalRead(D1) == slideOn);
     assert(sda == D4 && scl == D5 && hz == 400000);
     ++starts;
     board.isolated = false;
@@ -34,7 +41,7 @@ struct FakeWire {
     return true;
   }
   void beginTransmission(uint8_t addr) {
-    assert(running && !pending && digitalRead(D1) == LOW);
+    assert(running && !pending && digitalRead(D1) == slideOn);
     tx.clear();
     target = addr;
   }
@@ -71,7 +78,7 @@ struct FakeWire {
       assert(column + tx.size() - offset <= 128);
       dataBytes += int(tx.size() - offset);
       if (cutAfter && --cutAfter == 0) {
-        board.slide(HIGH);  // The rail vanishes inside this transfer.
+        board.slide(slideOff);  // The rail vanishes inside this transfer.
         return 2;
       }
       while (offset < tx.size()) ram[128 * page + column++] = tx[offset++];
@@ -89,7 +96,8 @@ struct FakeWire {
     } else {
       assert(tx[0] == 0x3b);
       ++tiltReads;
-      rx = {0x10, 0, 0xe0, 0, 0x35, 0};  // X +0.25 g, Y -0.5 g
+      rx = {uint8_t(uint16_t(ax)>>8), uint8_t(ax),
+            uint8_t(uint16_t(ay)>>8), uint8_t(ay), 0x35, 0};
     }
     assert(length == rx.size());
     return rx.size();

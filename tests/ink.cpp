@@ -56,11 +56,13 @@ int main(int argc, char**) {
   launcher.update(f,screen);
   f = {};
   launcher.update(f,screen);
-  f.tapReleased = true;
+  f.singleTap = true;
+  launcher.update(f,screen);  // Flat defaults to Apps.
+  f.singleTap = false;
+  f.gravityX=-.6f;
+  f.gravityY=.35f;
   launcher.update(f,screen);
-  launcher.update(f,screen);
-  f = {};
-  f.longPress = true;
+  f.singleTap=true;
   launcher.update(f,screen);
   assert(!strcmp(launcher.name(),"INK"));
   puts("Ink passed: 3rd app registration, drawing, pen, clear and redraw");

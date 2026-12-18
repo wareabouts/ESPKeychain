@@ -52,13 +52,22 @@ with tempfile.TemporaryDirectory() as tmp:
             sources += [SKETCH / source for source in ('Keychain.cpp', 'Devices.cpp', 'Hotspot.cpp', 'ESPKeychain.ino')]
         if name == 'hotspot':
             sources.append(SKETCH / 'Hotspot.cpp')
-        subprocess.run([os.environ.get('CXX', 'c++'), '-std=c++17', '-O2', '-Wall', '-Wextra',
-                        '-Werror', '-I', TESTS, '-I', SKETCH, '-x', 'c++', *sources, '-o', exe],
-                       check=True)
+        compiler = [os.environ.get('CXX', 'c++'), '-std=c++17', '-O2', '-Wall', '-Wextra',
+                    '-Werror', '-I', TESTS, '-I', SKETCH, '-x', 'c++']
+        if name in ('runtime', 'console'):
+            # Exercise the original, active-low D1 wiring alongside the current
+            # active-high switch. Check both legacy ADC options in isolation.
+            variants = [['-DKEYCHAIN_LEGACY_WIRING=1']]
+            if name == 'console':
+                variants.append(['-DKEYCHAIN_LEGACY_WIRING=1', '-DKEYCHAIN_BATTERY_DIVIDER=1'])
+            for flags in variants:
+                subprocess.run([*compiler, *flags, *sources, '-o', exe], check=True)
+                subprocess.run([exe], check=True)
+        subprocess.run([*compiler, *sources, '-o', exe], check=True)
         if name == 'launcher':
             subprocess.run([exe, '--check'], check=True)
             if '--preview' in sys.argv[1:]:
-                make_preview(subprocess.check_output([exe]), 'Games.png', 1800)
+                make_preview(subprocess.check_output([exe]), 'Games.png', 1050)
             continue
         subprocess.run([exe], check=True)
         if name == 'sand' and '--preview' in sys.argv[1:]:

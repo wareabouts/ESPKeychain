@@ -12,3 +12,13 @@ inline int rtc_gpio_pulldown_dis(int pin) {
   board.pulldownDisabled = true;
   return ESP_OK;
 }
+inline int rtc_gpio_pullup_dis(int pin) {
+  assert(pin == D1);
+  board.pullupDisabled = true;
+  return ESP_OK;
+}
+inline int rtc_gpio_pulldown_en(int pin) {
+  assert(pin == D1);
+  board.pulldown = true;
+  return ESP_OK;
+}

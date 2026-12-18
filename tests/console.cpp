@@ -1,8 +1,11 @@
-#define KEYCHAIN_BATTERY_DIVIDER 1
 #include "Console.h"
 #include <cstdio>
 
-namespace keychain { bool powered() { return board.level[D1] == LOW; } }
+namespace keychain {
+uint32_t changed;
+uint32_t powerChangedMs() { return changed; }
+bool powered() { return board.level[D1] == slideOn; }
+}
 namespace hotspot {
 bool on = false, fails = false;
 unsigned stations = 0;
@@ -20,21 +23,27 @@ int main() {
   using W = MenuServices::Wifi;
   Console c;
   board.now = UINT32_MAX-2048;
+  board.level[D1] = slideOn;
+  keychain::changed = board.now - 99;
   adcReading = 1850;
+  assert(!c.status().batteryMv && !adcReads);
+  ++board.now;
+  constexpr unsigned samples = KEYCHAIN_BATTERY_DIVIDER ? 16 : 0;
   auto s = c.status();
-  assert(s.wifi == W::Off && !*s.password && s.batteryMv == 3700 && adcReads == 16);
+  assert(s.wifi == W::Off && !*s.password && adcReads == samples);
+  assert(s.batteryMv == (samples ? 3700 : 0));
   adcReading = 0;
-  assert(c.status().batteryMv == 3700 && adcReads == 16);
+  assert(c.status().batteryMv == s.batteryMv && adcReads == samples);
   c.setWifi(true);
   assert(c.status().wifi == W::Ready && *c.status().password);
   board.now += 5000;
   c.poll();
-  assert(!c.status().batteryMv && adcReads == 32);
+  assert(!c.status().batteryMv && adcReads == 2*samples);
   adcReading = 2100;
   hotspot::stations = 1;
   board.now += 600000;
   c.poll();
-  assert(c.status().clients == 1 && c.status().batteryMv == 4200);
+  assert(c.status().clients == 1 && c.status().batteryMv == (samples ? 4200 : 0));
   hotspot::stations = 0;
   board.now += 599000;
   c.poll();
@@ -55,9 +64,12 @@ int main() {
   c.poll();
   assert(!hotspot::on && c.status().wifi == W::Off);
   c.setWifi(true);
-  board.level[D1] = HIGH;
+  board.level[D1] = slideOff;
+  const unsigned before = adcReads;
   c.poll();
   c.setWifi(true);
   assert(!hotspot::on && c.status().wifi == W::Off);
+  assert(!c.status().batteryMv && adcReads == before);
+  if (!samples) assert(!adcReads);
   puts("Console passed: ADC scaling and cache, rollover, timeout, guests, retry, slide");
 }

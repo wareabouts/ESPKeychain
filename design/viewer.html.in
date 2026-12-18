@@ -96,6 +96,7 @@ aside{padding:20px;display:flex;flex-direction:column}
 @media print{#battery{break-inside:avoid}.divider svg{max-width:470px}.divider button,.meter input{display:none}}
 .warning{margin-top:auto;border-radius:10px;background:#fcf1df;color:#71400c;padding:12px 14px;font-size:13px;line-height:1.4}
 .warning b{display:block;margin-bottom:4px}
+.warning code{overflow-wrap:anywhere}
 .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin:28px 2px 22px}
 .steps section{border-top:1px solid #cad6d5;padding:14px 0 0}
 .steps .eyebrow{margin-bottom:7px}
@@ -183,6 +184,7 @@ footer{padding:15px 0 0;border-top:1px solid var(--line);font-size:13px;justify-
    <div class="buttons" id="views">
     <button data-view="3d" aria-pressed="true">3D</button><button data-view="rear" aria-pressed="false">Rear</button><button data-view="side" aria-pressed="false">Side</button><button data-view="front" aria-pressed="false">Front</button>
     <button id="xray" aria-pressed="false"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m1 10 4-5h10l4 5-4 5H5z"/><circle cx="10" cy="10" r="3"/></svg>Hidden wires</button>
+    <button id="slideControl" aria-pressed="true" aria-label="Slide switch ON" title="Preview the other switch position">Slide ON</button>
     <div class="camera" role="group" aria-label="3D view controls">
      <button id="pan" aria-pressed="false" title="Toggle pan mode (P)"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 1v16M1 9h16M6 4l3-3 3 3M6 14l3 3 3-3M4 6L1 9l3 3M14 6l3 3-3 3"/></svg>Pan</button>
      <button class="step" id="zoomOut" aria-label="Zoom out" title="Zoom out (−)">−</button>
@@ -191,7 +193,7 @@ footer{padding:15px 0 0;border-top:1px solid var(--line);font-size:13px;justify-
      <button id="fit" title="Center the whole assembly in this view (0)"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2 6V2h4M12 2h4v4M16 12v4h-4M6 16H2v-4"/><rect x="6" y="6" width="6" height="6" rx="1"/></svg>Fit</button>
     </div>
    </div>
-   <div class="figure"><canvas id="model" tabindex="0" role="img" aria-describedby="cameraHelp keyboardHelp" aria-label="Rear assembly with D1 sleep switch, shared OLED and GY-521 header and battery below the XIAO. Select USB access to locate the recovery buttons above and below the USB-C socket."></canvas>
+   <div class="figure"><canvas id="model" tabindex="0" role="img" aria-describedby="cameraHelp keyboardHelp" aria-label="Rear assembly with switched sensing on D0, active-high wake on D1, shared OLED and GY-521 header and battery below the XIAO. Select USB access to locate the recovery buttons above and below the USB-C socket."></canvas>
    <div id="outside" role="status" hidden>The assembly is outside this view. Choose <b>Fit</b> to bring it back.</div>
    <div id="fail" role="status">
     <h3 id="modelStatus">Opening the 3D assembly…</h3>
@@ -212,75 +214,69 @@ footer{padding:15px 0 0;border-top:1px solid var(--line);font-size:13px;justify-
   <div class="row"><h2>Wiring map</h2><small>Pins read from rear</small></div>
   <div id="circuits"></div>
   <div id="detail" aria-live="polite"></div>
-  <div class="warning"><b>USB only for the first test</b>Check pack protection, polarity and 4.2 V / 120 mA compatibility before hardwiring. Keep battery current off the slide contacts. OFF still permits charging and draws some current. Unplug USB and isolate the pack for any rework.</div>
+  <div class="warning"><b>Rewire before using the new firmware</b>Unplug USB and isolate the pack before rework. D1 now wakes HIGH. For the old switch only, set <code>KEYCHAIN_LEGACY_WIRING</code> to 1 in PowerConfig.h. Use 0 for this drawing. <a href="Wiring.html#battery">See all changes ↓</a></div>
  </aside>
 </div>
 <section id="battery" aria-labelledby="batteryTitle">
  <div class="divider">
-  <div class="row"><span class="eyebrow">V1 / Optional battery sensing</span><button id="showPads" hidden>Locate the three pads in 3D ↑</button></div>
-  <svg viewBox="0 0 544 288" role="img" aria-labelledby="senseTitle senseDesc">
-   <title id="senseTitle">Battery voltage divider for the XIAO ESP32-C6</title>
-   <desc id="senseDesc">Rear assembly, USB-C on the right. The underside BAT+ pad near D5 feeds R1. Connect the far end of R1 to D0, the upper right pad, after testing. R2 and C1 each connect this junction to GND, the second pad from the right on the bottom edge.</desc>
-   <rect x="14" y="52" width="236" height="206" rx="16" fill="#193b3e"/>
-   <path d="M52 68h169M52 242h169" stroke="#e2c587" stroke-width="14" stroke-linecap="round" stroke-dasharray="0.01 28.14"/>
-   <path d="M52 68h169M52 242h169" stroke="#193b3e" stroke-width="7" stroke-linecap="round" stroke-dasharray="0.01 28.14"/>
-   <path d="M58 110h99v92H58z" stroke="#829e9b" fill="#264a4e" stroke-dasharray="4 3"/>
-   <rect x="182" y="107" width="94" height="96" rx="8" fill="#c6d8d4" stroke="#829e9b"/>
-   <text x="202" y="161">USB-C</text>
-   <g fill="#ebfffb" text-anchor="middle">
-    <text x="80" y="96">D5</text><text x="221" y="96">D0</text>
-    <text x="193" y="227">GND</text><text x="114" y="148">BAT+</text>
-    <text x="108" y="178" font-size="14" fill="#b2dbd2">underside</text>
-   </g>
-   <text x="22" y="280" font-size="14">Rear · XIAO ESP32-C6</text>
-   <g fill="none" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
-    <path d="M71 142H33V30H345V56" stroke="#d83042"/>
-    <path d="M221 68H298V136H460V182M345 108V164" stroke="#00786b"/>
-    <path d="M193 242H460V196M345 216V263M329 263H361M335 270H355M341 277H349" stroke="#424b62"/>
-    <g stroke="#193b3e" stroke-width="3" fill="white">
-     <rect x="335" y="56" width="20" height="52" rx="2"/>
-     <rect x="335" y="164" width="20" height="52" rx="2"/>
-     <path d="M444 182H476M444 196H476"/>
+  <div class="row"><span class="eyebrow">MSS-22D18G2 · both poles move together</span><button id="showPads" hidden>Trace in 3D ↑</button></div>
+  <div class="row"><div class="flex" role="group" aria-label="Simulated slide position"><button id="off" aria-pressed="false">OFF</button><button id="on" aria-pressed="true">ON</button></div><small>Pack stays on BAT± for charging</small></div>
+  <svg viewBox="0 0 544 356" role="img" aria-labelledby="senseTitle senseDesc">
+   <title id="senseTitle">Switched battery sensing and active-high wake</title>
+   <desc id="senseDesc">Pole A connects BAT+ through R1 to D0 in ON. A OFF is open. R2 and C1 connect from D0 to ground. Pole B switches D1 and both module supplies to 3.3 V in ON or to ground through R3 in OFF.</desc>
+   <g stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#b82a42"><path d="M30 68H94m62 0H216"/><circle cx="30" cy="68" r="5" fill="white"/><rect x="94" y="59" width="62" height="18" fill="white"/></g>
+    <g stroke="#00786b"><path id="throwA" d="M292 68L216 68"/><path d="M292 68H507M347 68V102m0 52V184M448 68V125m-17 0h34m-34 10h34m-17 0v49"/>
+     <rect x="338" y="102" width="18" height="52" fill="white"/>
+     <circle cx="216" cy="68" r="5" fill="white"/><circle cx="216" cy="121" r="5" fill="white"/><circle cx="292" cy="68" r="5" fill="white"/>
+     <circle cx="347" cy="68" r="4" fill="#00786b"/><circle cx="448" cy="68" r="4" fill="#00786b"/><circle cx="507" cy="68" r="5" fill="white"/>
     </g>
-    <g stroke="white" stroke-width="2.5">
-     <circle cx="71" cy="142" r="7" fill="#d83042"/>
-     <circle cx="221" cy="68" r="8" fill="#00786b"/>
-     <circle cx="193" cy="242" r="8" fill="#424b62"/>
+    <path d="M347 184H448m-50 0v10m-12 0h24m-19 6h14m-10 6h6" stroke="#38465c"/>
+    <g stroke="#c25226"><path d="M30 263H216"/><circle cx="30" cy="263" r="5" fill="white"/><path id="throwB" d="M292 263L216 263"/>
+     <path d="M292 263H507M347 263V317H507"/><circle cx="216" cy="263" r="5" fill="white"/><circle cx="292" cy="263" r="5" fill="white"/><circle cx="347" cy="263" r="4" fill="#c25226"/>
+     <circle cx="507" cy="263" r="5" fill="white"/><circle cx="507" cy="317" r="5" fill="white"/>
     </g>
+    <g stroke="#5966bc"><path d="M30 317H94m62 0H216"/><rect x="94" y="308" width="62" height="18" fill="white"/><circle cx="216" cy="317" r="5" fill="white"/></g>
+    <path d="M30 317v10m-12 0h24m-19 6h14m-10 6h6" stroke="#38465c"/>
    </g>
-   <circle cx="345" cy="136" r="6" fill="#00786b"/><circle cx="345" cy="242" r="6" fill="#424b62"/>
-   <text id="batIn" x="168" y="21" text-anchor="middle" fill="#af2535">BAT+ · 3.70 V</text>
-   <text x="371" y="87">R1 · 200 kΩ</text>
-   <text id="batMid" x="366" y="125" fill="#006357">D0 / A0 · 1.85 V</text>
-   <text x="369" y="185">R2</text><text x="369" y="205">200 kΩ</text>
-   <text x="484" y="185">C1</text><text x="484" y="205">100 nF</text>
+   <text id="batIn" x="20" y="30" fill="#a81f34">BAT+ · 3.70 V</text><text x="125" y="97" text-anchor="middle">R1 · 200 kΩ</text>
+   <text x="216" y="48" text-anchor="middle">A ON</text><text x="292" y="48" text-anchor="middle">A COM</text>
+   <text x="200" y="127" text-anchor="end">A OFF · open</text><text id="batMid" x="518" y="48" text-anchor="end" fill="#006357">D0 / A0 · 1.85 V</text>
+   <g text-anchor="end"><text x="326" y="124">R2</text><text x="326" y="145">200 kΩ</text></g>
+   <text x="476" y="124">C1</text><text x="476" y="145">100 nF</text><text x="423" y="204">GND</text>
+   <path d="M18 221H526" stroke="#99b5b0" stroke-dasharray="4 4"/>
+   <text x="20" y="248">3V3</text><text x="216" y="248" text-anchor="middle">B ON</text><text x="292" y="248" text-anchor="middle">B COM</text>
+   <text x="216" y="301" text-anchor="middle">B OFF</text><text x="125" y="301" text-anchor="middle">R3 · 1 kΩ</text><text x="49" y="342">GND</text>
+   <text x="518" y="248" text-anchor="end" id="d1State">D1 · HIGH</text><text x="518" y="301" text-anchor="end">Both VCC pins</text>
   </svg>
   <div class="meter">
    <label>Example pack <input type="range" id="packVolts" min="300" max="420" step="2" value="370" aria-valuetext="3.70 volts"><output id="batValue" for="packVolts">3.70 V</output></label>
-   <p id="batTest" aria-live="polite">Expect 1.85 V at the junction. The divider adds 9.3 µA even in sleep.</p>
+   <p id="batTest" aria-live="polite">ON · Expect 1.85 V at D0. The divider draws about 9.3 µA.</p>
   </div>
  </div>
  <div class="sensing">
-  <h2 id="batteryTitle">See pack voltage in Apps</h2>
-  <p>Add two <b>200 kΩ, 1%</b> resistors and one <b>100 nF ceramic</b> capacitor. Charging and the slide switch stay as wired.</p>
-  <div class="warning"><b>Never connect BAT+ directly to D0.</b>Unplug USB and isolate the pack before soldering. OFF leaves BAT+ live. If you can’t safely isolate a hardwired cell, leave the circuit out.</div>
+  <h2 id="batteryTitle">Switched battery sensing</h2>
+  <p>Leave the pack directly on BAT±. The slide now disconnects the divider in OFF, and D1 reads the switched supply. The XIAO can still charge in either position.</p>
+  <p><b>First upload after rewiring</b> · The old sketch can sleep in ON. With the pack isolated and USB connected, slide ON, hold BOOT, tap RESET, then release BOOT. <a href="https://github.com/wareabouts/ESPKeychain/blob/main/docs/battery.md#first-upload-and-meter-checks">See the USB and meter checks ↗</a></p>
   <ol>
-   <li><b>Build the divider.</b> On an insulated support clear of the pouch, wire R1 from board BAT+ to the junction. Wire R2 and C1 in parallel from that junction to GND. Leave D0 disconnected.</li>
-   <li><b>Measure first.</b> Check values and shorts unpowered. With the pack connected, meter the junction to GND. Expect half the pack voltage. If different, isolate power and recheck both resistors and ground.</li>
-   <li><b>Connect D0.</b> Isolate power again. Solder the tested junction to D0. Confirm the pads against your board’s markings.</li>
-   <li><b>Enable the reading.</b> Set <code>KEYCHAIN_BATTERY_DIVIDER</code> to <code>1</code> in <b>Console.h</b> and upload. Compare <b>Tests → Power</b> to the meter off USB. Keep <code>0</code> for stock wiring. Apps then shows N/A.</li>
+   <li><b>Isolate USB and the pack.</b> Meter both rows for continuity in each position. The model uses A nearest the display, B nearest the back. Confirm your switch before wiring.</li>
+   <li><b>Remove the old links.</b> Undo D1 → A common and A ON → GND. Remove any permanent BAT+ divider feed. Keep the D8 button return grounded.</li>
+   <li><b>Wire A.</b> Connect board BAT+ through R1 to A ON. Leave A OFF open. Connect R2 and C1 in parallel from A common to GND. Use two 200 kΩ, 1% resistors and a 100 nF ceramic. Leave D0 loose for testing.</li>
+   <li><b>Swap the B leads.</b> Move 3V3 to B ON. Join both VCC pins and D1 to B common. Connect B OFF to GND <b>through R3 (1 kΩ)</b>. Keep EN free.</li>
+   <li><b>Test first.</b> Check for shorts. With USB only, verify D1 and VCC read ~3.3 V in ON and near zero in OFF. With the pack alone, meter A common to GND. Expect half the pack voltage in ON and near zero in OFF. If wrong, isolate power and recheck the lugs and resistor values.</li>
+   <li><b>Finish with power isolated.</b> Connect A common to D0. With the matching firmware, compare <b>Settings → Power</b> to a meter off USB. Keep the insulated support and wires clear of the pouch.</li>
   </ol>
-  <div class="flex"><a href="docs/battery.md">Full instructions ↗</a><a href="https://wiki.seeedstudio.com/xiao_esp32c6_getting_started/#reading-battery-voltage">Seeed pin guide ↗</a><a href="https://docs.espressif.com/projects/esp-idf/en/v5.5.5/esp32c6/api-reference/peripherals/adc_calibration.html#minimize-noise">ADC filtering ↗</a></div>
+  <div class="flex"><a href="docs/battery.md">Build instructions ↗</a><a href="https://wiki.seeedstudio.com/xiao_esp32c6_getting_started/#reading-battery-voltage">Seeed pin guide ↗</a><a href="https://docs.espressif.com/projects/esp-idf/en/v5.5.5/esp32c6/api-reference/peripherals/adc_calibration.html#minimize-noise">ADC filtering ↗</a></div>
  </div>
 </section>
-<section class="switch" aria-label="Two-pole slide switch">
- <div><h2>Charging in both positions</h2><div class="flex"><button id="off" aria-pressed="true">OFF</button><button id="on" aria-pressed="false">ON</button><small>MSS-22D18G2</small></div></div>
- <div aria-live="polite"><small>Pole A · Common to D1 / GPIO1</small><strong id="as">Open · D1 reads HIGH</strong><p id="an">Firmware requests deep sleep. The USB data port disappears during sleep.</p></div>
- <div aria-live="polite"><small>Pole B · Common to 3V3</small><strong id="bs">Open · VCC disconnected</strong><p id="bn">The screen and sensor lose power immediately. The battery stays connected.</p></div>
+<section class="switch" aria-label="Simulated switch behavior">
+ <div><h2>Charging in both positions</h2><small>Predicted behavior · no live readings</small></div>
+ <div aria-live="polite"><small>Pole A · Common to D0 / A0</small><strong id="as">ON · Divider connected</strong><p id="an">D0 sees half the battery voltage. Allow the filter to settle.</p></div>
+ <div aria-live="polite"><small>Pole B · Common to D1 and both VCC pins</small><strong id="bs">3V3 → VCC · D1 HIGH</strong><p id="bn">The XIAO wakes and the modules receive power. Keep ON for USB uploads.</p></div>
 </section>
 <section class="upload" aria-label="USB programming">
- <div class="firmware"><a href="firmware/Games.png"><img src="data:image/png;base64,/*GAMES*/" width="104" height="104" alt="Apps menu with Sand, Labyrinth, Wi-Fi and Tests"></a>
-  <div><div class="eyebrow">Apps / Hold D8</div><h3>Hold for 0.7 seconds, then release</h3><p>Tap to browse apps, records, Wi-Fi and Tests. Hold to select or double-tap to go back. Wi-Fi shows a hotspot QR code. Tests opens sensor and system diagnostics.</p><p><a href="firmware/Benchmarks.html">Explore the hardware benchmarks →</a></p></div>
+ <div class="firmware"><a href="firmware/Games.png"><img src="data:image/png;base64,/*GAMES*/" width="104" height="104" alt="Tilt menu with Apps, Best, Wi-Fi and Settings"></a>
+  <div><div class="eyebrow">Apps / Hold D8</div><h3>Hold for 0.7 seconds, then release</h3><p>Tilt toward Apps, Best, Wi-Fi or Settings. Tap to select. Double-tap to go up a level. Open Settings for sensor and power diagnostics.</p><p><a href="firmware/Benchmarks.html">Explore the hardware benchmarks →</a></p></div>
  </div>
  <div class="firmware"><a href="firmware/Labyrinth-preview.png"><img src="data:image/png;base64,/*MAZE*/" width="104" height="104" alt="Labyrinth preview with scripted tilt"></a>
   <div><div class="eyebrow">Game 2 / Labyrinth</div><h3>Roll to the flag</h3><p>Steer around the holes on 16 boards. Tap during play for slow, precise control. Double-tap to retry the board.</p><p><a href="firmware/Labyrinth-boards.png">Preview the boards →</a></p></div>
@@ -289,7 +285,7 @@ footer{padding:15px 0 0;border-top:1px solid var(--line);font-size:13px;justify-
   <div><div class="eyebrow">Default game / Sand</div><h3>Tilt to pour the sand</h3><p>Tap D8 once to scatter. Double-tap to turn the screen off or on. Sand keeps running in the dark.</p><p><a href="firmware/ESPKeychain.zip" download>Download the Arduino sketch ↓</a></p></div>
  </div>
  <div><div class="eyebrow">USB-C / Normal update</div><h3>Slide ON and upload</h3><p>Unzip and open <b>ESPKeychain.ino</b> in its folder. Connect a data cable, select <b>XIAO_ESP32C6</b> and the port, then upload. Leave ON until verification finishes. EN stays unwired.</p></div>
- <div><div class="eyebrow">First test / USB only</div><h3>Check the switch before adding the battery</h3><p>For a test without the OLED or sensor, replace the launcher declaration with <code>SleepCheck game;</code> and upload. The LED should blink in ON and stop in OFF. Restore the launcher when the modules are ready.</p><p><a href="Wiring.html#battery">Optional battery sensing on D0 →</a></p></div>
+ <div><div class="eyebrow">First test / USB only</div><h3>Check the switch before adding the battery</h3><p>For a test without the OLED or sensor, replace the launcher declaration with <code>SleepCheck game;</code> and upload. The LED should blink in ON and stop in OFF. Restore the launcher when the modules are ready.</p><p><a href="Wiring.html#battery">Switched battery sensing on D0 →</a></p></div>
  <div><div class="eyebrow">Recovery / No USB port</div><h3>Keep both onboard buttons reachable</h3><p>With USB connected and the slide ON, hold <b>BOOT (B)</b>, tap <b>RESET (R)</b>, then release B. Select the new port and upload. Tap R with B released to run. Check both buttons with the cable seated.</p></div>
  <details><summary>Blank screen or flashing user LED?</summary>
   <p><b>Blank during play?</b> Leave the slide ON and double-tap D8 to restore the screen. If the panel was off, your current game returns. Switching the slide OFF and ON starts a new game.</p>
@@ -301,8 +297,8 @@ footer{padding:15px 0 0;border-top:1px solid var(--line);font-size:13px;justify-
 </section>
 <div class="steps">
  <section><div class="eyebrow">01 / Register</div><h3>Try the OLED pins as a jig</h3><p>Face the glass down on a soft surface. Slide the GY-521’s VCC, GND, SCL and SDA holes over the matching posts, chips inward. Use spacers to clear all components. If the pins bind, use four short links instead.</p></section>
- <section><div class="eyebrow">02 / Route</div><h3>Wire the underside first</h3><p>With power removed, prepare BAT± pigtails. Route D1 beneath the XIAO to pole A’s middle lug. Use the button’s ground lug for A ON. Leave both OFF lugs isolated. Confirm both poles close together with a meter before soldering.</p></section>
- <section><div class="eyebrow">03 / Check</div><h3>Test before enclosing</h3><p>Check for shorts. Use USB alone. Flash with the slide ON. In OFF check D1 stays high and module VCC falls near zero. Slide ON to wake, confirm the USB port returns and upload a second time. Check clearance for the plug and both buttons.</p></section>
+ <section><div class="eyebrow">02 / Route</div><h3>Wire the underside first</h3><p>With power removed, prepare the BAT± leads and route the D0 wire under the XIAO. The 8 × 5 mm support with four 0603 parts is an example. Secure and insulate it. Check real wire, solder and case clearances before connecting power.</p></section>
+ <section><div class="eyebrow">03 / Check</div><h3>Test before enclosing</h3><p>Check pack protection, polarity and 4.2 V / 120 mA compatibility. Test on USB alone first. Upload with the slide ON after rewiring. In OFF check D1 and module VCC both fall near zero. If either stays high, isolate power and check R3, B common and any unswitched bus pull-ups. Slide ON to wake, confirm the USB port returns and upload a second time. Check clearance for the plug and both buttons.</p></section>
 </div>
 <footer><span>Estimated fit · Wire paths omit slack · Verify DPDT terminals and underside pads on your parts</span><a href="docs/hardware.md">Build notes &amp; references ↗</a></footer>
 </div>
@@ -317,16 +313,16 @@ footer{padding:15px 0 0;border-top:1px solid var(--line);font-size:13px;justify-
     <button data-trace="all" aria-pressed="true">All circuits</button>
     <button data-trace="spi" aria-pressed="false">SPI display</button>
     <button data-trace="imu" aria-pressed="false">I²C tilt</button>
-    <button data-trace="key" aria-pressed="false">Controls</button>
+    <button data-trace="key" aria-pressed="false">Button</button>
     <button data-trace="power" aria-pressed="false">Power</button>
-    <button data-trace="cell" aria-pressed="false" hidden>BAT ±</button>
+    <button data-trace="cell" aria-pressed="false" hidden>Battery + D0</button>
    </div>
    <div id="tftModel"></div>
    <small class="tftScroll">Scroll the diagram sideways to see all terminals.</small>
    <div class="tftSketch" tabindex="0" aria-label="Wiring schematic, scroll horizontally on small screens">
     <svg viewBox="0 0 760 478" role="img" aria-labelledby="tftTitle tftDesc">
      <title id="tftTitle">V2 connection diagram with the slide in ON</title>
-     <desc id="tftDesc">This is a schematic. The display connections are listed in the table. GY-521 SCL runs to D5, SDA to D4. Both modules connect to switched 3.3 volts and common ground. The button connects D8 to ground. Pole A grounds D1 in ON. Pole B connects 3V3 to both loads in ON.</desc>
+     <desc id="tftDesc">This is a schematic. The display connections are listed in the table. GY-521 SCL runs to D5, SDA to D4. Both modules connect to switched 3.3 volts and common ground. The button connects D8 to ground. Pole B connects D1 and both loads to 3V3 in ON, and to ground through a 1 kΩ resistor in OFF. Pole A switches the D0 divider as in V1.</desc>
      <rect class="chip" x="264" y="24" width="232" height="430" rx="18"/>
      <g text-anchor="middle">
       <g fill="#c6dbd7"><rect x="344" y="12" width="72" height="18" rx="6"/><rect x="349" y="16" width="62" height="9" rx="3" fill="#436661"/></g>
@@ -335,7 +331,7 @@ footer{padding:15px 0 0;border-top:1px solid var(--line);font-size:13px;justify-
       <path d="M404 95h56v54h-56z" fill="#24484c"/><circle cx="412" cy="103" r="3" fill="#81b09e"/>
       <text x="432" y="130" font-size="21" class="high">C6</text>
      </g>
-     <g class="label"><text x="280" y="158">D0 reserved</text><text x="280" y="184">USB-C stays free</text><path d="M280 196H480" stroke="#52807c"/></g>
+     <g class="label"><text x="280" y="158">D0 · A common</text><text x="280" y="184">USB-C stays free</text><path d="M280 196H480" stroke="#52807c"/></g>
      <rect class="part" x="16" y="24" width="170" height="156" rx="15"/>
      <text x="32" y="54" font-size="18">GY-521</text><text x="150" y="54" text-anchor="middle" fill="#597a78">I²C</text>
      <g data-wire="imu">
@@ -354,15 +350,23 @@ footer{padding:15px 0 0;border-top:1px solid var(--line);font-size:13px;justify-
       <text class="high silk" x="280" y="265">D8</text><text class="label" x="314" y="265">GPIO19</text>
      </g>
      <rect class="part" x="16" y="316" width="170" height="138" rx="15"/>
-     <text x="32" y="344" font-size="17">Slide · ON</text><text x="32" y="361" font-size="12" fill="#597a78">OFF throws omitted</text>
-     <g data-wire="key">
-      <g class="route" color="#805887"><path d="M85 383H264"/><circle cx="102" cy="383" r="4"/><circle cx="138" cy="383" r="4"/><circle cx="186" cy="383" r="6"/><circle cx="264" cy="383" r="6"/></g>
-      <text x="154" y="377" font-size="13">A</text>
-      <text class="high silk" x="280" y="388">D1</text><text class="label" x="314" y="388">GPIO1 · Pulled up</text>
-     </g>
+     <text x="32" y="342" font-size="17" id="tftSwitch">Slide B · ON</text>
      <g data-wire="vcc">
-      <g class="route" color="#c25226"><path d="M85 422H264"/><circle cx="102" cy="422" r="4"/><circle cx="138" cy="422" r="4"/><circle cx="186" cy="422" r="6"/><circle cx="264" cy="422" r="6"/></g>
-      <text x="154" y="416" font-size="13">B</text>
+      <g class="route" color="#c25226">
+       <path d="M86 383H264M148 422H264"/><path id="tftThrow" d="M117 383L148 422"/>
+       <circle cx="117" cy="383" r="4"/><circle cx="186" cy="383" r="6"/><circle cx="264" cy="383" r="6"/>
+       <circle cx="148" cy="422" r="4"/><circle cx="186" cy="422" r="6"/><circle cx="264" cy="422" r="6"/>
+      </g>
+      <g class="route" color="#5966bc">
+       <path d="M84 422H74m-29 0H30v8m-6 0h12m-9 5h6"/>
+       <circle cx="84" cy="422" r="4"/>
+      </g>
+      <rect x="45" y="416" width="29" height="12" stroke="#5966bc" stroke-width="2" fill="white"/>
+      <g font-size="12" text-anchor="middle">
+       <text x="117" y="372">COM</text><text x="84" y="410">OFF</text><text x="160" y="410">ON</text>
+       <text x="80" y="446">R3 · 1 kΩ</text>
+      </g>
+      <text class="high silk" x="280" y="388">D1</text><text class="label" x="314" y="388">GPIO1 · Active high</text>
       <text x="280" y="427" class="high silk">3V3</text>
      </g>
      <g data-wire="gnd"><text x="476" y="427" class="high silk" text-anchor="end">GND</text>
@@ -394,18 +398,17 @@ footer{padding:15px 0 0;border-top:1px solid var(--line);font-size:13px;justify-
      </g>
      <g data-wire="vcc" class="silk">
       <rect class="supply" x="31" y="140" width="57" height="24" rx="5"/><text x="46" y="157">SW+</text>
-      <rect class="supply" x="31" y="410" width="57" height="24" rx="5"/><text x="46" y="427">SW+</text>
+      <rect class="supply" x="31" y="371" width="57" height="24" rx="5"/><text x="46" y="388">SW+</text>
       <rect class="supply" x="672" y="379" width="57" height="24" rx="5"/><text x="687" y="396">SW+</text><text x="591" y="396">VCC</text>
      </g>
      <g data-wire="gnd" class="silk">
       <rect class="ground" x="111" y="140" width="57" height="24" rx="5"/><text x="126" y="157">GND</text>
       <rect class="ground" x="31" y="248" width="57" height="24" rx="5"/><text x="46" y="265">GND</text>
-      <rect class="ground" x="31" y="371" width="57" height="24" rx="5"/><text x="46" y="388">GND</text>
       <rect class="ground" x="672" y="413" width="57" height="24" rx="5"/><text x="687" y="430">GND</text><text x="591" y="430">GND</text>
      </g>
     </svg>
    </div>
-   <p id="netInfo" aria-live="polite">Trace a circuit above or choose a TFT pin. SW+ feeds both VCC pins. The example order is GND, VCC, SCL, SDA, RES, DC, CS. Match the labels on your module.</p>
+   <p id="netInfo" aria-live="polite">Trace a circuit above or choose a TFT pin. SW+ joins both VCC pins and D1. Pole A switches the D0 divider as in V1. The example order is GND, VCC, SCL, SDA, RES, DC, CS. Match the labels on your module.</p>
   </section>
   <aside aria-label="Round display pin table">
    <div><div class="eyebrow">V2 / Proposed wiring</div><h2>1.28″ round TFT</h2>
@@ -413,7 +416,7 @@ footer{padding:15px 0 0;border-top:1px solid var(--line);font-size:13px;justify-
    <table aria-label="Seven wires by function, not header order">
     <thead><tr><th>TFT label</th><th>Connect to</th><th>GPIO</th></tr></thead>
     <tbody>
-     <tr><td><button data-trace="vcc" aria-pressed="false"><i class="swatch" style="background:#c25226"></i>VCC</button></td><td>SW+ · B ON</td><td>—</td></tr>
+     <tr><td><button data-trace="vcc" aria-pressed="false"><i class="swatch" style="background:#c25226"></i>VCC</button></td><td>SW+ · B common</td><td>—</td></tr>
      <tr><td><button data-trace="gnd" aria-pressed="false"><i class="swatch" style="background:#45596e"></i>GND</button></td><td>GND</td><td>—</td></tr>
      <tr><td><button data-trace="clock" aria-pressed="false"><i class="swatch" style="background:#7358bf"></i>SCL / SCK</button></td><td>D9</td><td>20</td></tr>
      <tr><td><button data-trace="data" aria-pressed="false"><i class="swatch" style="background:#2168bd"></i>SDA / DIN</button></td><td>D10</td><td>18</td></tr>
@@ -428,7 +431,7 @@ footer{padding:15px 0 0;border-top:1px solid var(--line);font-size:13px;justify-
   </aside>
  </div>
  <div class="steps">
-  <section><div class="eyebrow">01 / Switch and battery</div><h3>Check the load before using pole B</h3><p>Measure TFT, backlight and GY-521 together, including startup. Verify regulator headroom and the exact slide rating. The <a href="https://datasheet.lcsc.com/datasheet/pdf/257b9c94564ec11493db9cf754f9732e.pdf?productCode=C431542#page=3">Shou Han switch</a> lists 100 mA at 12 V DC. If uncertain, use B to enable a rated high-side load switch with a defined OFF state. Keep the pack on BAT± and reserve D0 for <a href="docs/battery.md">battery sensing</a>.</p></section>
+  <section><div class="eyebrow">01 / Switch and battery</div><h3>Check the load before using pole B</h3><p>Measure TFT, backlight and GY-521 together, including startup. Verify regulator headroom and the exact slide rating. The <a href="https://datasheet.lcsc.com/datasheet/pdf/257b9c94564ec11493db9cf754f9732e.pdf?productCode=C431542#page=3">Shou Han switch</a> lists 100 mA at 12 V DC. If uncertain, use B to enable a rated high-side load switch with a defined OFF state. Keep the pack on BAT±. Use <a href="Wiring.html#battery">the same switched D0 divider</a> on pole A. Connect D1 to the switched supply and B OFF to GND through R3 (1 kΩ).</p></section>
   <section><div class="eyebrow">02 / Display driver</div><h3>Move the clock away from D8</h3><p>V1 firmware drives the SH1107 only. A GC9A01 driver needs <code>SPI.begin(D9, -1, D10, D3)</code> before display setup. Omit MISO. Control CS, DC and RES explicitly. A default SPI clock on D8 would drive the button’s ground contact. Leave UART0 RX unused on D7. Keep USB, BOOT, RESET and EN clear.</p></section>
   <section><div class="eyebrow">03 / Bench checks</div><h3>Test before designing the case</h3><p>Start on USB alone with short leads and a low SPI clock. Test color bars, corner marks in a centered square, tilt, wake and upload. If pixels corrupt, lower the clock. Stop SPI and release all bus and control pins to high impedance on power loss. Check for backfeed in OFF. Measure your PCB and header before cutting a new bezel.</p></section>
  </div>
@@ -521,16 +524,16 @@ if (location.hostname === 'wareabouts.github.io') {
   all:info.textContent,
   spi:'Use five independent signals. The XIAO sends pixels on D10 and clock pulses on D9. D2 resets the display, D7 selects command or data and D3 selects the chip.',
   imu:'Keep SCL on D5 and SDA on D4 for the GY-521. Use switched power for the sensor and any I²C pull-ups so OFF removes their supply.',
-  key:'The button grounds D8 when pressed. Slide A grounds D1 in ON. Use a pull-up on each input. Leave both OFF throws disconnected.',
-  cell:'The pack leads go directly to BAT+ and BAT− under the XIAO. D0 remains available for the optional voltage divider in V1. Check protection and polarity before connecting a cell.',
-  power:'Wire XIAO 3V3 to B common and B ON to both VCC pins only after checking the combined current. The battery stays on BAT± so it can charge in either position.',
+  key:'Use the pull-up on D8. The normally open action button joins D8 to common ground when pressed.',
+  cell:'Pack to BAT±. Tee BAT+ through R1 (200 kΩ) to A ON. A common goes to D0 with R2 (200 kΩ) and C1 (100 nF) in parallel to ground. A OFF stays open.',
+  power:'After checking startup current, wire 3V3 to B ON and join both VCC pins and D1 to B common. B OFF goes through 1 kΩ to GND. The pack stays on BAT± for charging.',
   clock:'D9 drives the display clock. Set this explicitly so SPI never drives the D8 action button. Avoid connecting this SCL to the tilt sensor.',
   data:'D10 drives display MOSI, sometimes labeled SDA, SDI or DIN. This connection only writes to the TFT, so MISO is unused.',
   reset:'D2 resets the display with a low pulse after power stabilizes. Leave the XIAO’s own reset and enable pins free.',
-  dc:'D7 selects commands when LOW and data when HIGH. A0 on a display means data/command here. Leave XIAO D0 available for sensing.',
+  dc:'D7 selects commands when LOW and data when HIGH. A0 on a display means data/command here. XIAO D0 is the battery input.',
   cs:'D3 goes LOW to select the display. Keep it HIGH when the powered display is idle.',
-  vcc:'SW+ is the switched 3.3 V rail. Both VCC pins lose power in OFF. Verify combined startup and backlight current before using pole B.',
-  gnd:'Join TFT GND, GY-521 GND, the button return and A ON to XIAO GND. Only the positive rail is switched.'
+  vcc:'SW+ joins D1 and both VCC pins at B common. B ON goes to 3V3. B OFF goes through 1 kΩ to GND. Verify combined startup and backlight current before using pole B.',
+  gnd:'Join the TFT, GY-521, button return, R2, C1 and R3 grounds to XIAO GND. A OFF stays open.'
  };
  const groups = {spi:['clock','data','reset','dc','cs'],imu:['imu','vcc','gnd'],key:['key','gnd'],power:['vcc','gnd']};
  const traces = document.querySelectorAll('[data-trace]');
@@ -559,12 +562,15 @@ if (location.hostname === 'wareabouts.github.io') {
  const pack = byId('packVolts');
  pack.oninput = () => {
   const cv = Number(pack.value), input = (cv/100).toFixed(2), tap = (cv/200).toFixed(2);
+  const on = byId('on').getAttribute('aria-pressed') === 'true';
   const current = (Math.round(cv/4)/10).toFixed(1);
   pack.setAttribute('aria-valuetext',input+' volts');
   byId('batIn').textContent = 'BAT+ · '+input+' V';
-  byId('batMid').textContent = 'D0 / A0 · '+tap+' V';
+  byId('batMid').textContent = 'D0 / A0 · '+(on ? tap : '0.00')+' V';
   byId('batValue').value = input+' V';
-  byId('batTest').textContent = 'Expect '+tap+' V at the junction. The divider adds '+current+' µA even in sleep.';
+  byId('batTest').textContent = on
+   ? 'ON · Expect '+tap+' V at D0. The divider draws about '+current+' µA.'
+   : 'OFF · D0 settles near 0 V. Opening A saves about '+current+' µA. The sleeping XIAO still draws current.';
  };
  pack.oninput();
 
@@ -595,24 +601,30 @@ const nets=[
  ['ALL','All circuits','Shared I²C','The four-pin shortcut','Place the GY-521 with its chips facing the screen. D5 and D4 line up with SCL and SDA. Keep D6 clear of the GND post. Choose Rear to see the alignment.','VCC · GND · SCL · SDA'],
  ['SCL','Clock','D5 · GPIO23','SCL through both boards','Use the third post from the left, then a short insulated step up to D5. This is the second pad from the left on the XIAO’s upper edge.','SCL to D5'],
  ['SDA','Data','D4 · GPIO22','SDA through both boards','Use the fourth post, then the same bend to D4. The remaining four GY-521 holes are outside the header. XDA and XCL are auxiliary pins.','SDA to D4'],
- ['VCC','Supply','3V3 → B → VCC','Pole B powers both modules','Connect XIAO 3V3 to the common of B. Its ON throw goes to the shared VCC post. Leave B OFF isolated. Verify the module load, including startup, stays within the 100 mA rating. Keep bus pull-ups on switched VCC.','B closes in ON only'],
- ['WAKE','Sleep / wake','D1 · GPIO1','Pole A signals the firmware','D1 goes to A common. A ON goes to the button’s ground lug. The shared runtime sleeps on a stable HIGH and wakes on LOW. Leave A OFF and EN unwired.','D1 to A common'],
- ['GND','Ground','Shared return','One shared ground','Connect the second header post and the button return to XIAO GND. A ON shares the button’s grounded lug. Keep D6 clear of the GND post.','GND to GND'],
- ['KEY','Button','D8 · GPIO19','Normally open, active low','Use two flexible leads to D8 and GND. Hold for Apps. Tap to retry a fault. Each game has its own tap and double-tap actions. The printed pocket should take the force of every press.','Button to D8'],
+ ['VCC','Supply','3V3 → B → VCC','Power and wake share pole B','Move XIAO 3V3 to B ON. Join the shared VCC post and D1 to B common. Wire B OFF through R3 to GND. Verify combined startup current stays within the 100 mA contact rating. Keep bus pull-ups on switched VCC.','B OFF → 1 kΩ → GND'],
+ ['WAKE','Sleep / wake','D1 · GPIO1','D1 reads the switched supply','Move D1 from A common to B common with both VCC pins. In ON it reads HIGH. In OFF, R3 (1 kΩ) discharges the rail to GND and the firmware sleeps. Leave EN free.','D1 to B common'],
+ ['GND','Ground','Shared return','One shared ground','Connect the second header post and button return to XIAO GND. The support shares the button’s grounded lug for R2, C1 and R3. Keep D6 clear of the GND post.','GND to GND'],
+ ['KEY','Button','D8 · GPIO19','Normally open, active low','Use two flexible leads to D8 and GND. Hold for the menu. Tap to retry a fault. Each game has its own tap and double-tap actions. The printed pocket should take the force of every press.','Button to D8'],
  ['BAT','Battery','Direct to BAT ±','Charging works in either position','Pack + to BAT+, pack − to BAT−. Keep both paths clear of the slide switch. Use flexible leads with strain relief and a separate smooth divider over the OLED components. Never cut both leads together.','1S · 250 mAh · 4.2 V charger'],
- ['SENSE','Pack volts','D0 · optional','Find the three divider pads','BAT+ sits underneath, nearer D5. In Rear, D0 is at the upper right, GND second from the right below. The inset shows connections only. Never join BAT+ directly to D0.','2 × 200 kΩ · 100 nF · D0 / A0'],
+ ['SENSE','Pack volts','D0 · pole A','Trace the switched divider','BAT+ near D5 feeds R1 then A ON. Leave A OFF open. A common joins D0, with R2 and C1 in parallel to ground. Never join BAT+ directly to D0. The example support sits between the slide and button.','R1 & R2 · 200 kΩ each · C1 · 100 nF'],
  ['USB','USB access','BOOT + RESET','Keep the right edge clear','Slide ON to upload over USB-C. The two small buttons let you recover a failed upload. With the cable in place, hold B, tap R and release B. Confirm button positions on your board before cutting the case.','Rear view · estimated centres']
 ];
 const initial=[-.34,-.62],roundInitial=[-.32,-.91];
-let net='ALL',gap=7,turn=initial[0],tilt=initial[1],see=false,mode='3d',request=0,slideOn=false;
+let net='ALL',gap=7,turn=initial[0],tilt=initial[1],see=false,mode='3d',request=0,slideOn=true;
 function chosen({net:s,label}){
+ const sharedGround = label==='Button return'||label==='Sensing return to button GND';
+ const supply = ['VCC','WAKE','BLEED'].includes(s);
+ const sense = ['SENSE','TAP'].includes(s)||label==='BAT+ to R1';
  if(round){
-  const trace=({SDA:'imu',SCL:'imu',WAKE:'key',KEY:'key',POS:'cell',NEG:'cell'})[s] || s.toLowerCase();
+  if(roundNet==='cell')return sense||sharedGround||s==='POS'||s==='NEG';
+  if(roundWires.includes('vcc')&&(supply||sharedGround))return true;
+  const trace=({SDA:'imu',SCL:'imu',KEY:'key'})[s] || s.toLowerCase();
   return roundNet==='all'||roundWires.includes(trace);
  }
- return net==='ALL'||net===s||net==='BAT'&&['POS','NEG'].includes(s)||
-   net==='SENSE'&&s==='POS'||(net==='KEY'||net==='WAKE')&&label==='Button return'||
-   net==='WAKE'&&label==='A ON to ground';
+ if(net==='SENSE')return sense||sharedGround;
+ if(net==='VCC'||net==='WAKE')return supply||sharedGround;
+ if(net==='BAT')return s==='NEG'||label==='Pack positive to BAT+';
+ return net==='ALL'||net===s||net==='KEY'&&label==='Button return';
 }
 function traceRound(name,wires){
  roundNet=name;roundWires=wires;
@@ -630,7 +642,7 @@ function select(id){
  const len=data.routes.find(w=>w.label===info);
  const text=len?'≈ '+len.mm+' mm · '+(net==='KEY'?'signal only':net==='GND'?'module jumper':'modeled jumper'):info;
  $('#detail').innerHTML='<h3>'+name+'</h3><p>'+detail+'</p><span class="mono">'+text+'</span>';
- if(id==='BAT'||id==='SENSE')$('#detail').insertAdjacentHTML('beforeend','<a href="Wiring.html#battery">See the voltage divider ↓</a>');
+ if(['BAT','SENSE','VCC','WAKE'].includes(id))$('#detail').insertAdjacentHTML('beforeend','<a href="Wiring.html#battery">See the voltage divider ↓</a>');
  $$('#circuits button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.net===id));
  if(id==='USB'||(id!=='ALL' && mode!=='side' && Math.cos(tilt)<.1)) setView('rear');
  drawSoon();
@@ -644,13 +656,23 @@ for(const [id,name,pins] of nets){
 function switchState(on){
  slideOn=on;
  $('#on').setAttribute('aria-pressed',on);$('#off').setAttribute('aria-pressed',!on);
- $('#as').textContent=on?'D1 → GND · LOW':'Open · D1 reads HIGH';
- $('#an').textContent=on?'The ESP32 wakes and USB reconnects. Keep ON for the whole upload.':'Firmware requests deep sleep. The USB data port disappears during sleep.';
- $('#bs').textContent=on?'3V3 → shared VCC':'Open · VCC disconnected';
- $('#bn').textContent=on?'The screen and sensor receive power. Firmware starts both after the contacts settle.':'The screen and sensor lose power immediately. The battery stays connected.';
+ $('#slideControl').setAttribute('aria-pressed',on);
+ $('#slideControl').textContent=on?'Slide ON':'Slide OFF';
+ $('#tftSwitch').textContent=on?'Slide B · ON':'Slide B · OFF';
+ $('#tftTitle').textContent='V2 connection diagram with the slide in '+(on?'ON':'OFF');
+ $('#tftThrow').setAttribute('d',on?'M117 383L148 422':'M117 383L84 422');
+ $('#throwA').setAttribute('d',on?'M292 68L216 68':'M292 68L216 121');
+ $('#throwB').setAttribute('d',on?'M292 263L216 263':'M292 263L216 317');
+ $('#d1State').textContent=on?'D1 · HIGH':'D1 · LOW';
+ $('#packVolts').oninput();
+ $('#as').textContent=on?'ON · Divider connected':'OFF · Divider open';
+ $('#an').textContent=on?'D0 sees half the battery voltage. Allow the filter to settle.':'A OFF is isolated. R2 discharges C1. The open divider ideally draws zero current.';
+ $('#bs').textContent=on?'3V3 → VCC · D1 HIGH':'VCC → 1 kΩ → GND · D1 LOW';
+ $('#bn').textContent=on?'The XIAO wakes and the modules receive power. Keep ON for USB uploads.':'R3 discharges the module supply. The XIAO goes to sleep and USB data disconnects.';
  drawSoon();
 }
 $('#on').onclick=()=>switchState(true);$('#off').onclick=()=>switchState(false);
+$('#slideControl').onclick=()=>switchState(!slideOn);
 function markView(){for(const b of $$('[data-view]'))b.setAttribute('aria-pressed',b.dataset.view===mode)}
 function setView(v){
  mode=v;[turn,tilt]=({rear:[0,0],side:[Math.PI/2,Math.PI/2],front:[Math.PI,Math.PI],'3d':round?roundInitial:initial})[v];
@@ -679,7 +701,7 @@ function fitView(project,width,height){
    top=Math.min(top,y-r);bottom=Math.max(bottom,y+r);
  }
  for(const {points:a,layer,travel} of parts){
-   const dx=17+((round||slideOn)?travel:0);
+   const dx=17+(slideOn?travel:0);
    for(let i=0;i<a.length;i+=3)include(project(a[i]+dx,a[i+1]+23.5,a[i+2],layer));
  }
  for(const route of data.routes)for(const p of route.p)include(project(...p),route.r);
@@ -839,7 +861,7 @@ function draw(){
     }
  }
  for(const {points:a,color,layer,travel} of parts){
-   const dx=17+((round||slideOn)?travel:0);
+   const dx=17+(slideOn?travel:0);
    for(let i=0;i<a.length;i+=9){
      tri(screen(a[i]+dx,a[i+1]+23.5,a[i+2],layer),
          screen(a[i+3]+dx,a[i+4]+23.5,a[i+5],layer),
@@ -927,79 +949,35 @@ function draw(){
    ctx.strokeStyle=color;ctx.lineWidth=2.7*dpr;ctx.stroke();
    tag(text,pos,side);
  }
- // The divider has no verified mounting position. Keep its diagram at
- // a legible scale and project only the leads onto the moving model.
- function voltageInset(){
-   const widthPx=Math.min(324,width-14), heightPx=116;
-   const left=(width-widthPx)/2, middle=widthPx/2;
-   const pos='#c93042',tap='#00786b',gnd='#424b62';
-   const leads=[
-     ['BAT+ · under','BAT+',[...data.bats[0],7.25,2],-1,pos,25],
-     ['D0 / A0','D0',[...data.xpads.D0,8.45,2],1,tap,middle],
-     ['GND','GND',[...data.xpads.GND,8.45,2],1,gnd,widthPx-25]
-   ].map(([label,pad,point,side,col,x])=>{
-     const [sx,sy]=screen(...point);
-     return {label,pad,point,side,col,x,px:sx/dpr,py:sy/dpr};
-   });
-   const below=leads.every(({py})=>py+30<height-heightPx-7);
-   const above=leads.every(({py})=>py-30>heightPx+7);
-   const top=below?height-heightPx-7:7;
-   ctx.save();ctx.scale(dpr,dpr);
-   const path=(points,col,lineWidth)=>{
-     ctx.beginPath();
-     for(const [x,y] of points)ctx.lineTo(x,y);
-     ctx.lineWidth=lineWidth;ctx.strokeStyle=col;ctx.stroke();
-   };
-   const rect=(x,y,w,h,col,r=0)=>{
-     ctx.fillStyle=col;ctx.beginPath();
-     if(r&&ctx.roundRect)ctx.roundRect(x,y,w,h,r);
-     else ctx.rect(x,y,w,h);
-     ctx.fill();
-   };
-   const label=(str,x,y,col='#173b3b')=>{
-     ctx.fillStyle=col;ctx.font='600 12px -apple-system,sans-serif';
-     ctx.textBaseline='middle';ctx.textAlign='center';ctx.fillText(str,x,y);
-   };
-   ctx.lineCap='round';ctx.lineJoin='round';
-   if((below||above)&&leads.every(({px,py})=>px>0&&py>0&&px<width&&py<height)){
-     for(const {x,col,px,py} of leads){
-       const end=top+(below?0:heightPx);
-       const link=[[px,py],[left+x,end+(below?-9:9)],[left+x,end]];
-       path(link,'#ffffffed',5);path(link,col,2.6);
-     }
-     ctx.translate(left,top);
-     rect(-1,-1,widthPx+2,heightPx+2,'#9cbab5',11);
-     rect(0,0,widthPx,heightPx,'#fbfffe',10);
-     const bus=below?51:24,cap=below?86:55;
-     for(const {pad,col,x} of leads){
-       const edge=below?0:heightPx;
-       path([[x,edge],[x,bus]],col,3);
-       const center=x===middle;
-       label(pad,x+(center?17:x<middle?24:-23),below?14:heightPx-14,col);
-       ctx.beginPath();ctx.arc(x,bus,4,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();
-     }
-     const start=leads[0].x,end=leads[2].x,span=(middle-start)/2;
-     path([[start,bus],[start+span,bus]],pos,3);
-     path([[middle-span,bus],[middle+span,bus]],tap,3);
-     path([[end-span,bus],[end,bus]],gnd,3);
-     path([[middle,bus],[middle,cap],[middle+span,cap]],tap,3);
-     path([[end,bus],[end,cap],[end-span,cap]],gnd,3);
-     for(const [x,str] of [[middle-span,'R1 · 200 kΩ'],[middle+span,'R2 · 200 kΩ']]){
-       label(str,x,bus-15);
-       rect(x-21,bus-7,42,14,'#a6b8bd',3);
-       rect(x-15,bus-7,30,14,'#24333b',1);
-     }
-     rect(middle+span-14,cap-8,28,16,'#a6b8bd',2);
-     rect(middle+span-9,cap-8,18,16,'#d5a054',1);
-     label('C1 · 100 nF',middle+span,cap+18);
-     label('Circuit only',middle-span,cap-9);
-     label('Fit unverified',middle-span,cap+7,'#506466');
-   }else{
-     rect(width/2-114,height-34,228,26,'#fbfffe',7);
-     label('Choose Fit to see the divider',width/2,height-21);
-   }
-   ctx.restore();
-   for(const p of leads)pin(p.label,p.point,p.side,p.col);
+ // Show each real contact in its own layer, including the open A throw.
+ function pole(row,z){
+   const on=slideOn;
+   const col=row==='A'?'#00786b':'#c25226';
+   const x=on?8.4:3.4;
+   const [a,b]=screen(5.9,4.25,z,1.58),[c,d]=screen(x,4.25,z,1.58);
+   ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(c,d);
+   ctx.strokeStyle='#fff';ctx.lineWidth=5*dpr;ctx.stroke();
+   ctx.strokeStyle=col;ctx.lineWidth=2*dpr;ctx.stroke();
+   tag(row+(row==='A'?' OFF · open':' OFF · R3'),[3.4,4.25,z,1.58],-1);
+   tag(row+' COM',[5.9,4.25,z,1.58],-1);
+   tag(row+' ON',[8.4,4.25,z,1.58],-1);
+ }
+ function sensePins(){
+   pole('A',4.55);
+   tag('R1 · 200 kΩ',[data.sense.R1,11.8,8.8,1.58],1);
+   tag('R2 · 200 kΩ',[data.sense.R2,11.8,8.8,1.58],-1);
+   tag('C1 · 100 nF',[data.sense.C1,11.8,8.8,1.58],-1);
+   pin('BAT+ · under',[...data.bats[0],7.25,2],1,'#c93042');
+   pin('D0 · A0',[...data.xpads.D0,7.25,2],1,'#00786b');
+   tag('GND lug',[5.42,22.25,7.2,1.58],-1);
+   pin('GND',[...data.xpads.GND,8.45,2],1,'#424b62');
+ }
+ function supplyPins(){
+   pole('B',7.95);
+   tag('R3 · 1 kΩ',[data.sense.R3,11.8,8.8,1.58],-1);
+   tag('GND lug',[5.42,22.25,7.2,1.58],-1);
+   tag(slideOn?'D1 · HIGH':'D1 · LOW',[...data.xpads.D1,8.45,2],1);
+   tag('3V3',[...data.xpads['3V3'],7.25,2],1);
  }
  if(round){
    const display=(signal,name,side=-1)=>tag(name,[...data.tpads[signal],.44,0],side);
@@ -1012,7 +990,7 @@ function draw(){
        tag('128 px game',[25.67,27,-2.91,0],-1);
      }else{
        tag('TFT · SPI',[5,21,0,0],-1);tag('7 pads',[14.46,4.8,.44,0],-1);
-       tag('Slide ON',[6.9,-1,6.4,1.58],-1);tag('Button',[-1,20,7.2,1.58],-1);
+       tag(slideOn?'Slide ON':'Slide OFF',[slideOn?6.9:4.9,-1,6.4,1.58],-1);tag('Button',[-1,20,7.2,1.58],-1);tag('Sense',[6,11.8,8.8,1.58],-1);
        tag('GY-521',[30.8,2.6,5.4,1],1);tag('USB-C',[35.5,14,10,2],1);
        tag('LiPo',[4.35,37,8.3,1.45],-1);
      }
@@ -1025,16 +1003,14 @@ function draw(){
    }else if(roundNet==='imu'){
      imu('SCL');imu('SDA');xiao('D5');xiao('D4');
    }else if(roundNet==='cell'){
-     tag('BAT+',[...data.bats[0],7.25,2],1);
+     sensePins();
      tag('BAT−',[...data.bats[1],7.25,2],1);
      tag('Pack',[1.35,28.4,6.7,1.45],-1);
    }else if(roundNet==='key'){
-     tag('Button',[4.6,17.75,7.2,1.58],-1);xiao('D8');xiao('GND');xiao('D1');
-     tag('A common',[5.9,5.07,4.55,1.58],-1);tag('A ON',[8.4,5.07,4.55,1.58],-1);
+     tag('Button',[4.6,17.75,7.2,1.58],-1);xiao('D8');xiao('GND');
    }else{
      if(roundWires.includes('vcc')){
-       tag('B common',[5.9,5.07,7.95,1.58],-1);tag('B ON',[8.4,5.07,7.95,1.58],-1);
-       display('VCC','TFT · VCC');imu('VCC',1);xiao('3V3');
+       supplyPins();display('VCC','TFT · VCC');imu('VCC',1);
      }
      if(roundWires.includes('gnd')){
        display('GND','TFT · GND');imu('GND',1);xiao('GND');
@@ -1045,7 +1021,7 @@ function draw(){
     else if(mode==='side'){
       tag('Display',[4,40,-.4,0],-1);tag('IMU',[20,1,5.4,1],1);tag('USB-C',[35.7,15,10,2],1);tag('LiPo',[12,41,6,1.45],-1)
     }else if(t>0){
-      tag(slideOn?'Slide ON':'Slide OFF',[slideOn?6.9:4.9,-1,6.4,1.58],-1);tag('Button',[-1,20,7.2,1.58],-1);
+      tag(slideOn?'Slide ON':'Slide OFF',[slideOn?6.9:4.9,-1,6.4,1.58],-1);tag('Button',[-1,20,7.2,1.58],-1);tag('Sense',[6,11.8,8.8,1.58],-1);
       tag('GY-521',[30.8,2.6,5.4,1],1);tag('USB-C',[35.5,14,10,2],1);
       tag('LiPo',[4.35,37,8.3,1.45],-1);tag('OLED PCB',[32,44,0,0],1)
     }
@@ -1054,11 +1030,11 @@ function draw(){
     tag('BAT−',[...data.bats[1],7.25,2],1);
     tag('Pack',[1.35,28.4,6.7,1.45],-1)
  }else if(net==='SENSE'){
-    voltageInset();
- }else if(net==='WAKE'){
-    tag('A common',[5.9,5.07,4.55,1.58],-1);tag('A ON',[8.4,5.07,4.55,1.58],-1);
-    tag('D1 · GPIO1',[...data.xpads.D1,7.25,2],1);tag('GND',[...data.xpads.GND,8.45,2],1);
-    tag('GND lug',[5.42,22.25,7.2,1.58],-1);
+    sensePins();
+ }else if(net==='WAKE'||net==='VCC'){
+    supplyPins();
+    tag('VCC × 2',[...data.ipads.VCC,6.1,1],1);
+    tag('GND',[...data.xpads.GND,8.45,2],1);
  }else if(net==='USB'){
     for(const [label,xy] of Object.entries(data.service)){
       const position=[...xy,9.57,2], [x,y]=screen(...position);
@@ -1068,13 +1044,10 @@ function draw(){
       tag(label,position,1)
     }
     tag('USB-C',[35.5,14,10,2],1);
- }else if(net==='VCC'){
-    tag('B common',[5.9,5.07,7.95,1.58],-1);tag('B ON',[8.4,5.07,7.95,1.58],-1);
-    tag('VCC × 2',[...data.ipads.VCC,6.1,1],1);tag('3V3',[...data.xpads['3V3'],7.25,2],1);
  }else if(net==='KEY'){
     tag('Button',[4.6,17.75,7.2,1.58],-1);tag('D8 · 19',[...data.xpads.D8,8.45,2],1);tag('GND',[...data.xpads.GND,8.45,2],1)
  }else{
-    const dest={VCC:'3V3',GND:'GND',SCL:'D5',SDA:'D4'}[net];
+    const dest={GND:'GND',SCL:'D5',SDA:'D4'}[net];
     tag(net+' × 2',[...data.ipads[net],6.1,1],-1);
     tag(dest,[...data.xpads[dest],8.45,2],1);
     if(net==='GND')tag('Button',[5.7,22.25,7.2,1.58],-1);
@@ -1133,7 +1106,7 @@ function displayAssembly(v2){
 $('#retry').onclick=startViewer;
 $('#showPads').hidden=false;
 $('#showPads').onclick=()=>{
- setView('rear');select('SENSE');
+ setView('3d');select('SENSE');
  $('#modelFrame').scrollIntoView({block:'start'});
  cv.focus({preventScroll:true});
 };

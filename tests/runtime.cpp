@@ -1,5 +1,6 @@
 // Host tests drive the production state machine through its hardware boundaries.
 #include "SleepCheck.h"
+#include "Console.h"
 #include "Devices.h"
 #include "Sand.h"
 #include "Launcher.h"
@@ -12,7 +13,7 @@ void setup();
 void loop();
 
 void testSketch() {
-  board.level[D1] = LOW;
+  board.level[D1] = slideOn;
   board.level[D8] = HIGH;
   board.now = UINT32_MAX - 24;  // Settle interval crosses millis() rollover.
   setup();
@@ -58,44 +59,48 @@ void testSketch() {
     loop();
     assert(Serial.log.find(name) != std::string::npos);
   };
-  status("SAND");
-  hold();
-  status("Games");
-  tap();
-  hold();
-  status("LABYRINTH");
-  for (const auto title : {"INK","JELLY","HUNTER","ORBIT"}) {
-    hold();
+  auto pick=[&](int i,int n) {
+    const double angle=6.283185307179586*i/n;
+    Wire.tilt(.6f*std::sin(angle),-.6f*std::cos(angle));
+    for (int j=0;j<40;++j) loop();
     tap();
+    for (int j=0;j<390;++j) loop();
+  };
+  status("SAND");
+  int index=0;
+  for (const auto title : {"LABYRINTH","INK","JELLY","HUNTER","ORBIT"}) {
     hold();
+    status("Menu");
+    pick(0,4);
+    status("Apps");
+    pick(++index,6);
     status(title);
   }
   hold();
-  tap();
+  pick(1,4);
+  status("Best");
+  pick(1,3);
   status("Scores");
-  hold();
-  status("Scores");
-  tap();
-  tap();
-  status("Scores");
-  tap();
+  tap(); tap();
+  status("Best");
+  tap(); tap();
+  status("Menu");
+  pick(2,4);
   status("Wi-Fi");
-  for (int i=0;i<350;++i) loop();
-  tap();
-  status("Diagnostics");
-  hold();
+  tap(); tap();
+  status("Menu");
+  pick(3,4);
+  status("Settings");
   assert(!Wire.gyroOn && !Wire.gyroReads);
-  auto nextProbe=[&] {
-    tap();
-    for (int i=0;i<420;++i) loop();
-  };
-  nextProbe(); // Accelerometer
+  pick(1,7); // Accelerometer
   assert(!Wire.gyroOn && !Wire.gyroReads);
-  nextProbe(); // Gyroscope
+  tap(); tap();
+  pick(2,7); // Gyroscope
+  for (int i=0;i<120;++i) loop();
   assert(Wire.gyroOn && Wire.gyroReads);
-  nextProbe(); // OLED pattern
+  tap(); tap();
   assert(!Wire.gyroOn);
-  board.slide(HIGH);
+  board.slide(slideOff);
   for (int i = 0; i < 41; ++i) loop();
   assert(board.sleeping && board.isolated);
 }
@@ -116,7 +121,7 @@ struct TestGame final : keychain::Game {
       screen.panelOn = !screen.panelOn;
     }
     last = frame;
-    assert(last.gravityX == 0.5f && last.gravityY == -0.25f);
+    assert(last.gravityX == -Wire.ay/16384.f && last.gravityY == -Wire.ax/16384.f);
     screen.clear();
     for (int x = 0; x < 128; ++x) screen.plot(x, frames % 8);
   }
@@ -130,7 +135,7 @@ void boot(keychain::Game& game, int slide, bool wake = false) {
   board.level[D1] = slide;
   board.level[D8] = HIGH;
   keychain::start(game);
-  assert(board.mode[D1] == INPUT_PULLUP && board.isolated && !board.holds);
+  assert(board.mode[D1] == slideMode && board.isolated && !board.holds);
 }
 
 void ticks(int count = 1) {
@@ -149,10 +154,10 @@ void settleOff() {
 
 void testPowerAndInput() {
   TestGame game;
-  boot(game, HIGH);
+  boot(game, slideOff);
   settleOff();
   assert(!Wire.starts && !game.starts);
-  boot(game, LOW, true);
+  boot(game, slideOn, true);
   ticks(39);
   assert(!Wire.starts);
   ticks(2);
@@ -190,8 +195,8 @@ void testPowerAndInput() {
 
   // Both edges happen between ticks. Preserve the game but restart both devices.
   const int before = game.frames;
-  board.slide(HIGH);
-  board.slide(LOW);
+  board.slide(slideOff);
+  board.slide(slideOn);
   assert(!keychain::powered());
   ticks(40);
   assert(Wire.ends == 1 && board.isolated && game.frames == before);
@@ -205,6 +210,39 @@ void testPowerAndInput() {
   ticks();
   assert(Wire.ends == 2 && board.isolated);
   settleOff();
+}
+
+void testSwitchedDivider() {
+  SleepCheck diagnostic;
+  Console console;
+  boot(diagnostic, slideOn, true);
+  adcReading = 1850;
+  adcReads = 0;
+  ticks(99);
+  assert(!console.status().batteryMv && !adcReads);
+  ticks();
+  if (KEYCHAIN_BATTERY_DIVIDER) {
+    assert(console.status().batteryMv == 3700 && adcReads == 16);
+    board.slide(slideOff);
+    board.slide(slideOn);  // Both edges between two frames.
+    assert(!console.status().batteryMv && adcReads == 16);
+    adcReading = 2025;
+    ticks(100);  // 99 ms since the transition was processed.
+    assert(!console.status().batteryMv && adcReads == 16);
+    ticks();
+    assert(console.status().batteryMv == 4050 && adcReads == 32);
+    ticks(5000);
+    cutAdcAt = adcReads + 4;
+    assert(!console.status().batteryMv && adcReads == cutAdcAt);
+    cutAdcAt = 0;
+  } else {
+    assert(!console.status().batteryMv && !adcReads);
+    board.slide(slideOff);
+  }
+  assert(!keychain::powered());
+  ticks();
+  settleOff();
+  assert(board.isolated && !Wire.starts);
 }
 
 void checkFault(int flashes, const char* reason) {
@@ -243,7 +281,7 @@ void tapButton() {
 
 void testGestures() {
   TestGame game;
-  boot(game, LOW);
+  boot(game, slideOn);
   ticks(41);
   board.now = UINT32_MAX - 100;
   tapButton();
@@ -296,11 +334,11 @@ void testGestures() {
   ticks(321);
   assert(game.starts == 1 && game.holds == 1 && game.singles == 2 && game.doubles == 1);
   tapButton();
-  board.slide(HIGH);
-  board.slide(LOW);
+  board.slide(slideOff);
+  board.slide(slideOn);
   ticks(450);
   assert(game.singles == 2 && Wire.panelOn);
-  board.slide(HIGH);
+  board.slide(slideOff);
   ticks();
   settleOff();
 }
@@ -312,7 +350,7 @@ void testLauncher() {
   Launcher::App apps[] = {{sand,"SAND","SCATTER",Launcher::Icon::Sand},
                             {maze,"LABYRINTH","PRECISION",Launcher::Icon::Maze}};
   Launcher games(apps);
-  boot(games, LOW);
+  boot(games, slideOn);
   board.level[D8] = LOW;  // Held through boot must not immediately enter Games.
   ticks(950);
   button(HIGH);
@@ -326,10 +364,10 @@ void testLauncher() {
     const int pausedFrames = current.frames;
     const uint32_t pausedTime = current.last.nowMs;
     ticks();
-    assert(!strcmp(games.name(), "Games") && Wire.panelOn);
+    assert(!strcmp(games.name(), "Menu") && Wire.panelOn);
     ticks(850);  // A continuing hold must not select the highlighted game.
     button(HIGH);
-    assert(!strcmp(games.name(), "Games") && current.frames == pausedFrames);
+    assert(!strcmp(games.name(), "Menu") && current.frames == pausedFrames);
     return pausedTime;
   };
   auto checkResume = [](const TestGame& game, uint32_t pausedTime) {
@@ -345,35 +383,36 @@ void testLauncher() {
   assert(sand.doubles == 1 && !Wire.panelOn);
   const uint32_t sandTime = openMenu(sand);
   const int sandFrames = sand.frames;
-  uint8_t firstItem[sizeof Wire.ram], secondItem[sizeof Wire.ram];
-  memcpy(firstItem, Wire.ram, sizeof firstItem);
+  auto choose = [](float x,float y) {
+    Wire.tilt(x,y);
+    ticks(30);
+    tapButton();
+    ticks(321);
+  };
+  choose(0,-.6f);
+  assert(!strcmp(games.name(), "Apps"));
+  Wire.tilt(0,.6f);
+  ticks(30);
   tapButton();
-  assert(memcmp(firstItem, Wire.ram, sizeof firstItem) != 0);
-  memcpy(secondItem, Wire.ram, sizeof secondItem);
-
-  // Start selecting immediately, before the previous tap window expires.
-  button(LOW);
-  ticks(699);
-  assert(!maze.starts && !strcmp(games.name(), "Games"));
-  assert(memcmp(secondItem, Wire.ram, sizeof secondItem) != 0);  // Hold progress.
+  Wire.tilt(0,-.6f); // Changing tilt after the press cannot change the choice.
+  ticks(320);
+  assert(!maze.starts && !strcmp(games.name(),"Apps"));
   ticks();
   assert(!strcmp(games.name(), "LABYRINTH") && maze.frames == 1);
-  checkResume(maze, 0);
-  ticks(800);
-  assert(!maze.last.held);
-  button(HIGH);
-  assert(!maze.last.released && !maze.last.tapReleased);
-  ticks(321);
+  checkResume(maze,0);
   assert(!maze.singles && !maze.doubles && !maze.holds);
   tapButton();
   ticks(321);
   assert(maze.singles == 1);
 
-  // Double-tapping in Games goes back to the paused game without affecting it.
+  // Back climbs one level. Neither half of the double tap reaches the game.
   const uint32_t mazeTime = openMenu(maze);
-  assert(!memcmp(secondItem, Wire.ram, sizeof secondItem));
+  choose(0,-.6f);
+  assert(!strcmp(games.name(),"Apps"));
   tapButton();
-  assert(!strcmp(games.name(), "Wi-Fi"));
+  tapButton();
+  assert(!strcmp(games.name(),"Menu"));
+  tapButton();
   tapButton();
   assert(!strcmp(games.name(), "LABYRINTH"));
   checkResume(maze, mazeTime);
@@ -381,25 +420,14 @@ void testLauncher() {
   assert(maze.singles == 1 && !maze.doubles && !maze.holds && Wire.panelOn);
   assert(sand.frames == sandFrames);
 
-  // Selecting the first game resumes the exact frame we left, even though
-  // the second game has been advancing for several seconds.
+  // Returning resumes the exact clock and consumes all menu input.
   openMenu(maze);
-  tapButton();
-  assert(!strcmp(games.name(), "Wi-Fi"));
-  ticks(321);
-  tapButton();
-  assert(!strcmp(games.name(), "Diagnostics"));
-  ticks(321);
-  tapButton();
-  assert(!strcmp(games.name(), "Games"));
-  button(LOW);
-  ticks(700);
+  choose(0,-.6f);
+  choose(0,-.6f);
   assert(!strcmp(games.name(), "SAND"));
   checkResume(sand, sandTime);
-  button(HIGH);
-  ticks(321);
   assert(!sand.singles && sand.doubles == 1 && !sand.holds && Wire.panelOn);
-  board.slide(HIGH);
+  board.slide(slideOff);
   ticks();
   settleOff();
 }
@@ -409,18 +437,18 @@ void testMenuTimeoutAndRetry() {
   Launcher::App apps[] = {{sand,"SAND","SCATTER",Launcher::Icon::Sand},
                             {maze,"LABYRINTH","PRECISION",Launcher::Icon::Maze}};
   Launcher games(apps);
-  boot(games, LOW);
+  boot(games, slideOn);
   board.now = UINT32_MAX - 1500;
   ticks(41);
   button(LOW);
   ticks(700);
   ticks(30001); // A continuing press is not idle time.
-  assert(!strcmp(games.name(), "Games"));
+  assert(!strcmp(games.name(), "Menu"));
   button(HIGH);
   const uint32_t pausedTime = sand.last.nowMs;
-  tapButton();  // Highlight the other game, then cross millis() rollover.
+  // Leaving the launcher untouched should resume the paused app.
   ticks(29999);
-  assert(!strcmp(games.name(), "Games"));
+  assert(!strcmp(games.name(), "Menu"));
   ticks();
   assert(!strcmp(games.name(), "SAND") && !maze.starts);
   assert(sand.last.redraw && !sand.last.deltaMs && sand.last.nowMs == pausedTime);
@@ -429,7 +457,10 @@ void testMenuTimeoutAndRetry() {
   button(LOW);
   ticks(700);
   button(HIGH);
+  Wire.tilt(0,-.6f);
+  ticks(20);
   tapButton();
+  ticks(321);
   uint8_t selected[sizeof Wire.ram];
   memcpy(selected, Wire.ram, sizeof selected);
   Wire.mpu = 0;
@@ -440,16 +471,16 @@ void testMenuTimeoutAndRetry() {
   ticks(800);  // Holding the retry press must not launch a game.
   button(HIGH);
   ticks(321);
-  assert(!strcmp(games.name(), "Games") && !maze.starts);
+  assert(!strcmp(games.name(), "Apps") && !maze.starts);
   assert(!memcmp(selected, Wire.ram, sizeof selected));
-  board.slide(HIGH);
+  board.slide(slideOff);
   ticks();
   settleOff();  // The power switch remains authoritative inside Games.
 }
 
 void testRecovery() {
   TestGame game;
-  boot(game, LOW);
+  boot(game, slideOn);
   Wire.startFails = true;
   ticks(40);
   checkFault(1, "I2C failed");
@@ -484,14 +515,14 @@ void testRecovery() {
   retry();
   ticks();
   assert(game.starts == 1 && game.frames == 3 && game.last.deltaMs == 0);
-  board.slide(HIGH);
+  board.slide(slideOff);
   ticks();
   settleOff();
 }
 
 void testDiagnostics() {
   SleepCheck diagnostic;
-  boot(diagnostic, LOW, true);
+  boot(diagnostic, slideOn, true);
   ticks(500);
   assert(digitalRead(LED_BUILTIN) == LOW);
   board.level[D8] = LOW;
@@ -499,7 +530,7 @@ void testDiagnostics() {
   assert(Serial.log.find("Awake via D1 | D8 pressed") != std::string::npos);
   assert(!Wire.starts && board.isolated);
   board.armFails = true;
-  board.slide(HIGH);
+  board.slide(slideOff);
   ticks(41);
   checkFault(5, "Power setup failed");
   assert(!board.sleeping && !board.armed);
@@ -507,7 +538,7 @@ void testDiagnostics() {
 
 void testDisplay() {
   TestGame game;
-  boot(game, LOW);
+  boot(game, slideOn);
   ticks(40);
   keychain::Screen pixels;
   keychain::Frame input{};
@@ -545,7 +576,7 @@ void testDisplay() {
   Wire.transfers = 0;
   assert(devices::show(pixels.pixels) == devices::Result::Ok);
   assert(!Wire.transfers);
-  board.slide(HIGH);
+  board.slide(slideOff);
   ticks();
   settleOff();
 }
@@ -554,7 +585,7 @@ void testDisplay() {
 // Count address, commands and pixel data through the actual SH1107 driver.
 void testFlipTransfers() {
   TestGame game;
-  boot(game, LOW);
+  boot(game, slideOn);
   ticks(40);
   int peak = 0;
   for (bool horizontal : {false, true}) {
@@ -631,6 +662,7 @@ void testFlipTransfers() {
 int main() {
   testSketch();
   testPowerAndInput();
+  testSwitchedDivider();
   testRecovery();
   testGestures();
   testLauncher();

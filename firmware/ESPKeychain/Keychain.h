@@ -62,5 +62,6 @@ void start(Game& game, void (*diagnostic)() = nullptr);
 void tick();
 void led(bool on);
 bool powered();  // For the shared drivers to check between I2C transactions.
+uint32_t powerChangedMs();  // Last D1 change, for settling and cache invalidation.
 
 }  // namespace keychain

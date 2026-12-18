@@ -1,5 +1,6 @@
 #include "Keychain.h"
 #include "Devices.h"
+#include "PowerConfig.h"
 #include <Arduino.h>
 #include <Wire.h>
 #include "driver/gpio.h"
@@ -14,6 +15,9 @@ static_assert(D1 == 1 && D4 == 22 && D5 == 23 && D8 == 19, "Check XIAO ESP32C6 p
 namespace keychain {
 namespace {
 constexpr gpio_num_t slide = GPIO_NUM_1;
+constexpr int slideOn = KEYCHAIN_LEGACY_WIRING ? LOW : HIGH;
+constexpr auto wakeMode = KEYCHAIN_LEGACY_WIRING ? ESP_EXT1_WAKEUP_ANY_LOW
+                                                : ESP_EXT1_WAKEUP_ANY_HIGH;
 constexpr uint32_t settleMs = 40, buttonMs = 15, doubleTapMs = 320;
 constexpr uint32_t busHz = 400000;
 using devices::Result;
@@ -69,9 +73,11 @@ void fatal() {
 
 void sleepNow() {
   // EXT1 is level-sensitive. ON during entry also wakes us. Wake restarts setup.
-  if (rtc_gpio_pullup_en(slide) != ESP_OK ||
-      rtc_gpio_pulldown_dis(slide) != ESP_OK ||
-      esp_sleep_enable_ext1_wakeup_io(1ULL << slide, ESP_EXT1_WAKEUP_ANY_LOW) != ESP_OK ||
+  const bool biasOK = KEYCHAIN_LEGACY_WIRING
+      ? rtc_gpio_pulldown_dis(slide) == ESP_OK && rtc_gpio_pullup_en(slide) == ESP_OK
+      : rtc_gpio_pullup_dis(slide) == ESP_OK && rtc_gpio_pulldown_en(slide) == ESP_OK;
+  if (!biasOK ||
+      esp_sleep_enable_ext1_wakeup_io(1ULL << slide, wakeMode) != ESP_OK ||
       gpio_hold_en(GPIO_NUM_22) != ESP_OK || gpio_hold_en(GPIO_NUM_23) != ESP_OK) {
     fatal();
     return;
@@ -267,8 +273,10 @@ void renderFrame() {
 }  // namespace
 
 bool powered() {
-  return digitalRead(D1) == LOW && slideChanges == seenChanges;
+  return digitalRead(D1) == slideOn && slideChanges == seenChanges;
 }
+
+uint32_t powerChangedMs() { return stableSince; }
 
 void led(bool on) {
   digitalWrite(LED_BUILTIN, on ? LOW : HIGH);
@@ -282,13 +290,15 @@ void start(Game& selected, void (*diagnostic)()) {
   frame.wokeFromSlide = esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_EXT1;
   Serial.begin(115200);  // Never wait for USB enumeration.
   const bool inputOK = rtc_gpio_deinit(slide) == ESP_OK;
-  pinMode(D1, INPUT_PULLUP);
+  // D1 is strictly an input. Pole B connects the rail to 3V3 in ON and
+  // discharges it through 1 kΩ in OFF. Never pull the idle rail high.
+  pinMode(D1, KEYCHAIN_LEGACY_WIRING ? INPUT_PULLUP : INPUT_PULLDOWN);
   // Set safe pad states before releasing the holds left by deep sleep.
   if (!isolateBus() || gpio_hold_dis(GPIO_NUM_22) != ESP_OK ||
       gpio_hold_dis(GPIO_NUM_23) != ESP_OK || !inputOK) return fatal();
   attachInterrupt(D1, slideChanged, CHANGE);
   seenChanges = slideChanges;
-  sampledOn = digitalRead(D1) == LOW;
+  sampledOn = digitalRead(D1) == slideOn;
   stableSince = millis();
   state = State::Settling;
 }
@@ -335,7 +345,7 @@ void tick() {
   }
 
   const uint32_t changes = slideChanges;
-  const bool on = digitalRead(D1) == LOW;
+  const bool on = digitalRead(D1) == slideOn;
   if (changes != seenChanges || on != sampledOn) {
     seenChanges = changes;
     sampledOn = on;

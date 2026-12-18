@@ -1,3 +1,4 @@
+// Match PowerConfig.h to the switch first. Default D1 HIGH in ON, legacy LOW in ON.
 // Select XIAO_ESP32C6, enable USB CDC On Boot and slide ON before uploading.
 #include "Keychain.h"
 #include "Sand.h"
