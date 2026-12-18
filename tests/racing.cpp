@@ -145,6 +145,37 @@ static void controls() {
   assert(same(grid,right.s));
 }
 
+static void camera() {
+  Driver left, right;
+  for(int i=0;i<27;++i) {
+    left.step(0,-.42f);
+    right.step(0,-.42f);
+  }
+  assert(same(left.s,right.s));
+  // From the same spot on the opening straight, steer in opposite
+  // directions. The horizon rolls, but the instrument panel stays level.
+  for(int i=0;i<5;++i) {
+    left.step(-.44f,-.42f);
+    right.step(.44f,-.42f);
+  }
+  auto horizon=[](const Screen& s,int x) {
+    // The banked line can step one pixel even across this small window.
+    for(int y=64;y>=42;--y) {
+      int hits=0;
+      for(int dx=-3;dx<=3;++dx) hits+=lit(s,x+dx,y)||lit(s,x+dx,y-1);
+      if(hits>=6) return y;
+    }
+    return -1;
+  };
+  const int a=horizon(left.s,4),b=horizon(left.s,121);
+  const int c=horizon(right.s,4),d=horizon(right.s,121);
+  assert(a>0 && d>0 && b-a>5 && c-d>5);
+  assert(!memcmp(left.s.pixels,right.s.pixels,128*2));
+  assert(left.pedal(112)==22 && right.pedal(112)==22);
+  left.redraw();
+  right.redraw();
+}
+
 static unsigned race(bool pause, bool steer=true) {
   Driver d;
   int lap=1;
@@ -185,9 +216,10 @@ int main(int argc,char**) {
   if (argc>1) preview();
   else {
     controls();
+    camera();
     const auto time=race(false);
     assert(time==race(true));
     assert(time<race(false,false)); // A driver who corners beats one who never steers.
-    puts("Racing passed: tilt, gas, brake, minimap, pause, restart, three laps and timing");
+    puts("Racing passed: tilt, horizon banking, level HUD, gas, brake, minimap, pause, restart, three laps and timing");
   }
 }

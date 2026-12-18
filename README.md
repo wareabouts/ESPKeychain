@@ -39,7 +39,7 @@ All seven apps keep their place while you switch apps. Slide OFF puts the XIAO t
 
 **[Labyrinth](firmware/Labyrinth-boards.png)** has 16 courses. The markings on the marble rotate as you roll it. The clock starts when the ball is released and resets on each attempt. In **Hunter**, take on 32 moving targets across Ridge, Tide and Moon. Each stage lasts 20 seconds. A hit scores 10, 20 or 30 by stage, with 10 extra for the center. In **Orbit**, tilt left and right through eight waves. Watch for diving enemies and finish quickly for bonus points. Both shooters fire on each short release.
 
-**[Racing](firmware/ESPKeychain/Racing.h)** puts you behind the wheel for three laps against three rivals. Tilt left or right to steer, forward for gas and back to brake. The **G** and **B** bars at bottom right show your input. Your car is the hollow diamond on the upper-right map. The dots mark your rivals.
+**[Racing](firmware/ESPKeychain/Racing.h)** puts you behind the wheel for three laps against three rivals. The camera banks into turns and follows the hills. Watch the chevrons for tight bends. Tilt left or right to steer, forward for gas and back to brake. The **G** and **B** bars show your input. The hollow diamond on the map marks your car, and dots mark your rivals.
 
 ### Leave your initials
 
