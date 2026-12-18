@@ -27,18 +27,33 @@ The table shows **time between completed pixel writes**. The rate is the recipro
 
 ## 3D Racing
 
-On December 18, 2026, the original-wiring XIAO averaged **28.9 screen updates per second** in a 4.4-second [Racing replay](ESPKeychain/Benchmark.cpp). All four cars accelerate from the line on Ridge. The player holds full throttle, then steers hard right from 2.88 to 3.56 seconds to trigger a rollover. The countdown and initial screen write are excluded.
+On December 18, 2026, the original-wiring XIAO averaged **24.8 screen updates per second** with tyre forces, suspension and particles in a 4.4-second [Racing replay](ESPKeychain/Benchmark.cpp). All four cars accelerate from the line on Ridge. The player holds full throttle and steers hard right from 2.88 to 3.56 seconds. The countdown and initial screen write are excluded.
 
 | XIAO build | Intervals | Physics and drawing | OLED writes | Mean interval | P95 interval | Updates/s |
 |---|---:|---:|---:|---:|---:|---:|
 | Direct projection | 103 | 22.96 ms | 18.62 ms | 42.43 ms | 52.60 ms | 23.6 |
 | Indexed geometry | 126 | 16.41 ms | 17.49 ms | 34.65 ms | 43.33 ms | 28.9 |
+| Indexed, tyre physics and particles | 109 | 19.27 ms | 20.16 ms | 40.25 ms | 47.98 ms | 24.8 |
 
 [Recorded timing rows](benchmarks/racing.csv) · [3D preview](Racing-preview.png)
 
-The [mesh builder](ESPKeychain/RaceModels.h) shares vertices between faces at compile time. The [renderer](ESPKeychain/RaceRenderer.h) uses fixed-point arithmetic to project each shared point once per object. Mean game work fell by 29%. I²C traffic also changed slightly because each run used real frame timing. The interval includes sensor polling and the loop yield. These are two short runs on one board. Other circuits, traffic patterns and steering inputs will change the rate.
+The [mesh builder](ESPKeychain/RaceModels.h) shares vertices between faces at compile time. The [renderer](ESPKeychain/RaceRenderer.h) uses fixed-point arithmetic to project each shared point once per object. Indexing reduced mean game work by 29% in the first two builds. The new handling and effects added 2.86 ms of game work and 2.67 ms of OLED writes relative to the indexed build. The steering inputs follow the same schedule, but the car takes a different path and changes different pixels. These short runs on one board cannot isolate the cost of each effect. Intervals include sensor polling and the loop yield.
 
-The Racing window completed on both builds. The first run later stopped at a menu test that still used the original button sequence. The current replay uses the tilt rings and confirmed taps. Version 2 of `BENCH!` adds the Racing rows before the original suite. The earlier three-run charts below use the December 17 data.
+The Racing window completed on all three builds. The first run later stopped at a menu test that still used the original button sequence. The current replay uses the tilt rings and confirmed taps. Version 2 of `BENCH!` adds the Racing rows before the original suite. The earlier three-run charts below use the December 17 data.
+
+### What makes the car roll?
+
+The [desktop test](../tests/race_physics.cpp) starts a single car on Ridge and deliberately steers off line. At each speed it tries left and right, nine steering amounts from 20% to 100%, 16 hold times from 160 to 1,360 ms and three pedal inputs (brake, coast, gas). It releases both controls after each hold and simulates up to 2.88 seconds in total. Each run counts once if the body leans past 1.1 radians (63°), even if it recovers. The angle controls the warning and tow prompt. It applies no force to the car. The rail column counts tips that precede any hit with a closing speed above 1 m/s.
+
+| Starting speed | Tipped in 864 trials | Tipped before any significant rail impact |
+|---|---:|---:|
+| 22 m/s | 0 | 0 |
+| 26 m/s | 0 | 0 |
+| 30 m/s | 2 | 0 |
+| 34 m/s | 172 | 110 |
+| 37 m/s | 208 | 161 |
+
+Every tip followed a loaded tyre touching gravel. The last row starts above the car's usual top speed. These are stress tests with injected starting speeds, so the counts do not predict a player's chances in a race. On a separate flat asphalt pad, sustained full steering lock at 12, 24 and 36 m/s kept body lean below 0.25 radians. The [game replay](../tests/racing.cpp) shows a recoverable skid and a later turn that tips the car after the controls are released.
 
 ## What fits in a frame
 

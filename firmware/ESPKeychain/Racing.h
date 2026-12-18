@@ -167,9 +167,10 @@ class Racing final : public keychain::Game {
     } else {
       const auto& road=heat.track.at(car.road.index);
       const char* message=nullptr;
-      if(car.rolling)message="ROLL!";
+      if(car.towable())message="TAP TO TOW";
+      else if(car.tipped())message="ROLL!";
       else if(car.impacts)message="BUMP!";
-      else if(car.stopped || (fabsf(car.road.side)>6 && car.speed()<1)) {
+      else if(fabsf(car.road.side)>6 && car.speed()<1) {
         const float steer=car.heading.right().dot(road.center+road.forward*12-car.position);
         message=steer>0?"TURN RIGHT >":"< TURN LEFT";
       } else if(car.heading.dot(road.forward)<-.1f)message="WRONG WAY";
@@ -219,6 +220,7 @@ class Racing final : public keychain::Game {
       choose(f);
     } else if(f.singleTap && view!=View::Countdown) {
       if(view==View::Result)grid();
+      else if(view==View::Play && heat.cars[0].towable())heat.tow(heat.cars[0]);
       else view=view==View::Play?View::Pause:View::Play;
       repaint=true;
     } else if(view==View::Play || view==View::Countdown)advance(f);

@@ -63,12 +63,15 @@ struct RacingDriver {
     return value==0?0:copysignf(.04f+.34f*fabsf(value),value);
   }
   // Only the host test has a driver for the player's car.
-  void drive(float desired=25) {
+  void drive(float pace=1.02f) {
     const auto& c=game.heat.cars[0];
     const auto& ahead=game.heat.track.at(c.road.index+3);
-    const auto aim=(ahead.center-c.position).unit();
-    step(tilt(race::clamp(4*aim.dot(c.heading.right()),-1,1)),
-         -tilt(race::clamp(.4f*(desired-c.speed()),-1,1)));
+    const auto delta=ahead.center-c.position;
+    const float v=c.speed();
+    const float aim=delta.dot(c.heading.right())/delta.dot(delta);
+    const float wheel=5.5f*aim*(1+.0016f*v*v)/.49f;
+    const float desired=fminf(29,pace*game.heat.track.at(c.road.index+1).entry);
+    step(tilt(race::clamp(wheel,-1,1)), -tilt(race::clamp(.35f*(desired-v),-1,1)));
   }
   void controls() {
     const auto ridge=s;
@@ -118,19 +121,55 @@ struct RacingDriver {
     step(0,-.5f,400);
     assert(game.heat.elapsed==400 && game.heat.cars[0].travel<.3f);
   }
-  void tumble(bool record=false) {
+  void skid(bool record=false) {
+    // The old scripted flip replay should now skid and stay upright.
     start();
-    bool rolled=false, airborne=false, inverted=false;
-    for(int frame=0;frame<120;++frame) {
+    bool smoke=false,dust=false,spark=false;
+    for(int frame=0;frame<160;++frame) {
       step(frame>=72 && frame<89?.45f:0,-.45f);
-      const auto& c=game.heat.cars[0];
-      rolled|=c.rolling;
-      airborne|=c.bounce>.1f;
-      inverted|=c.roll>=3 && c.roll<=3.5f;
+      assert(!game.heat.cars[0].tipped());
+      game.heat.effects.draw([&](float,float,float,float,float,float,race::Kind kind,float) {
+        smoke|=kind==race::Kind::Smoke;
+        dust|=kind==race::Kind::Dust;
+        spark|=kind==race::Kind::Spark;
+      });
       if(record)emit();
-      if(frame==92)redraw();
+      if(frame==84 || frame==101)redraw();
     }
-    assert(rolled && airborne && inverted && !game.heat.cars[0].rolling);
+    assert(smoke && dust && spark);
+    const auto& car=game.heat.cars[0];
+    assert(car.towable());
+    const float distance=car.travel;
+    const auto ms=game.heat.elapsed;
+    tap();
+    assert(!car.towable() && game.view==Racing::View::Play);
+    assert(car.travel==distance && game.heat.elapsed==ms);
+  }
+  void trip(bool record=false) {
+    // A much later turn starts with the outside tyres already in gravel.
+    // Steering and gas are released before the body tips.
+    start();
+    bool entered=false,slid=false,tipped=false;
+    for(int frame=0;frame<245;++frame) {
+      step(frame>=104 && frame<114?.45f:0,frame<114?-.45f:0);
+      const auto& car=game.heat.cars[0];
+      entered|=fabsf(car.road.side)>race::asphalt;
+      slid|=entered && fabsf(car.sideways())>5;
+      if(car.tipped()) {
+        assert(frame>114 && slid);
+        tipped=true;
+      }
+      if(record && frame>=84)emit();
+    }
+    const auto& car=game.heat.cars[0];
+    assert(tipped && car.towable() && fabsf(car.yawRate)<.05f);
+    tap();
+    assert(!car.tipped() && !car.towable());
+    for(int i=0;i<30;++i) {
+      step(0,-.4f);
+      if(record)emit();
+    }
+    assert(car.speed()>5);
   }
   void camera() {
     RacingDriver other;
@@ -185,7 +224,9 @@ struct RacingDriver {
 
 static void preview() {
   RacingDriver d;
-  d.tumble(true);
+  d.skid(true);
+  d.tap(true);
+  d.trip(true);
   d.tap(true);
   for(int i=0;i<38;++i) {
     d.step(i==19?.4f:0);
@@ -194,7 +235,7 @@ static void preview() {
   d.tap();
   for(int i=0;i<340;++i) {
     if(i<75)d.step(0,-.42f);
-    else d.drive(i<175?27:20);
+    else d.drive(1.12f);
     d.emit();
   }
 }
@@ -203,11 +244,12 @@ int main(int argc,char**) {
   else {
     RacingDriver().controls();
     RacingDriver().camera();
-    RacingDriver().tumble();
+    RacingDriver().skid();
+    RacingDriver().trip();
     for(unsigned i=0;i<raceTracks::count;++i) {
       const auto t=RacingDriver().finish(i,false);
       assert(t==RacingDriver().finish(i,true));
     }
-    puts("Racing passed: course selection, countdown, pedals, map, pause and three timed races");
+    puts("Racing passed: controls, skid, gravel rollover, recovery and three timed races");
   }
 }

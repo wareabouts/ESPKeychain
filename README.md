@@ -30,7 +30,7 @@ To reach Racing from Sand, hold and release, tilt up and tap Apps, then tilt tow
 | Jelly | Bounce away from the wall | Recenter the drop |
 | Hunter | Start, fire at the crosshairs or retry | Two shots during play |
 | Orbit | Start, fire, enter the next wave or retry | Two shots during play |
-| Racing | Start, pause, resume or retry | Return to course selection |
+| Racing | Start, pause, resume, tow when prompted or retry | Return to course selection |
 | Menu rings | Select the highlighted icon | Go up one level or resume from the main ring |
 | Scoreboard | Next table in the group | Back to the selection ring |
 | Diagnostic | Next instrument | Back to Settings |
@@ -41,7 +41,11 @@ All seven apps keep their place while you switch apps. Slide OFF puts the XIAO t
 
 **[Racing](firmware/ESPKeychain/Racing.h)** runs in 3D on the XIAO. Level the device, tilt left or right to pick **Ridge**, **Harbor** or **Mesa**, then tap. All four cars line up side by side. You can hold the gas through the 3–2–1 countdown. The clock starts at GO.
 
-Tilt sideways to steer, forward for gas and back to brake. The **G** and **B** bars show your input. The hollow diamond on the map marks your car and dots mark your rivals. You steer every turn. Brake before the chevrons. A hard turn at speed can roll the car, and bumping another car pushes you both. If you hit the rail, follow the turn prompt and ease back onto the road.
+Tilt sideways to steer, forward for gas and back to brake. The **G** and **B** bars show your input. The hollow diamond on the map marks your car and dots mark your rivals. You steer every turn. Brake before the chevrons for a clean line.
+
+**Try a drift.** Carry speed into a bend and keep some gas on as you turn. When the tail swings out, ease off and steer toward the slide. Look for tyre smoke on asphalt, grit on the shoulder and sparks when you clip a rival or the rail. A fast sideways slide into gravel can catch the wheels and tip the car over.
+
+If you get stuck, wait for **TAP TO TOW** and tap once. You'll restart upright at the same point along the course. The clock keeps running.
 
 ### Leave your initials
 

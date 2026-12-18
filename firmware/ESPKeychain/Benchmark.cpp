@@ -367,8 +367,8 @@ struct Suite {
   }
 
   bool raceTest() {
-    // Hold full throttle on Ridge, then turn hard enough to lift the
-    // wheels. Real loop pacing includes the sensor, physics and OLED.
+    // Hold full throttle on Ridge, then steer hard through a skid and
+    // into the gravel. Loop pacing includes the sensor, physics and OLED.
     Frame f{};
     racing.begin();
     f.singleTap=true;

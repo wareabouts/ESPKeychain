@@ -1,32 +1,14 @@
 #pragma once
 #include "RaceTracks.h"
-#include <math.h>
-#include <stdint.h>
+#include "RaceDynamics.h"
 
 // The ground plane is X,Z. Positions and velocity are in metres and m/s.
 // The racing line is used for lap timing, road contact and computer drivers.
 namespace race {
-inline float clamp(float v,float lo,float hi) { return v<lo?lo:v>hi?hi:v; }
-struct Vec {
-  float x,z;
-  Vec operator+(Vec b) const { return {x+b.x,z+b.z}; }
-  Vec operator-(Vec b) const { return {x-b.x,z-b.z}; }
-  Vec operator*(float k) const { return {x*k,z*k}; }
-  float dot(Vec b) const { return x*b.x+z*b.z; }
-  Vec right() const { return {-z,x}; }
-  float length() const { return sqrtf(dot(*this)); }
-  Vec unit() const { return *this*(1.f/length()); }
-};
-
 struct Station {
   Vec center,forward;
-  float height, distance, length;
+  float height, distance, length, entry;
 };
-struct Contact {
-  int index;
-  float distance, side, height, grade;
-};
-
 struct Track {
   static constexpr int knots=16, samples=12, count=knots*samples;
   Station points[count];
@@ -76,6 +58,19 @@ struct Track {
       p.length=(at(i+1).center-p.center).length();
       length+=p.length;
     }
+    // A braking plan for the three computer drivers, in m/s. Tight
+    // corners bound entry speed. Propagate limits back onto the straight.
+    for(int i=0;i<count;++i) {
+      const auto& a=at(i-2);
+      const auto& b=at(i+2);
+      const float curvature=fabsf(a.forward.right().dot(b.forward))/(b.center-a.center).length();
+      points[i].entry=12/fmaxf(curvature,.012f);
+    }
+    for(int i=count*2-1;i>=0;--i) {
+      auto& p=points[i%count];
+      p.entry=fminf(p.entry,at(i+1).entry+2*10*p.length);
+    }
+    for(auto& p:points)p.entry=sqrtf(p.entry);
   }
 
   // Search locally so a tight switchback cannot skip a checkpoint.
@@ -98,33 +93,19 @@ struct Track {
   }
 };
 
-struct Car {
-  Vec position, heading, velocity;
-  Contact road;
-  float travel, steer, roll, rollRate, lift;
-  float bounce, verticalSpeed;
-  int impacts;
-  bool stopped, rolling, finished, braking;
-  float speed() const { return velocity.dot(heading); }
-  // Height of the centre of the body as it pivots around the outside
-  // tyres. The suspension absorbs smaller leans before wheel lift.
-  float support() const {
-    return .68f*fabsf(cosf(roll))+(rolling?1.08f:.50f)*fabsf(sinf(roll));
-  }
-};
-
 struct Heat {
   static constexpr unsigned tick=16, laps=3;
   static constexpr float dt=tick*.001f;
   static constexpr float grid[4]={-1.35f,-4.05f,1.35f,4.05f};
   Track track{};
+  Particles effects;
   Car cars[4];
   uint32_t elapsed;
   unsigned rank;
 
   void reset(unsigned id) {
     if(track.id!=id || !track.length) track.build(id);
-    elapsed=0;rank=1;
+    elapsed=0;rank=1;effects.reset();
     for(int i=0;i<4;++i) {
       auto& c=cars[i];
       c={};
@@ -134,14 +115,32 @@ struct Heat {
     }
   }
 
-  void relocate(Car& c,Vec next) const {
-    const auto hit=track.locate(next,c.road.index);
-    // A barrier stops outward motion completely. Sliding a car along the
-    // rail would carry a driver around the lap without any steering input.
-    if(fabsf(hit.side)>7.0f && fabsf(hit.side)>=fabsf(c.road.side)) {
-      c.velocity={};
-      c.stopped=true;
-      return;
+  void relocate(Car& c,Vec next) {
+    auto hit=track.locate(next,c.road.index);
+    // Resolve normal momentum at the barrier, retaining a grazing car's
+    // tangent velocity. Friction limits rubbing the barrier round a bend.
+    constexpr float limit=rail-.85f;
+    // Project again if the correction crossed a segment boundary.
+    for(int i=0;i<3 && fabsf(hit.side)>limit;++i) {
+      const Vec edge=(track.at(hit.index+1).center-track.at(hit.index).center).unit();
+      const Vec normal=edge.right()*(hit.side>0?1.f:-1.f);
+      next=next-normal*(fabsf(hit.side)-limit+.001f);
+      hit=track.locate(next,hit.index);
+      const float closing=c.velocity.dot(normal);
+      if(closing>0) {
+        const float impulse=1.18f*closing;
+        const float scrape=clamp(c.velocity.dot(edge),-.94f*impulse,.94f*impulse);
+        const Vec change=normal*impulse+edge*scrape;
+        c.velocity=c.velocity-change;
+        // Contact is near bumper height. Most of the impulse stays in
+        // translation. Gravel can exert a much longer lever at the tyres.
+        c.rollRate-=.045f*change.dot(c.heading.right())/Car::rollInertia;
+        if(closing>1) {
+          c.impacts=8;
+          const Vec point=next+normal*.86f;
+          effects.impact(point.x,hit.height+.55f,point.z,c.velocity.x,c.velocity.z,impulse);
+        }
+      }
     }
     float d=hit.distance-c.road.distance;
     if(d>track.length*.5f)d-=track.length;
@@ -149,89 +148,67 @@ struct Heat {
     c.travel+=d;
     c.position=next;
     c.road=hit;
-    c.stopped=false;
   }
 
-  // Only computer drivers use pursuit. Aim at a point ahead in the
-  // driver's lane and slow down before entering the tightest corners.
+  // Explicit trackside recovery, only when stranded. Return to the same
+  // distance along the course, out of the path of the racing line.
+  void tow(Car& c) {
+    if(!c.towable())return;
+    const auto& a=track.at(c.road.index);
+    const Vec tangent=(track.at(c.road.index+1).center-a.center).unit();
+    const Vec center=a.center+tangent*(c.road.distance-a.distance);
+    const float travel=c.travel;
+    const int index=c.road.index;
+    const float offset=c.road.side<0?-3.6f:3.6f;
+    // Prefer the nearest shoulder unless a rival occupies it.
+    Vec spot=center;
+    float best=-1;
+    for(float lane:{offset,-offset,0.f}) {
+      const Vec candidate=center+tangent.right()*lane;
+      float clearance=10; // squared distance used by bump()
+      for(const auto& other:cars) {
+        if(&other==&c || other.finished)continue;
+        const Vec gap=other.position-candidate;
+        clearance=fminf(clearance,gap.dot(gap));
+      }
+      if(clearance>best) { best=clearance;spot=candidate; }
+      if(best>=10)break;
+    }
+    c={};
+    c.position=spot;
+    c.road=track.locate(c.position,index);
+    c.travel=travel;
+    c.heading=tangent;
+  }
+
   void computer(int i,float& wheel,float& pedal) const {
     const auto& c=cars[i];
     const int n=c.road.index;
     const auto& ahead=track.at(n+3);
-    const auto& farther=track.at(n+6);
-    const float lane=grid[i]*.7f;
-    const Vec aim=(ahead.center+ahead.forward.right()*lane-c.position).unit();
-    const float bend=fabsf(track.at(n).forward.right().dot(farther.forward));
-    const float desired=(19+i*2)-(6+i)*bend;
-    wheel=clamp(c.heading.right().dot(aim)*3.8f,-1,1);
-    pedal=clamp((desired-c.speed())*.35f,-1,.84f);
+    const float lane=grid[i]*.58f;
+    const Vec aim=ahead.center+ahead.forward.right()*lane-c.position;
+    const float speed=c.speed();
+    const float demand=2*(2*Car::axle)*c.heading.right().dot(aim)/fmaxf(1,aim.dot(aim));
+    wheel=clamp(demand*(1+.0016f*speed*speed)/.49f*1.25f,-1,1);
+    const float desired=fminf(19+2*i,track.at(n+1).entry*(.81f+.06f*i));
+    pedal=clamp((desired-speed)*.35f,-1,.86f);
   }
 
   void drive(Car& c,float wheel,float throttle) {
-    float speed=clamp(c.speed(),0,36);
-    c.braking=throttle<-.05f;
-    if(c.impacts>0)--c.impacts;
-    const bool grass=fabsf(c.road.side)>5.2f;
-    const bool wasRolling=c.rolling;
-    const float before=wasRolling?c.support():.68f;
-    c.steer+=(wheel-c.steer)*.2f;
-    if(!c.rolling) {
-      // At low speed the wheels can pivot away from a barrier. With the
-      // wheel centred, the heading is independent of every track tangent.
-      const float yaw=c.steer*(c.stopped || grass ? 1.9f :
-          clamp(speed*.13f,0,1)*(2.05f-.020f*speed));
-      if(yaw!=0) c.heading=(c.heading+c.heading.right()*(yaw*dt)).unit();
-      const Vec side=c.heading.right();
-      const float slip=c.velocity.dot(side)*(grass?.86f:.77f);
-      const float slope=c.road.grade*c.heading.dot(track.at(c.road.index).forward);
-      const float thrust=throttle*(throttle>0?13.f:26.f);
-      speed=clamp(speed+dt*(thrust-1.2f-.002f*speed*speed-7*slope-
-                            (grass && speed>7?29.f:0)),0,36);
-      c.velocity=c.heading*speed+side*slip;
-
-      // Sprung body roll followed by wheel lift. The integrated load must
-      // persist, so a quick correction or a slow hairpin won't flip a car.
-      const float load=yaw*speed;
-      const float excess=fabsf(load)-37;
-      c.lift=clamp(c.lift+dt*(excess>0?excess: -15),0,4);
-      c.rollRate+=dt*(load*.48f-88*c.roll-14*c.rollRate);
-      c.roll+=dt*c.rollRate;
-      if(c.lift>2.5f) {
-        c.rolling=true;
-        c.rollRate=load>0?7.8f:-7.8f;
-        c.verticalSpeed=4.5f;
-      }
-    } else {
-      // Tumble about the outer tyres. Friction bleeds momentum until the
-      // wheels land. Steering resumes in the original direction of travel.
-      c.velocity=c.velocity*.966f;
-      c.rollRate*=.995f;
-      c.roll+=dt*c.rollRate;
-      if(fabsf(c.roll)>=6.2831853f) {
-        c.rolling=false;
-        c.roll=c.rollRate=c.lift=0;
-        c.steer=0;
-      }
-    }
-    // Wheel lift launches the body. While airborne the centre falls under
-    // gravity. A tyre, door or the roof can strike the road and rebound.
-    if(c.rolling || wasRolling || c.bounce>0 || c.verticalSpeed!=0) {
-      c.verticalSpeed-=9.81f*dt;
-      const float support=c.rolling?c.support():.68f;
-      c.bounce+=before-support+c.verticalSpeed*dt;
-      if(c.bounce<=0) {
-        c.bounce=0;
-        c.verticalSpeed=c.verticalSpeed< -1 ? -.25f*c.verticalSpeed : 0;
-      }
-    }
+    dynamics::integrate(c,track.at(c.road.index).forward,wheel,throttle,dt,effects);
     relocate(c,c.position+c.velocity*dt);
+    const bool stuck=c.tipped() || fabsf(c.road.side)>6 ||
+                     c.heading.dot(track.at(c.road.index).forward)<0;
+    if(stuck && c.velocity.dot(c.velocity)<2.25f && fabsf(c.rollRate)<1) {
+      if(c.stranded<200)++c.stranded;
+    } else c.stranded=0;
   }
 
   // Oriented rectangles inset from the rendered 2.15 x 3.3 m cars. Test
   // both pairs of local axes and separate on the least-overlapping axis.
   bool bump(Car& a,Car& b) {
     const Vec diff=b.position-a.position;
-    if(diff.dot(diff)>10 || a.finished || b.finished)return false;
+    if(diff.dot(diff)>10 || fabsf(a.height-b.height)>1.32f || a.finished || b.finished)return false;
     const Vec axes[]={a.heading,a.heading.right(),b.heading,b.heading.right()};
     float overlap=10;
     Vec normal{};
@@ -246,21 +223,37 @@ struct Heat {
     const Vec separation=normal*(.5f*overlap+.002f);
     relocate(a,a.position-separation);
     relocate(b,b.position+separation);
-    const float closing=(a.velocity-b.velocity).dot(normal);
+    // A glancing impact applies an equal and opposite impulse at the
+    // contact point. Offset hits exchange both translation and yaw.
+    const Vec arm=(b.position-a.position)*.5f;
+    const Vec tangent=arm.right();
+    const float torque=tangent.dot(normal);
+    const float closing=(a.velocity-b.velocity).dot(normal)+(a.yawRate+b.yawRate)*torque;
     if(closing>0) {
-      const Vec impulse=normal*(closing*.64f);
+      const float j=1.28f*closing/(2+2*torque*torque/Car::yawInertia);
+      const Vec impulse=normal*j;
       a.velocity=a.velocity-impulse;
       b.velocity=b.velocity+impulse;
-      if(closing>1) a.impacts=b.impacts=8;
+      a.yawRate-=torque*j/Car::yawInertia;
+      b.yawRate-=torque*j/Car::yawInertia;
+      if(closing>1) {
+        a.impacts=b.impacts=8;
+        const Vec point=a.position+arm, v=(a.velocity+b.velocity)*.5f;
+        effects.impact(point.x,a.road.height+.58f,point.z,v.x,v.z,j);
+      }
     }
     return true;
   }
 
   void step(float wheel,float pedal) {
     elapsed+=tick;
+    effects.step(dt);
     for(int i=0;i<4;++i) {
       if(cars[i].finished)continue;
-      if(i) computer(i,wheel,pedal);
+      if(i) {
+        if(cars[i].stranded>=125)tow(cars[i]);
+        computer(i,wheel,pedal);
+      }
       drive(cars[i],wheel,pedal);
     }
     for(int i=0;i<4;++i)

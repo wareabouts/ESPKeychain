@@ -146,13 +146,36 @@ class Renderer {
     const View r=basis(car.heading.right(),0);
     const float co=cosf(car.roll),si=sinf(car.roll);
     const View up=u*co-r*si;
-    // Raise the centre above the contact edge as the car rolls over its
-    // outside wheels, door, roof and back onto all four tyres.
     // A dark contact patch keeps the silhouette visible over white lines.
     const View span=r*1.19f, rear=pos-f*1.88f, nose=pos+f*1.72f;
     panel(rear-span,rear+span,nose+span,nose-span,false,135);
-    model(vehicles[player][car.braking],pos+u*(car.support()+car.bounce)-up*.68f-f*1.17f,
+    model(vehicles[player][car.braking],pos+u*car.height-up*Car::cg-f*1.17f,
           r*co+u*si,up,f);
+  }
+
+  void debris(const Particles& particles) {
+    particles.draw([&](float x,float y,float z,float dx,float dy,float dz,Kind kind,float life) {
+      const View v=camera({x,z},y);
+      if(v.z<3 || v.z>42 || fabsf(v.x)>v.z)return;
+      const Point p=project(v);
+      if(unsigned(p.x)>=128 || p.y<top || p.y>=128)return;
+      if(kind==Kind::Spark) {
+        line(v,v+basis({dx,dz},dy),true);
+        if(life>.6f && p.y>top)put(p.x,p.y-1,p.z,true);
+        return;
+      }
+      // Sparse white flecks leave the road legible. Smoke spreads into
+      // hollow puffs as it rises, grit stays solid and falls back down.
+      if(kind==Kind::Smoke && v.z<16 && life>.2f) {
+        const int width=life>.6f?1:2;
+        if(p.x>=width)put(p.x-width,p.y,p.z,true);
+        if(p.x+width<128)put(p.x+width,p.y,p.z,true);
+        if(p.y>top)put(p.x,p.y-1,p.z,true);
+      } else {
+        put(p.x,p.y,p.z,true);
+        if(life>.65f && v.z<12 && p.x<127)put(p.x+1,p.y,p.z,true);
+      }
+    });
   }
 
   void backdrop(unsigned course) {
@@ -196,7 +219,7 @@ class Renderer {
       if(start.center.z< -6 || start.center.z>90 ||
          fabsf(start.center.x)>.85f*start.center.z+17)continue;
       const int j=(n+Track::count)%Track::count;
-      panel(start.at(-7.5f),start.at(7.5f),b.at(7.5f),b.at(-7.5f),false);
+      panel(start.at(-rail),start.at(rail),b.at(rail),b.at(-rail),false);
       if(j%2==0)line(start.center,b.center,true,80);
       if(j==0) {
         const View step=(b.center-start.center)*.16f;
@@ -208,12 +231,24 @@ class Renderer {
       }
       for(int side=-1;side<=1;side+=2) {
         const float sign=float(side);
-        const View edge=start.at(5.4f*sign),end=b.at(5.4f*sign);
+        const View edge=start.at(asphalt*sign),end=b.at(asphalt*sign);
         line(edge,end,true,90);
         if(j%2)panel(edge,start.at(6.1f*sign),b.at(6.1f*sign),end,true,85);
-        const View post=start.at(7.6f*sign);
+        const View post=start.at(rail*sign);
+        // Stationary grit marks the loose shoulder. A moving plume can
+        // then be distinguished from the edge of the asphalt.
+        if(post.z>4 && post.z<32 && fabsf(post.x)<post.z) {
+          for(int k=0;k<5;++k) {
+            const float t=((j*11+k*7)%23)*.04f;
+            const float offset=sign*(6.4f+((j*7+k*5)%13)*.26f);
+            const View grit=start.at(offset)*(1-t)+b.at(offset)*t;
+            if(grit.z<nearPlane)continue;
+            const Point p=project(grit);
+            if(unsigned(p.x)<128 && p.y>=top && p.y<128)put(p.x,p.y,p.z+85,true);
+          }
+        }
         line(post,post+up*1.15f,true);
-        line(post+up*.88f,b.at(7.6f*sign)+up*.88f,true);
+        line(post+up*.88f,b.at(rail*sign)+up*.88f,true);
         // A warning board on the outside of each sharp bend.
         const auto& p=track.at(n);
         if(j%3==0 && p.forward.right().dot(track.at(n+4).forward)*sign<-.38f) {
@@ -224,7 +259,7 @@ class Renderer {
           line(post,tip,true);
         }
         if((j+(side==1?3:0))%6)continue;
-        const View base=start.at(sign*11.8f);
+        const View base=start.at(sign*(rail+4));
         if(base.z<8 || base.z>75 || fabsf(base.x)>.8f*base.z+3)continue;
         model(scenery[track.id][(j/3)%3==1],base,start.right,up,basis(p.forward,0));
       }
@@ -237,8 +272,11 @@ class Renderer {
     const Car& c=heat.cars[0];
     const Track& track=heat.track;
     const int n=c.road.index;
-    const float lean=c.steer*clamp(c.speed()/20,0,1);
-    forward=(c.heading-c.heading.right()*(lean*.16f)).unit();
+    // Follow the direction of motion partway so the tail visibly steps
+    // out when the car slides. Bank from tyre forces, not the tilt input.
+    const float lean=clamp(c.cornering/26,-1,1);
+    const float slide=clamp(c.sideways()/fmaxf(9,fabsf(c.speed())),-.62f,.62f);
+    forward=(c.heading+c.heading.right()*(slide*.8f-lean*.09f)).unit();
     eye=c.position-forward*10.8f;
     const Station& a=track.at(n-2);
     const Station& b=track.at(n+2);
@@ -251,6 +289,7 @@ class Renderer {
     backdrop(track.id);
     road(track,n);
     for(int i=3;i>=0;--i)vehicle(heat.cars[i],track,i==0);
+    debris(heat.effects);
   }
 };
 } // namespace race
