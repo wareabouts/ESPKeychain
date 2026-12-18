@@ -60,9 +60,11 @@ If you get stuck, wait for **TAP TO TOW** and tap once. You'll restart upright a
 
 **Best** keeps the top five positive scores for each shooter, the five quickest three-lap times on each Racing course and the fastest successful attempt on each Labyrinth board. Tilt to choose a game. In Racing, tap to cycle through courses. Older times appear under Classic if present. For Labyrinth, choose a group of four boards. Names and records are stored locally in flash and survive sleep and reset. Erasing all flash removes them. A failed write keeps the entry on screen for another attempt.
 
-### Storage and sound
+### Battery, storage and sound
 
-The **Apps** header shows the percentage of the firmware slot in use. **Settings → Storage** gives the used, total and free space in KiB. The separate NVS count tracks entries shared by scores, settings and system data. **Settings → System** shows working memory.
+The **top right** of each menu estimates battery charge in 5% steps. **Settings → Power** shows millivolts. A brief low-battery icon warns you during play. If the game pauses with a charge prompt, **slide OFF and charge**. The display and meter lose power in OFF, so use the red charging LED. [How the meter and warnings work](docs/battery.md#reading-the-meter)
+
+The **top left** of Apps shows the percentage of the firmware slot in use. **Settings → Storage** gives the used, total and free space in KiB. The separate NVS count tracks entries shared by scores, settings and system data. **Settings → System** shows working memory.
 
 **Settings → Sound** starts at OFF. Tap to cycle through LOW, MED, HIGH and OFF. Hold to replay the two-note sample at the selected level. The console remembers the setting. All seven apps have effects, including the starting lights, skids and collisions in Racing. [Trace the optional piezo in 3D](https://wareabouts.github.io/ESPKeychain/Wiring.html#sound).
 

@@ -8,6 +8,7 @@
 #include "Hunter.h"
 #include "Orbit.h"
 #include "Racing.h"
+#include "BatteryArt.h"
 #include <cassert>
 #include <cstdio>
 
@@ -289,6 +290,27 @@ int main(int argc,char** argv) {
                         {racing,"RACING","PAUSE",Launcher::Icon::Car,Scores::Table::Racing}};
   constexpr unsigned appCount=sizeof apps / sizeof apps[0];
   Device d(apps,services,&scores);
+  if (argc==2 && !strcmp(argv[1],"--battery")) {
+    auto capture=[&] { fwrite(d.screen.pixels,1,sizeof d.screen.pixels,stdout); };
+    for (int i=0;i<44;++i) d.step(16);
+    batteryArt::Badge badge;
+    const auto before=d.screen;
+    badge.draw(d.screen);
+    capture();
+    badge.restore(d.screen);
+    assert(equal(before,d.screen));
+    Battery battery;
+    battery.sample(3500);
+    battery.sample(3490);
+    assert(battery.paused);
+    batteryArt::reminder(d.screen,battery);
+    capture();
+    for (int i=0;i<7;++i) battery.sample(3900);
+    assert(battery.ready());
+    batteryArt::reminder(d.screen,battery);
+    capture();
+    return 0;
+  }
   const bool preview = argc == 1 || strcmp(argv[1],"--check");
   d.hold();
   d.point(0,4);

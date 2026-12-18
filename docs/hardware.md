@@ -88,7 +88,9 @@ Use matched 220 kΩ 1% resistors for R1 and R2. Put the 100 nF capacitor in para
 
 ### Pack checks before removing the plug
 
-The prototype JLJLUP LP502030 is marked 3.7 V, 250 mAh, 0.925 Wh. The label does not establish protection or permitted current. Confirm the exact pack has single-cell overcharge, over-discharge and short-circuit protection, supports 4.2 V charging at the XIAO’s nominal 120 mA (0.48 C) with tolerance, and can supply the total peak load. Wi-Fi transmission can exceed 300 mA for the chip alone. If any limit is unknown, use USB until a suitable protected pack is verified. [Seeed charger](https://files.seeedstudio.com/wiki/SeeedStudio-XIAO-ESP32C6/XIAO_ESP32_C6_v1.0_SCH_260114.pdf#page=4) · [Cell protection](https://learn.adafruit.com/li-ion-and-lipoly-batteries/protection-circuitry) · [ESP32-C6 current consumption](https://documentation.espressif.com/esp32-c6_datasheet_en.pdf#page=65)
+The prototype JLJLUP LP502030 is marked 3.7 V, 250 mAh, 0.925 Wh. The label does not establish protection or permitted current. Check the pack maker’s specifications for [hardware protection](https://www.ti.com/product/BQ2970) against overcharge, over-discharge, overcurrent and short circuits. Confirm the pack supports 4.2 V charging at the [XIAO’s nominal 120 mA](https://files.seeedstudio.com/wiki/SeeedStudio-XIAO-ESP32C6/XIAO_ESP32_C6_v1.0_SCH_260114.pdf#page=4) (0.48 C) with tolerance and can supply the total peak load. [Wi-Fi transmission](https://documentation.espressif.com/esp32-c6_datasheet_en.pdf#page=65) can exceed 300 mA for the chip alone.
+
+**If any rating or protection is unknown, keep the pack isolated when using USB.** USB can charge an attached cell even in OFF. The [low-battery pause](battery.md#when-the-battery-runs-low) leaves BAT connected. Use a [documented protected pack](https://learn.adafruit.com/li-ion-and-lipoly-batteries/protection-circuitry) before testing on battery.
 
 Verify actual polarity using a voltmeter. Keep the plug through testing. For a hardwired final assembly, join the factory leads to the prepared pigtails away from the cell. **Cut, join and individually insulate one lead completely before touching the other.** Never put cutters across both, work directly on the pouch tabs, or heat the cell. Stagger and insulate the joints and support the wire jackets. Follow the pack maker’s limits on lead modification. Stop using a damaged, hot or swollen pack. [LiPo lead precautions](https://www.horizonhobby.com/on/demandware.static/-/Sites-horizon-master/default/dwf466d0fb/Manuals/Reedy-LiPo-Manual-MULTI.pdf#page=1)
 
@@ -134,7 +136,7 @@ Choose **Settings → Power** to compare the battery reading with a meter. See t
 
 ## Troubleshooting
 
-**Blank during play?** Double-tap D8 with the slide ON. If the panel was intentionally dark, the current game returns. A full OFF/ON cycle also restores the panel and starts a new game.
+**Blank during play?** With the slide ON, press D8 to recall a [low-battery message](battery.md#when-the-battery-runs-low). If prompted, slide OFF and charge. If you turned off the panel in Sand, double-tap D8 to restore it.
 
 **Blank after a verified upload?** If you used BOOT + RESET to enter programming mode, keep the slide ON, release BOOT and tap **R / RESET alone** once. The XIAO can stay in the USB bootloader even after verification. While it waits for another upload, the green sensor LED can be lit and the game button has no effect. The slide leaves the processor powered. For routine updates, slide ON and upload directly over USB. [Espressif’s explanation](https://docs.espressif.com/projects/esptool/en/latest/esp32c6/troubleshooting.html#leaving-download-mode-in-usb-serial-jtag-mode)
 
@@ -148,7 +150,7 @@ Count the short flashes of the XIAO user LED in each two-second cycle. For codes
 | 4 | Sensor identity | A device answered with an unexpected ID. Confirm the chip is an MPU-6050 before changing drivers. |
 | 5 | Power or pin setup | The processor stays awake to preserve USB access. Slide ON, check the board selection, upload SleepCheck and reset. |
 
-A working OLED also shows sensor errors. With USB CDC On Boot enabled, open Serial Monitor at 115200 and send `?` at any time during play or a fault. The shared runtime reports module and D8 status or repeats the current recovery instructions. It consumes incoming serial characters, so reserve that input for diagnostics. For intermittent transfers, test at 100 kHz by setting `busHz` to `100000` in Keychain.cpp and check the pull-ups and wiring. Full-screen refresh will be slower.
+A working OLED also shows sensor errors. With USB CDC On Boot enabled, open Serial Monitor at 115200 and send `?` at any time during play or a fault. The shared runtime reports module and D8 status, battery millivolts and estimated percentage when available, or the current recovery instructions. It consumes incoming serial characters, so reserve that input for diagnostics. For intermittent transfers, test at 100 kHz by setting `busHz` to `100000` in Keychain.cpp and check the pull-ups and wiring. Full-screen refresh will be slower.
 
 ### If a bench check fails
 

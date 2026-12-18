@@ -20,6 +20,7 @@ Result begin();
 // Failed or interrupted reads leave all three outputs unchanged.
 Result readTilt(int16_t& x, int16_t& y, int16_t& z);
 Result enableGyro(bool enabled);
+Result sleepMotion();
 Result readGyro(int16_t& x, int16_t& y, int16_t& z);
 
 // 2,048 bytes. Pixel (x,y) is bit y%8 of pixels[(y/8)*128+x].

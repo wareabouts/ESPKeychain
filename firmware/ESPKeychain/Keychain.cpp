@@ -1,4 +1,5 @@
 #include "Keychain.h"
+#include "BatteryArt.h"
 #include "Devices.h"
 #include "PowerConfig.h"
 #include "Sound.h"
@@ -23,7 +24,7 @@ constexpr uint32_t settleMs = 40, buttonMs = 15, doubleTapMs = 320;
 constexpr uint32_t busHz = 400000;
 using devices::Result;
 
-enum class State { Settling, Playing, Retry, Fatal };
+enum class State { Settling, Playing, Pause, Retry, Fatal };
 State state;
 Game* game;
 Screen screen;
@@ -31,6 +32,10 @@ Frame frame;
 bool started, busStarted, sampledOn, rawButton, firstFrame;
 bool tapPending, consumed;
 bool gyroOn;
+bool badgeVisible, warningSent;
+uint32_t warningAt, reminderAt;
+unsigned reminderMv;
+bool reminderReady;
 uint32_t gyroStarted;
 uint32_t pressedAt, releasedAt;
 void (*runDiagnostic)();
@@ -219,7 +224,44 @@ void play() {
   state = State::Playing;
 }
 
-void renderFrame() {
+// Keep USB, D1 and the battery monitor responsive. The normal deep sleep
+// wake level is already asserted while the switch is ON.
+void pauseForCharge(Battery& battery) {
+  const uint32_t now = millis();
+  const bool entering = state != State::Pause;
+  if (entering) {
+    speaker.stop();
+    state = State::Pause;
+    matched = 0;
+    tapPending = false;
+    // A missing sensor shouldn't obscure the instruction to slide OFF.
+    if (devices::sleepMotion()==Result::Interrupted || !powered()) return;
+  } else if (frame.pressed && battery.ready() && reminderReady && screen.panelOn) {
+    battery.resume();
+    if (!isolateBus()) return fatal();
+    return play();  // Reinitialize the modules, preserve the game and its clock.
+  }
+  if (entering || frame.pressed) reminderAt = now;
+  clearButtonEvents();
+  const bool show = now - reminderAt < 10000;
+  if (show && (entering || !screen.panelOn || reminderMv != battery.mv ||
+               reminderReady != battery.ready())) {
+    Screen notice;
+    batteryArt::reminder(notice,battery);
+    const Result sent = devices::show(notice.pixels);
+    if (sent != Result::Ok) return deviceFault(sent);
+    reminderMv = battery.mv;
+    reminderReady = battery.ready();
+  }
+  if (screen.panelOn != show) {
+    const Result toggled = devices::setPanel(show);
+    if (toggled != Result::Ok) return deviceFault(toggled);
+    screen.panelOn = show;
+  }
+  delay(15);
+}
+
+void renderFrame(const Battery* battery) {
   // Reuse the sample between 8 ms simulation steps. Poll the button and
   // slide every tick even when the OLED is idle.
   static uint32_t lastTilt;
@@ -265,15 +307,27 @@ void renderFrame() {
   if (frame.longPress) speaker.stop();
   game->update(frame, screen);
   clearButtonEvents();
+  if (!battery || !battery->low) warningSent = false;
+  const bool warn = battery && battery->low && screen.panelOn && game->allowBatteryBadge();
+  if (warn && (!warningSent || now-warningAt >= 60000)) {
+    warningSent = true;
+    warningAt = now;
+  }
+  const bool badge = warn && now-warningAt < 2000;
+  if (badgeVisible != badge) screen.dirty = true;
+  badgeVisible = badge;
   if (busStarted && screen.panelOn != wasOn) {
     const Result toggled = devices::setPanel(screen.panelOn);
     if (toggled != Result::Ok) return deviceFault(toggled);
   }
   if (busStarted && screen.dirty && powered()) {
+    batteryArt::Badge overlay;
+    if (badge) overlay.draw(screen);
     const Result sent = devices::show(screen.pixels, [] {
       sampleButton();
       speaker.poll();
     });
+    if (badge) overlay.restore(screen);
     if (sent != Result::Ok) return deviceFault(sent);
     screen.dirty = false;
   }
@@ -294,6 +348,7 @@ void start(Game& selected, void (*diagnostic)()) {
   game = &selected;
   runDiagnostic = diagnostic;
   started = false;
+  badgeVisible = warningSent = false;
   frame = {};
   frame.wokeFromSlide = esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_EXT1;
   Serial.begin(115200);  // Never wait for USB enumeration.
@@ -311,7 +366,7 @@ void start(Game& selected, void (*diagnostic)()) {
   state = State::Settling;
 }
 
-void tick() {
+void tick(Battery* battery) {
   delay(1);  // Yield without a blocking game loop or a wait for the host.
   speaker.poll();
   const uint32_t now = millis();
@@ -319,18 +374,25 @@ void tick() {
   // on demand without starting a transfer, waking modules or restarting play.
   const int command = state != State::Settling && Serial.available() ? Serial.read() : -1;
   if (command == '?') {
-    if (state != State::Playing) Serial.println(faultMessage);
+    if (state == State::Fatal || state == State::Retry) Serial.println(faultMessage);
     else if (powered()) {
-      if (!busStarted) Serial.print("Modules disabled");
+      if (state == State::Pause) Serial.print("Low battery pause | Slide OFF and charge");
+      else if (!busStarted) Serial.print("Modules disabled");
       else Serial.print(screen.panelOn ? "OLED and motion active" : "OLED off, motion active");
       if (*game->name()) {
         Serial.print(" | ");
         Serial.print(game->name());
       }
       Serial.println(frame.held ? " | D8 pressed" : " | D8 released");
+      if (battery && battery->mv) {
+        char reading[48];
+        snprintf(reading,sizeof reading,"Battery %u mV | est %d%%",battery->mv,Battery::percent(battery->mv));
+        Serial.println(reading);
+      }
     }
   }
-  if (command >= 0 && runDiagnostic && state == State::Playing && busStarted && powered()) {
+  if (command >= 0 && runDiagnostic && state == State::Playing && busStarted && powered() &&
+      !(battery && battery->paused)) {
     static constexpr char request[] = "BENCH!";
     matched = command == request[matched] ? matched+1 : 0;
     if (matched == sizeof(request)-1) {
@@ -384,7 +446,8 @@ void tick() {
     return;
   }
   sampleButton();
-  renderFrame();
+  if (busStarted && battery && battery->paused) return pauseForCharge(*battery);
+  renderFrame(battery);
 }
 
 }  // namespace keychain

@@ -19,7 +19,49 @@ const char* password() { return "TEST"; }
 void draw(keychain::Screen& s) { s.plot(1,1); }
 }
 
+void checkBattery() {
+  assert(Battery::percent(0)==-1);
+  assert(Battery::percent(3300)==0 && Battery::percent(3500)==5);
+  assert(Battery::percent(3600)==10 && Battery::percent(3800)==50);
+  assert(Battery::percent(4200)==100 && Battery::percent(4400)==100);
+  for (unsigned mv=2300;mv<=4400;++mv) {
+    const int p=Battery::percent(mv);
+    assert(p>=Battery::percent(mv-1) && p<=100 && p%5==0);
+  }
+  Battery b;
+  b.sample(3450);
+  b.sample(4401);
+  assert(!b.mv && !b.paused);
+  b.sample(3490);
+  b.sample(3750); // Brief sag.
+  b.sample(3600);
+  assert(!b.low && !b.paused);
+  b.sample(3600);
+  assert(b.low && !b.paused);
+  b.sample(3660);
+  assert(b.low);
+  b.sample(3700);
+  assert(!b.low);
+  b.sample(3500);
+  assert(!b.paused);
+  b.sample(3500);
+  assert(b.paused);
+  for (int i=0;i<6;++i) b.sample(3900);
+  assert(!b.ready());
+  b.sample(0);
+  b.resume();
+  assert(!b.mv && b.paused);
+  for (int i=0;i<6;++i) b.sample(3750);
+  assert(!b.ready());
+  b.sample(3750);
+  assert(b.ready() && b.paused);
+  b.sample(3749);
+  b.resume();
+  assert(!b.ready() && b.paused);
+}
+
 int main() {
+  checkBattery();
   using W = MenuServices::Wifi;
   Console c;
   board.now = UINT32_MAX-2048;
@@ -79,6 +121,16 @@ int main() {
   c.poll();
   assert(!hotspot::on && c.status().wifi == W::Off);
   c.setWifi(true);
+  adcReading=1750;
+  board.now+=5000;
+  c.poll();
+  for (int i=0;i<100;++i) c.poll(); // Cached reads cannot confirm the dip.
+  assert(hotspot::on && !c.battery().paused);
+  board.now+=5000;
+  c.poll();
+  assert(c.battery().paused==bool(samples));
+  c.setWifi(true);
+  assert(hotspot::on==!samples);
   board.level[D1] = slideOff;
   const unsigned before = adcReads;
   c.poll();

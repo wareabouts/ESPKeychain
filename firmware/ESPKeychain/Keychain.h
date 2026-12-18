@@ -1,6 +1,7 @@
 #pragma once
 #include <stdint.h>
 #include <string.h>
+struct Battery;
 
 namespace keychain {
 
@@ -50,6 +51,7 @@ struct Game {
   virtual void update(const Frame& frame, Screen& screen) = 0;
   virtual bool needsModules() const { return true; }
   virtual bool needsGyro() const { return false; }
+  virtual bool allowBatteryBadge() const { return true; }
   virtual const char* name() const { return ""; }
   virtual ~Game() = default;
 
@@ -65,7 +67,7 @@ struct Game {
 };
 
 void start(Game& game, void (*diagnostic)() = nullptr);
-void tick();
+void tick(Battery* battery = nullptr);
 void led(bool on);
 bool powered();  // For the shared drivers to check between I2C transactions.
 uint32_t powerChangedMs();  // Last D1 change, for settling and cache invalidation.

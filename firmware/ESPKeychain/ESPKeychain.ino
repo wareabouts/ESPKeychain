@@ -41,5 +41,5 @@ void setup() {
 
 void loop() {
   services.poll();
-  keychain::tick();
+  keychain::tick(&services.battery());
 }

@@ -228,6 +228,12 @@ Result enableGyro(bool enabled) {
   return writeBlock(mpu, 0x6C, &standby, 1, Result::Motion);
 }
 
+Result sleepMotion() {
+  if (!mpu) return checked(Result::Motion);
+  const uint8_t sleep = 0x48; // PWR_MGMT_1, SLEEP and TEMP_DIS. begin() wakes it.
+  return writeBlock(mpu, 0x6B, &sleep, 1, Result::Motion);
+}
+
 Result readGyro(int16_t& x, int16_t& y, int16_t& z) {
   return readAxes(0x43, x, y, z);
 }

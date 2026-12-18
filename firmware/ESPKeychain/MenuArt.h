@@ -1,4 +1,5 @@
 #pragma once
+#include "Battery.h"
 #include "MenuServices.h"
 #include "PowerConfig.h"
 #include "TiltRing.h"
@@ -73,12 +74,11 @@ inline void battery(Screen& s, const Status& info) {
   frame(s,81,2,13,9);
   fill(s,94,4,2,5);
   if (info.batteryMv) {
-    const unsigned cv = (info.batteryMv+5)/10;
+    const int pct = Battery::percent(info.batteryMv);
     char value[12];
-    snprintf(value,sizeof value,"%u.%02uV",cv/100,cv%100);
-    text(s,99,3,value);
-    fill(s,84,6,7,1);
-    fill(s,87,4,1,5);
+    snprintf(value,sizeof value,"%d%%",pct);
+    text(s,128-6*int(strlen(value)),3,value);
+    fill(s,83,4,(pct*9+99)/100,5);
   } else {
     // Unknown voltage gets a dash and an explicit N/A, never an empty gauge.
     fill(s,85,6,5,1);
@@ -505,8 +505,9 @@ inline void diagnostics(Screen& s, unsigned probe, const keychain::Frame& f, con
       if (info.batteryMv) {
         snprintf(value,sizeof value,"%u MV",info.batteryMv);
         center(s,42,value,2);
-        center(s,69,"BATTERY VOLTAGE");
-        center(s,88,"2X D0 VOLTAGE");
+        snprintf(value,sizeof value,"ESTIMATE %d%%",Battery::percent(info.batteryMv));
+        center(s,68,value);
+        center(s,88,"USB CAN READ HIGH");
       } else {
 #if KEYCHAIN_BATTERY_DIVIDER
         center(s,42,"NO READING",2);

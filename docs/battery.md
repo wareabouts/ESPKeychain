@@ -68,6 +68,27 @@ Set the defaults in [PowerConfig.h](../firmware/ESPKeychain/PowerConfig.h) befor
 
 ## Reading the meter
 
-The menu shows volts. **Settings → Power** shows millivolts. After 100 ms of stable power, the firmware averages 16 [calibrated ADC readings](https://docs.espressif.com/projects/arduino-esp32/en/latest/api/adc.html#analogreadmillivolts), doubles the result and caches it for five seconds. The [filter capacitor and averaging](https://docs.espressif.com/projects/esp-idf/en/v5.5.5/esp32c6/api-reference/peripherals/adc_calibration.html#minimize-noise) help reduce noise. If you see **N/A**, allow a sample interval, verify the build options and check A common with the meter. An open input or USB alone can give a misleading reading.
+The top-right battery icon shows estimated charge in 5% steps. **Settings → Power** shows the measured voltage in millivolts. The estimate uses a [generic single-cell voltage curve](../firmware/ESPKeychain/Battery.h) under load. For example, 3.80 V displays as 50%. Temperature, game load and cell age can shift the reading. USB charging can make it read high. [A cell can reach 4.2 V well before charging finishes](https://www.analog.com/en/resources/technical-articles/lithium-ion-battery-charger-allows-choice-of-termination-method.html).
 
-Load, charging, temperature and chemistry affect terminal voltage. A measured discharge curve or fuel gauge would be needed for a useful percentage. This meter provides no protection or automatic cutoff. The switched design has been simulated and compiled. Its physical accuracy and sleep current still need bench measurements.
+After 100 ms of stable power, the firmware averages 16 [calibrated ADC readings](https://docs.espressif.com/projects/arduino-esp32/en/latest/api/adc.html#analogreadmillivolts), doubles the result and repeats every five seconds. The [filter capacitor and averaging](https://docs.espressif.com/projects/esp-idf/en/v5.5.5/esp32c6/api-reference/peripherals/adc_calibration.html#minimize-noise) help reduce noise.
+
+**N/A** means the reading is unavailable. The original wiring disables sensing and warnings by default. On a switched build, wait five seconds, check the [build options](#match-the-sketch-to-the-switch) and [verify the divider](#first-upload-and-meter-checks). USB alone or a floating input can give a misleading reading.
+
+## When the battery runs low
+
+All games share two warnings. Each requires two consecutive voltage readings five seconds apart. These previews use simulated battery readings.
+
+| During play | Charge reminder | After recovery while ON |
+|---|---|---|
+| ![LOW icon over Sand](../firmware/Battery-Low.png) | ![Slide OFF and charge](../firmware/Battery-Pause.png) | ![Tap to resume](../firmware/Battery-Resume.png) |
+
+| Battery voltage | What happens |
+|---|---|
+| At or below 3.60 V | A **LOW** icon appears for two seconds during play and repeats once a minute while low. Plan to charge soon. |
+| At or below 3.50 V | Play pauses, sound stops and the firmware requests Wi-Fi shutdown and motion sensor sleep. **Slide OFF and charge.** The message goes dark after ten seconds. |
+
+While still ON, press D8 to check again. After at least 30 seconds of readings at or above 3.75 V, press D8 again when you see **TAP TO RESUME** to continue the same session. If the meter loses its reading, play stays paused. Sliding OFF puts the XIAO to sleep. The next wake starts a fresh game.
+
+**Charging in OFF** works because the pack stays connected to BAT±. With a compatible pack attached and USB connected, the [red LED](https://wiki.seeedstudio.com/xiao_esp32c6_getting_started/#battery-usage) flashes during charging and goes out when charging finishes. A live percentage in OFF would require rewiring to power the OLED, read the divider and wake the XIAO.
+
+**The firmware cannot disconnect the pack.** These thresholds are reminders for the player. The board still draws current with a dark display and even in deep sleep. Use a [verified protected pack](hardware.md#pack-checks-before-removing-the-plug) and follow its charging and storage limits.

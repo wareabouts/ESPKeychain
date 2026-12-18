@@ -275,6 +275,78 @@ void testSwitchedDivider() {
   assert(board.isolated && !Wire.starts);
 }
 
+void testBatteryPause() {
+  // A static drawing catches both stale overlays and edits to app memory.
+  struct Drawing : keychain::Game {
+    int frames=0, starts=0;
+    void begin() override { ++starts; }
+    void update(const keychain::Frame& f,keychain::Screen& s) override {
+      if (!frames) {
+        s.clear();
+        s.plot(64,6);
+      }
+      assert(s.pixels[64]==64 && !f.singleTap && !f.doubleTap && !f.longPress);
+      ++frames;
+    }
+  } game;
+  boot(game,slideOn);
+  Battery b;
+  auto tick=[&] { keychain::tick(&b); };
+  auto next=[&](unsigned mv) {
+    board.now+=5000;
+    b.sample(mv);
+    tick();
+  };
+  auto tap=[&] {
+    board.level[D8]=LOW;
+    tick();
+    board.now+=20;
+    tick();
+    board.level[D8]=HIGH;
+    tick();
+    board.now+=20;
+    tick();
+  };
+  ticks(40);
+  board.now=UINT32_MAX-11000;
+  next(3600);
+  uint8_t original[2048];
+  memcpy(original,Wire.ram,sizeof original);
+  next(3590);
+  assert(memcmp(original,Wire.ram,sizeof original)!=0);
+  board.now+=2000;
+  tick();
+  assert(!memcmp(original,Wire.ram,sizeof original)); // Expired across wrap.
+  next(3490);
+  const int frames=game.frames,reads=Wire.tiltReads;
+  next(3480);
+  assert(b.paused && Wire.panelOn && Wire.motionAsleep && !pwm.attached);
+  Serial.incoming='?';
+  tick();
+  assert(Serial.log.find("3480 mV | est 5%")!=std::string::npos);
+  next(3800);
+  next(3800);
+  assert(!Wire.panelOn && !board.sleeping);
+  tap();
+  assert(Wire.panelOn && b.paused);
+  next(0);
+  for(int i=0;i<7;++i) next(3800);
+  assert(b.ready() && b.paused && !Wire.panelOn && Wire.tiltReads==reads);
+  tap(); // First press wakes the dark panel without firing into the game.
+  assert(b.paused && Wire.panelOn && game.frames==frames);
+  tap();
+  assert(!b.paused && !Wire.motionAsleep && game.starts==1 && game.frames>frames);
+  assert(!memcmp(original,Wire.ram,sizeof original));
+  board.now+=400;
+  tick();
+  next(3450);
+  next(3450);
+  board.slide(slideOff);
+  tick();
+  settleOff();
+  assert(board.sleeping && board.isolated);
+}
+
 void checkFault(int flashes, const char* reason) {
   assert(board.isolated && !Wire.running && Serial.log.find(reason) != std::string::npos);
   assert(board.mode[LED_BUILTIN] == OUTPUT);
@@ -693,6 +765,7 @@ int main() {
   testSketch();
   testPowerAndInput();
   testSwitchedDivider();
+  testBatteryPause();
   testRecovery();
   testGestures();
   testLauncher();

@@ -68,6 +68,10 @@ with tempfile.TemporaryDirectory() as tmp:
             subprocess.run([exe, '--check'], check=True)
             if '--preview' in sys.argv[1:]:
                 make_preview(subprocess.check_output([exe]), 'Games.png', 1050)
+                frames = subprocess.check_output([exe, '--battery'])
+                assert len(frames) == 3 * 2048
+                for i, state in enumerate(('Low', 'Pause', 'Resume')):
+                    make_preview(frames[i*2048:(i+1)*2048], f'Battery-{state}.png', 0)
             continue
         subprocess.run([exe], check=True)
         if name == 'sand' and '--preview' in sys.argv[1:]:

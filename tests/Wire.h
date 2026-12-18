@@ -6,7 +6,7 @@ struct FakeWire {
   bool startFails = false, running = false, pending = false;
   int starts = 0, ends = 0, dataBytes = 0, cutAfter = 0;
   int transfers = 0, busBytes = 0, tiltReads = 0;
-  bool panelOn = false, gyroOn = false;
+  bool panelOn = false, gyroOn = false, motionAsleep = false;
   int gyroReads=0;
   int panelCommands = 0;
   size_t capacity = 128;
@@ -54,6 +54,10 @@ struct FakeWire {
     assert(tx.size() <= capacity);
     if (target != oled && target != mpu) return 2;
     pending = !stop;
+    if (target==mpu && tx.size()==2 && tx[0]==0x6b) {
+      assert(tx[1]==0x08 || tx[1]==0x48);
+      motionAsleep=tx[1]==0x48;
+    }
     if (target==mpu && tx.size()==2 && tx[0]==0x6c) {
       assert(tx[1]==0 || tx[1]==7);
       gyroOn=tx[1]==0;
@@ -94,7 +98,7 @@ struct FakeWire {
       ++gyroReads;
       rx={0,131, 0xfe,0xfa, 0x33,0x2c};  // +1, -2, +100 degrees/s
     } else {
-      assert(tx[0] == 0x3b);
+      assert(tx[0] == 0x3b && !motionAsleep);
       ++tiltReads;
       rx = {uint8_t(uint16_t(ax)>>8), uint8_t(ax),
             uint8_t(uint16_t(ay)>>8), uint8_t(ay), 0x35, 0};

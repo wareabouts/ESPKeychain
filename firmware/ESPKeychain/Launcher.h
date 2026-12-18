@@ -27,6 +27,8 @@ class Launcher final : public keychain::Game {
            view==View::Play && apps[active].game.needsGyro();
   }
 
+  bool allowBatteryBadge() const override { return view==View::Play; }
+
   const char* name() const override {
     if (view==View::Play) return apps[active].title;
     if (view==View::Entry || view==View::Browse) return "Scores";
