@@ -205,7 +205,7 @@ footer{padding:15px 0 0;border-top:1px solid var(--line);font-size:13px;justify-
     <button id="retry" hidden>Retry drawing</button>
    </div></div>
    <div class="hint">
-    <div id="cameraHelp"><span id="dragHint">Drag to rotate · Shift-drag to pan</span> · Scroll or pinch to zoom</div>
+    <div id="cameraHelp"><span id="dragHint">Drag to rotate · Right-drag or Shift-drag to pan</span> · Scroll or pinch to zoom</div>
     <span class="mono" id="modelSize">34 × 47 mm PCB</span>
     <span id="keyboardHelp" hidden>Use arrow keys to rotate, Shift and arrow keys to pan, plus or minus to zoom, P to toggle pan and zero to fit.</span>
    </div>
@@ -692,11 +692,13 @@ $('#xray').onclick=()=>showPaths(!see);
 // Keep the camera in CSS pixels. Only the first frame and Fit measure the model.
 const minZoom=.2,maxZoom=8,step=1.25;
 let fitScale=0,zoom=1,panX=0,panY=0,panMode=false,closeParts=false;
+const dragHint=$('#dragHint').textContent;
 function updateZoom(){
- $('#closeParts').textContent=closeParts?'Whole board':'Parts close-up';
- $('#zoom').value=Math.round(zoom*100)+'%';
- $('#zoomOut').disabled=zoom<=minZoom;
- $('#zoomIn').disabled=zoom>=maxZoom;
+ const preset=closeParts?'Whole board':'Parts close-up',percent=Math.round(zoom*100)+'%';
+ if($('#closeParts').textContent!==preset)$('#closeParts').textContent=preset;
+ if($('#zoom').value!==percent)$('#zoom').value=percent;
+ if($('#zoomOut').disabled!==(zoom<=minZoom))$('#zoomOut').disabled=zoom<=minZoom;
+ if($('#zoomIn').disabled!==(zoom>=maxZoom))$('#zoomIn').disabled=zoom>=maxZoom;
 }
 function fitView(project,width,height){
  let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
@@ -714,7 +716,6 @@ function fitView(project,width,height){
  zoom=1;
  panX=-fitScale*(left+right)/2;
  panY=-fitScale*(top+bottom)/2;
- updateZoom();
 }
 function fit(){closeParts=false;fitScale=0;drawSoon()}
 // This explicit preset rotates around the resistor stack. Keep manual zoom
@@ -728,20 +729,28 @@ function inspectParts(){
  if(!fitScale)draw();
  panX=panY=0;
  zoom=Math.max(minZoom,Math.min(maxZoom,cv.clientHeight/(17*fitScale),cv.clientWidth/(20*fitScale)));
- updateZoom();drawSoon();
+ drawSoon();
 }
+// Wheel and trackpad gestures don't hold a pointer down. Render them like
+// rotation, then restore full resolution and annotations once input pauses.
+let zoomTimer=0;
 // Preserve the point under the cursor or moving two-finger midpoint.
 function zoomAt(factor,x=0,y=0,newX=x,newY=y){
  const next=Math.min(maxZoom,Math.max(minZoom,zoom*factor));
+ if(next===zoom && x===newX && y===newY)return;
  panX=newX-(x-panX)*next/zoom;
  panY=newY-(y-panY)*next/zoom;
  zoom=next;
- updateZoom();drawSoon();
+ if(!pointers.size){
+   clearTimeout(zoomTimer);
+   zoomTimer=setTimeout(()=>{zoomTimer=0;drawSoon()},140);
+ }
+ drawSoon();
 }
 function togglePan(){
  panMode=!panMode;
  $('#pan').setAttribute('aria-pressed',panMode);
- $('#dragHint').textContent=panMode?'Drag to pan · Turn Pan off to rotate':'Drag to rotate · Shift-drag to pan';
+ $('#dragHint').textContent=panMode?'Drag to pan · Turn Pan off to rotate':dragHint;
  cv.classList.toggle('pan',panMode);
 }
 function move(dx,dy,pan){
@@ -791,8 +800,9 @@ cv.addEventListener('gesturechange',e=>{
    gestureScale=e.scale;
  }
 });
+cv.oncontextmenu=e=>e.preventDefault();
 cv.onpointerdown=e=>{
- if(e.button>1||pointers.size>=2)return;
+ if(e.button>2||pointers.size>=2)return;
  e.preventDefault();
  cv.focus({preventScroll:true});
  cv.setPointerCapture(e.pointerId);
@@ -803,7 +813,7 @@ cv.onpointermove=e=>{
  const [x,y]=pointers.get(e.pointerId),[a,b]=pointer(e);
  pointers.set(e.pointerId,[a,b]);
  if(pointers.size===1){
-   move(a-x,b-y,panMode||e.shiftKey||!!(e.buttons&4));
+   move(a-x,b-y,panMode||e.shiftKey||!!(e.buttons&6)); // secondary or middle button
  }else{
    const other=[...pointers.keys()].find(id=>id!==e.pointerId);
    const [u,v]=pointers.get(other);
@@ -844,10 +854,21 @@ function fail(e){
  $('#fail').hidden=false;$('#retry').hidden=false;
  console.warn(e)
 }
+let im,pix,depth;
 function draw(){
  const width=cv.clientWidth,height=cv.clientHeight;if(!width||!height)return;
- const drag=pointers.size>0;
- const dpr=drag?1:Math.min(2,Math.max(1.4,window.devicePixelRatio||1)),w=cv.width=Math.round(width*dpr),h=cv.height=Math.round(height*dpr);
+ const moving=pointers.size>0||zoomTimer!==0;
+ const dpr=moving?1:Math.min(2,Math.max(1.4,window.devicePixelRatio||1));
+ const w=Math.round(width*dpr),h=Math.round(height*dpr);
+ // Reuse the raster and depth buffers through a gesture. Reset the
+ // canvas dimensions only when the viewport or pixel density changes.
+ if(!im||w!==im.width||h!==im.height){
+   cv.width=w;cv.height=h;
+   im=ctx.createImageData(w,h);
+   pix=new Uint32Array(im.data.buffer);
+   depth=new Float32Array(w*h);
+ }else pix.fill(0);
+ depth.fill(-1e6);
  const c=Math.cos(turn),s=Math.sin(turn),t=Math.cos(tilt),u=Math.sin(tilt);
  // A fixed pivot keeps the OLED still while the other layers spread.
  function proj(x,y,z,l=0){
@@ -856,27 +877,39 @@ function draw(){
    return [c*x-s*y,t*(s*x+c*y)-u*z,u*(s*x+c*y)+t*z]
  }
  if(!fitScale)fitView(proj,width,height);
+ updateZoom();
  const compact=width<500;
  const scale=fitScale*zoom*dpr,ox=w/2+panX*dpr,oy=h/2+panY*dpr;
  function screen(x,y,z,l){let [a,b,e]=proj(x,y,z,l);return [a*scale+ox,b*scale+oy,e*scale]}
  // Each triangle is filled by walking its barycentric edge functions.
- const im=ctx.createImageData(w,h),pix=new Uint32Array(im.data.buffer),depth=new Float32Array(w*h).fill(-1e6);
  const rgba=(r,g,b)=>0xff000000|(Math.min(b,255)<<16)|(Math.min(g,255)<<8)|Math.min(r,255);
  function tri(a,b,d,color){
+    let xa=Math.max(0,Math.ceil(Math.min(a[0],b[0],d[0]))),xb=Math.min(w-1,Math.floor(Math.max(a[0],b[0],d[0])));
+    let ya=Math.max(0,Math.ceil(Math.min(a[1],b[1],d[1]))),yb=Math.min(h-1,Math.floor(Math.max(a[1],b[1],d[1])));
+    if(xa>xb||ya>yb)return;
     let dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],ex=d[0]-a[0],ey=d[1]-a[1],ez=d[2]-a[2];
     let nx=dy*ez-dz*ey,ny=dz*ex-dx*ez,D=dx*ey-dy*ex;
     if(Math.abs(D)<.00001)return;
     const f=.73+.37*Math.max(0,Math.sign(D)*(-nx*.38-ny*.51+D*.78)/Math.hypot(nx,ny,D));
-    const col=rgba(...color.map(k=>k*f));
-    let xa=Math.max(0,Math.ceil(Math.min(a[0],b[0],d[0]))),xb=Math.min(w-1,Math.floor(Math.max(a[0],b[0],d[0])));
-    let ya=Math.max(0,Math.ceil(Math.min(a[1],b[1],d[1]))),yb=Math.min(h-1,Math.floor(Math.max(a[1],b[1],d[1])));
-    if(xa>xb||ya>yb)return;
-    let ix=ey/D,jx=-dy/D;
+    const col=rgba(color[0]*f,color[1]*f,color[2]*f);
+    // Clip a scanline to the three edges before testing depth. A long,
+    // narrow triangle can span most of a close-up but cover very few pixels.
+    const ix=ey/D,jx=-dy/D,kx=-ix-jx,zx=ix*dz+jx*ez;
     for(let y=ya;y<=yb;y++){
-      let i=(xa-a[0])*ix-(y-a[1])*ex/D,j=(xa-a[0])*jx+(y-a[1])*dx/D;
-      for(let x=xa,k=y*w+x;x<=xb;x++,k++,i+=ix,j+=jx){
-        if(i<-.00001||j<-.00001||i+j>1.00001)continue;
-        let z=a[2]+dz*i+ez*j;
+      const i=-(y-a[1])*ex/D,j=(y-a[1])*dx/D,q=1-i-j;
+      let left=xa,right=xb;
+      if(ix>0)left=Math.max(left,a[0]-(i+1e-5)/ix);
+      else if(ix<0)right=Math.min(right,a[0]-(i+1e-5)/ix);
+      else if(i< -1e-5)continue;
+      if(jx>0)left=Math.max(left,a[0]-(j+1e-5)/jx);
+      else if(jx<0)right=Math.min(right,a[0]-(j+1e-5)/jx);
+      else if(j< -1e-5)continue;
+      if(kx>0)left=Math.max(left,a[0]-(q+1e-5)/kx);
+      else if(kx<0)right=Math.min(right,a[0]-(q+1e-5)/kx);
+      else if(q< -1e-5)continue;
+      left=Math.ceil(left);
+      let z=a[2]+dz*i+ez*j+(left-a[0])*zx;
+      for(let x=left,k=y*w+x;x<=right;x++,k++,z+=zx){
         if(z>depth[k]){depth[k]=z;pix[k]=col}
       }
     }
@@ -920,7 +953,7 @@ function draw(){
     if(is&&see)traces.push([points,data.colors[route.net]])
  }
  // Short contact shadows at relief boundaries.
- if(!drag){
+ if(!moving){
    let d=Math.round(scale*.26),stride=w*d;
    for(let k=stride+d,end=pix.length-stride-d;k<end;k++){
     if(!pix[k])continue;
@@ -931,7 +964,8 @@ function draw(){
    }
  }
  ctx.putImageData(im,0,0);
- $('#outside').hidden=drag||pix.some(Boolean);
+ $('#outside').hidden=moving||pix.some(Boolean);
+ ctx.save();
  // Text on the physical surfaces. Skip occluded anchors.
  function decal(str,x,y,z,l,size,col,front=false,bold=600){
    if((front?-t:t)<.33)return;
@@ -1096,7 +1130,7 @@ function draw(){
     tag(dest,[...data.xpads[dest],8.45,2],1);
     if(net==='GND')tag('Button',[5.7,22.25,7.2,1.58],-1);
  }
- if(!drag){
+ if(!moving){
    ctx.scale(dpr,dpr);ctx.font='550 '+(compact?11:12)+'px -apple-system, sans-serif';ctx.textBaseline='middle';
    for(const side of [-1,1]){
      const lane=labels.filter(q=>q[3]===side).sort((a,b)=>a[2]-b[2]);let prev=-13;
@@ -1115,6 +1149,7 @@ function draw(){
      })
    }
  }
+ ctx.restore();
  $('#fail').hidden=true;
 }
 function startViewer(){
@@ -1142,7 +1177,7 @@ function displayAssembly(v2){
    $('#modelSize').textContent=round?'Ø38 mm · example PCB':'34 × 47 mm PCB';
    $('#spread').value=gap;$('#value').textContent=gap?'+'+gap+' mm':'Seated';
    $('#xray').setAttribute('aria-pressed',see);
-   updateZoom();markView();
+   markView();
  }
  if(!round && location.hash==='#battery' && net!=='SENSE')select('SENSE');
  startViewer();

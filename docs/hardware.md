@@ -163,7 +163,9 @@ A faint high tone that changes with screen activity can come from [inductor vibr
 
 ## Model and checks
 
-Open [Wiring.html](../Wiring.html) directly in a browser. The full model is embedded for offline use. **Scroll or pinch over the model to zoom**, or use − and +. Drag to rotate. Shift-drag, use the middle mouse button or turn on **Pan** to move the model. Changing angles, circuits or layer spacing keeps your scale. **Fit** recenters the current view and defines 100% again. With the canvas focused, use the arrows to rotate, Shift + arrows to pan, P to toggle Pan, +/− to zoom and 0 to fit.
+Open [Wiring.html](../Wiring.html) directly in a browser. Both models are embedded for offline use. Drag to rotate. **Right-drag to pan** or use Shift-drag, the middle mouse button or **Pan**. Scroll or pinch over the part you want to zoom into. The − and + buttons zoom around the center. Labels and full detail return when you stop moving.
+
+Changing angles, circuits or layer spacing keeps your scale. **Fit** recenters the current view and defines 100% again. With the canvas focused, use the arrows to rotate, Shift + arrows to pan, P to toggle Pan, +/− to zoom and 0 to fit.
 
 The viewer and fit sheet share the geometry in [design/build.py](../design/build.py). Edit the `.html.in` templates in `design/` and rebuild to update both the top-level pages and the offline copies in `design/`.
 

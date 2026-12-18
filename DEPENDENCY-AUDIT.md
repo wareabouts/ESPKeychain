@@ -62,3 +62,7 @@ Reused the same verified CLI, Espressif core, compiler, Wire and esptool version
 ## Racing and through-hole parts · 2026-12-18
 
 Racing, the previews and the wiring models use original project code and the reviewed tools above. No new dependencies or installers were added. Both wiring profiles were compiled with Arduino CLI 1.5.1 and Arduino-ESP32 3.3.12. Racing reuses the existing NVS score format under its own key. Native simulations cover game behavior. Real display performance, enclosure fit and meter accuracy still require hardware tests.
+
+## Wiring viewer and legacy upload · 2026-12-18
+
+Reused the reviewed Arduino toolchain and Espressif esptool 5.3.1 for the original switch configuration with sensing disabled. The cached macOS arm64 esptool archive still matches the SHA-256 above. The wiring viewer remains self-contained. Local rendering checks use Apple's system WebKit with synthetic input and no external packages. Those timings depend on the browser, screen size and pixel density.
