@@ -525,7 +525,7 @@ if (location.hostname === 'wareabouts.github.io') {
   spi:'Use five independent signals. The XIAO sends pixels on D10 and clock pulses on D9. D2 resets the display, D7 selects command or data and D3 selects the chip.',
   imu:'Keep SCL on D5 and SDA on D4 for the GY-521. Use switched power for the sensor and any I²C pull-ups so OFF removes their supply.',
   key:'Use the pull-up on D8. The normally open action button joins D8 to common ground when pressed.',
-  cell:'Pack to BAT±. Tee BAT+ through R1 (200 kΩ) to A ON. A common goes to D0 with R2 (200 kΩ) and C1 (100 nF) in parallel to ground. A OFF stays open.',
+  cell:'Pack to BAT±. Tee BAT+ through R1 (200 kΩ) to A ON. A common goes to D0 with R2 (200 kΩ) and C1 (100 nF) in parallel to ground. A OFF stays open. R3 (1 kΩ) shares the strip and discharges the supply through B OFF.',
   power:'After checking startup current, wire 3V3 to B ON and join both VCC pins and D1 to B common. B OFF goes through 1 kΩ to GND. The pack stays on BAT± for charging.',
   clock:'D9 drives the display clock. Set this explicitly so SPI never drives the D8 action button. Avoid connecting this SCL to the tilt sensor.',
   data:'D10 drives display MOSI, sometimes labeled SDA, SDI or DIN. This connection only writes to the TFT, so MISO is unused.',
@@ -606,7 +606,7 @@ const nets=[
  ['GND','Ground','Shared return','One shared ground','Connect the second header post and button return to XIAO GND. The support shares the button’s grounded lug for R2, C1 and R3. Keep D6 clear of the GND post.','GND to GND'],
  ['KEY','Button','D8 · GPIO19','Normally open, active low','Use two flexible leads to D8 and GND. Hold for the menu. Tap to retry a fault. Each game has its own tap and double-tap actions. The printed pocket should take the force of every press.','Button to D8'],
  ['BAT','Battery','Direct to BAT ±','Charging works in either position','Pack + to BAT+, pack − to BAT−. Keep both paths clear of the slide switch. Use flexible leads with strain relief and a separate smooth divider over the OLED components. Never cut both leads together.','1S · 250 mAh · 4.2 V charger'],
- ['SENSE','Pack volts','D0 · pole A','Trace the switched divider','BAT+ near D5 feeds R1 then A ON. Leave A OFF open. A common joins D0, with R2 and C1 in parallel to ground. Never join BAT+ directly to D0. The example support sits between the slide and button.','R1 & R2 · 200 kΩ each · C1 · 100 nF'],
+ ['SENSE','Pack volts','D0 · pole A','Trace the switched divider','BAT+ near D5 feeds R1 then A ON. Leave A OFF open. A common joins D0, with R2 and C1 in parallel to ground. Never join BAT+ directly to D0. R3 shares the strip but connects to B OFF. Select Sleep / wake to trace it.','R1 & R2 · 200 kΩ each · C1 · 100 nF · R3 · 1 kΩ'],
  ['USB','USB access','BOOT + RESET','Keep the right edge clear','Slide ON to upload over USB-C. The two small buttons let you recover a failed upload. With the cable in place, hold B, tap R and release B. Confirm button positions on your board before cutting the case.','Rear view · estimated centres']
 ];
 const initial=[-.34,-.62],roundInitial=[-.32,-.91];
@@ -962,11 +962,16 @@ function draw(){
    tag(row+' COM',[5.9,4.25,z,1.58],-1);
    tag(row+' ON',[8.4,4.25,z,1.58],-1);
  }
+ // Keep all four parts identifiable while only tracing the selected circuit.
+ function stripLabels(){
+   tag('R1 · 200 kΩ',[data.sense.R1,11.8,8.8,1.58],1);
+   tag('R2 · 200 kΩ',[data.sense.R2,11.8,8.8,1.58],1);
+   tag('C1 · 100 nF',[data.sense.C1,11.8,8.8,1.58],-1);
+   tag('R3 · 1 kΩ',[data.sense.R3,11.8,8.8,1.58],-1);
+ }
  function sensePins(){
    pole('A',4.55);
-   tag('R1 · 200 kΩ',[data.sense.R1,11.8,8.8,1.58],1);
-   tag('R2 · 200 kΩ',[data.sense.R2,11.8,8.8,1.58],-1);
-   tag('C1 · 100 nF',[data.sense.C1,11.8,8.8,1.58],-1);
+   stripLabels();
    pin('BAT+ · under',[...data.bats[0],7.25,2],1,'#c93042');
    pin('D0 · A0',[...data.xpads.D0,7.25,2],1,'#00786b');
    tag('GND lug',[5.42,22.25,7.2,1.58],-1);
@@ -974,7 +979,7 @@ function draw(){
  }
  function supplyPins(){
    pole('B',7.95);
-   tag('R3 · 1 kΩ',[data.sense.R3,11.8,8.8,1.58],-1);
+   stripLabels();
    tag('GND lug',[5.42,22.25,7.2,1.58],-1);
    tag(slideOn?'D1 · HIGH':'D1 · LOW',[...data.xpads.D1,8.45,2],1);
    tag('3V3',[...data.xpads['3V3'],7.25,2],1);
