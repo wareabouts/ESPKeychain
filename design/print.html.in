@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rear wiring &amp; fit check • ESPKeychain</title>
+<style>
+@page {size:portrait;margin:12mm}
+*{box-sizing:border-box}
+body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#eaf0ee;color:#18343c}
+main,nav{width:min(100%,800px);margin:auto}
+nav{padding:16px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+a{color:#006458;text-decoration:none;font-weight:550}
+button{background:#154640;border:0;border-radius:8px;padding:10px 14px;font:inherit;font-weight:550;color:white;cursor:pointer}
+main{padding:3%;background:white;box-shadow:0 6px 30px #1a474516;margin-bottom:32px}
+svg{display:block;width:100%;height:auto}
+@media print{
+  nav{display:none}
+  main,body{margin:0;padding:0;width:180mm;background:white;box-shadow:none}
+  svg{width:180mm;height:246mm;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+}
+</style>
+<nav><a href="Wiring.html">← Back to 3D wiring</a><button onclick="window.print()">Print fit sheet</button></nav>
+<main>/*SHEET*/</main>
+</html>

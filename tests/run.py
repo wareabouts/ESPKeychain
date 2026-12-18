@@ -1,0 +1,69 @@
+"""Run native C++17 checks. --preview also records animated OLED previews."""
+from pathlib import Path
+from struct import pack
+import os
+import subprocess
+import sys
+import tempfile
+import zlib
+
+ROOT = Path(__file__).resolve().parents[1]
+SKETCH = ROOT / 'firmware' / 'ESPKeychain'
+TESTS = ROOT / 'tests'
+
+
+def png_chunk(kind, payload):
+    return pack('>I', len(payload)) + kind + payload + pack('>I', zlib.crc32(kind + payload))
+
+
+def make_preview(frames, filename, interval):
+    # The simulator emits actual OLED page buffers at fixed intervals.
+    size = 128 * 16
+    assert frames and len(frames) % size == 0
+    image = bytearray(b'\x89PNG\r\n\x1a\n')
+    image += png_chunk(b'IHDR', pack('>IIBBBBB', 256, 256, 1, 3, 0, 0, 0))
+    image += png_chunk(b'PLTE', bytes.fromhex('0a1e23 e3fff8'))
+    image += png_chunk(b'acTL', pack('>II', len(frames) // size, 0))
+    for i in range(0, len(frames), size):
+        seq = max(0, 2 * (i // size) - 1)
+        image += png_chunk(b'fcTL', pack('>IIIIIHHBB', seq, 256, 256, 0, 0, interval, 1000, 0, 0))
+        raw = bytearray()
+        for y in range(128):
+            start = i + (y // 8) * 128
+            row = bytearray([0])
+            for j in range(start, start + 128, 4):
+                value = 0
+                for pixels in frames[j:j+4]:
+                    value = value * 4 + (3 if pixels & (1 << (y % 8)) else 0)
+                row.append(value)
+            raw.extend(row * 2)
+        data = zlib.compress(raw)
+        image += png_chunk(b'fdAT', pack('>I', seq + 1) + data) if i else png_chunk(b'IDAT', data)
+    image += png_chunk(b'IEND', b'')
+    (SKETCH.parent / filename).write_bytes(image)
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    cases = ['runtime', 'sand', 'labyrinth', 'console', 'ink', 'hotspot', 'launcher']
+    for name in cases:
+        exe = Path(tmp) / name
+        sources = [TESTS / (name + '.cpp')]
+        if name == 'runtime':
+            sources += [SKETCH / source for source in ('Keychain.cpp', 'Devices.cpp', 'Hotspot.cpp', 'ESPKeychain.ino')]
+        if name == 'hotspot':
+            sources.append(SKETCH / 'Hotspot.cpp')
+        subprocess.run([os.environ.get('CXX', 'c++'), '-std=c++17', '-O2', '-Wall', '-Wextra',
+                        '-Werror', '-I', TESTS, '-I', SKETCH, '-x', 'c++', *sources, '-o', exe],
+                       check=True)
+        if name == 'launcher':
+            subprocess.run([exe, '--check'], check=True)
+            if '--preview' in sys.argv[1:]:
+                make_preview(subprocess.check_output([exe]), 'Games.png', 1800)
+            continue
+        subprocess.run([exe], check=True)
+        if name == 'sand' and '--preview' in sys.argv[1:]:
+            make_preview(subprocess.check_output([exe, '--frames']), 'Sand-preview.png', 48)
+            make_preview(subprocess.check_output([exe, '--corners']), 'Sand-corners.png', 24)
+        if name == 'labyrinth' and '--preview' in sys.argv[1:]:
+            make_preview(subprocess.check_output([exe, '--frames']), 'Labyrinth-preview.png', 32)
+            make_preview(subprocess.check_output([exe, '--boards']), 'Labyrinth-boards.png', 1700)

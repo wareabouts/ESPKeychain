@@ -1,0 +1,7 @@
+*.pdf binary
+*.glb binary
+*.png binary
+*.zip binary
+*.3mf binary
+*.stl binary
+*.csv text eol=lf

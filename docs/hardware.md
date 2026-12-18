@@ -1,0 +1,158 @@
+# Build the OLED keychain
+
+[Parts](../README.md#parts) · [Interactive wiring](https://wareabouts.github.io/ESPKeychain/Wiring.html) · [Printable fit sheet](https://wareabouts.github.io/ESPKeychain/Fit-check.html) · [Case](../case/README.md) · [Battery sensing](battery.md)
+
+Start with the pack disconnected and USB unplugged. Build and test on USB before adding a cell. Slide OFF requests sleep and disconnects peripheral power. It leaves the XIAO and charging path connected to the cell.
+
+![Rear wiring from the fit sheet](images/wiring.svg)
+
+## Stack and pin map
+
+Lay the OLED on a clean, soft surface with the glass down and the header at the top. Keep the XIAO shield facing you and USB-C on the right. Place the GY-521 with its chips facing the display. Its bare side and pin labels face you.
+
+| Rear view, left to right | Pin sequence |
+|---|---|
+| OLED posts | **VCC · GND · SCL · SDA** |
+| GY-521 | **VCC · GND · SCL · SDA** · XDA · XCL · AD0 · INT |
+| XIAO upper edge | D6 · **D5 · D4** · D3 · D2 · **D1** · D0 |
+| XIAO lower edge | D7 · **D8** · D9 · D10 · **3V3 · GND** · VBUS |
+
+Only the first four GY-521 holes use the OLED posts. The XIAO sits on its own ledges, shifted one column right. **The shared GND post lines up with D6, a UART output. Do not bridge them.** Use the printed marks on the actual boards to check every connection, especially if viewing the underside.
+
+| Connection | Destination | Approximate routed length |
+|---|---|---|
+| Shared SCL | D5 / GPIO23 | 7 mm |
+| Shared SDA | D4 / GPIO22 | 7 mm |
+| Shared GND | XIAO GND | 26.5 mm |
+| Shared VCC | B ON, then B common to XIAO 3V3 | 8 + 31 mm |
+| A common | D1 / GPIO1, under the XIAO | 26 mm |
+| A ON | Grounded button lug | 21 mm |
+| Normally open pushbutton | D8 / GPIO19 and GND | 14 + 26 mm |
+| Pack positive, negative | BAT+, BAT− respectively | 41 + 34 mm |
+
+These are wire centerlines inside the model. Leave extra for bends, strain relief, soldering and final trimming. Use the board’s [documented pin names](https://wiki.seeedstudio.com/xiao_esp32c6_getting_started/#pin-map). Leave VBUS, XDA, XCL and INT unused. Check the [GY-521](https://make.cs.umass.edu/uc/mpu6050.html) has a defined AD0 level. If it floats, tie it to GND for address 0x68.
+
+## Power switch
+
+Wire a compatible protected cell directly to **BAT+** and **BAT−**. The XIAO charger U3 has its own USB path to the pack. The regulator stays live. The switch neither interrupts charging nor grounds the reset circuit. Leave EN free for normal reset and USB programming. [Seeed schematic, pp. 4–5](https://files.seeedstudio.com/wiki/SeeedStudio-XIAO-ESP32C6/XIAO_ESP32_C6_v1.0_SCH_260114.pdf#page=4)
+
+**Check the loose MSS-22D18G2 with a continuity meter.** Look at the six terminals in two rows of three. Each middle terminal should connect to one end in one position and the other end in the other position. Check that neither row connects to the other or to the shell. Mark the position that closes both wired ends as ON. The actuator direction in the model is illustrative. If the readings disagree with the diagram, follow the measured contact functions. Stop if you cannot establish two independent poles.
+
+| Pole | End that closes in OFF | Middle (common) | End that closes in ON |
+|---|---|---|---|
+| A, nearer the OLED in the model | Leave isolated | XIAO **D1 / GPIO1** | Ground lug of action key |
+| B, nearer the back cover | Leave isolated | XIAO **3V3** | Both modules’ **VCC** |
+
+In the [Shou Han drawing](https://datasheet.lcsc.com/datasheet/pdf/257b9c94564ec11493db9cf754f9732e.pdf?productCode=C431542#page=1), the rows are 1–2–3 and 4–5–6. If 2–3 and 5–6 close together in ON, use 2 → D1, 3 → GND, 5 → 3V3, 6 → shared VCC. Leave 1 and 4 unused. Reverse both outer assignments if the meter shows the opposite. Never join the commons. Keep D1 as a pulled-up input in every firmware build. Driving it HIGH would short the output to ground when ON.
+
+| Slide | D1 input | ESP32 with sleep firmware | OLED and GY-521 | USB-C |
+|---|---|---|---|---|
+| OFF | HIGH via internal pull-up | Deep sleep after debounce | Supply disconnected immediately | Charging only while asleep |
+| ON | LOW via pole A | Wake or run, stay awake for updates | Powered via pole B | Charge and upload |
+
+**The switch alone cannot put the processor to sleep.** The [shared runtime](../firmware/ESPKeychain/Keychain.cpp) handles D1 for Sand, Labyrinth, SleepCheck and any new game in this sketch. A crash or sketch that ignores D1 can leave the CPU running in OFF. Seeed’s [15 µA typical figure](https://wiki.seeedstudio.com/xiao_esp32c6_getting_started/#specifications) applies to the board in deep sleep. Measure the complete assembly on battery with USB unplugged before estimating storage life.
+
+**Current matters.** The matching [Shou Han switch](https://www.lcsc.com/product-detail/C431542.html) is rated 100 mA at 12 V DC. The [manufacturer’s specification](https://datasheet.lcsc.com/datasheet/pdf/257b9c94564ec11493db9cf754f9732e.pdf?productCode=C431542#page=3) covers the through-hole version. Confirm your supplier’s variant. The XIAO charger alone is set to 120 mA nominal. The contacts carry only the D1 input pull-up current and the peripheral load, respectively. Check the OLED plus GY-521 at startup and full brightness before committing to direct switching. A basic meter may miss the inrush peak. If the rating is uncertain or insufficient, use a higher-rated DPDT or a 3.3 V high-side load switch with controlled rise time and a defined OFF state. In the latter case pole B should operate its enable input. No separate charger is needed for a compatible protected pack.
+
+## Bench sequence
+
+1. **Test the bare modules first.** With USB disconnected, temporarily wire one module at a time to 3V3, GND, D4 and D5. Check polarity and shorts before applying USB. Power down to change wires. Scan at 100 kHz, first individually and then together. Try a full white OLED image at the intended maximum brightness and read motion while tilting. Check module current before routing it through pole B.
+2. **Dry-fit without forcing a pin.** Print the sheet at 100% and measure its 50 mm bar. Check matching order, hole clearance and post length. Keep the factory header if it fits. Raise the GY-521 on insulating supports above the plastic collar so facing components have clear air between them. If it binds or runs out of length, offset the sensor and use four short insulated links. Removing a four-pin header is worthwhile only if it obstructs the fit. The USB socket sets the modeled stack height.
+3. **Prepare the hidden pads first.** With all power disconnected, solder two separate insulated pigtails to BAT±. Route a thin insulated jumper from D1 under the XIAO to A common. Leave the EN pad clear. Looking at the underside with USB up, BAT− is left and BAT+ right. Verify the marks. Insulate the free ends separately. The D1 route assumes 0.44 mm outside diameter and has about 0.24 mm of spare room below the board. Check your actual insulation and raise the supports if needed.
+4. **Form the harness.** Use thin insulated 28–30 AWG solid wire for fixed board jumpers, with protoboard as a temporary 2.54 mm bending jig if useful. Keep insulation across all crossings and exposed test pads. Use stranded wire for the switch, button and battery. Fit the slide into its pocket and gently form the loose lugs once, supporting them near their base. Sleeve exposed conductors. The slide’s 2.5 mm pitch and 3.4 mm row spacing differ from the protoboard grid.
+5. **Join the boards.** Support the IMU independently, tack one post and check alignment before soldering the rest. Attach the ground and switched VCC runs. Solder the underside leads while accessible, seat the XIAO on its own supports, then form the SCL and SDA steps. Route the button’s return to XIAO GND, with A ON sharing the grounded lug. Trim only after a trial fit. Keep clipped ends and solder away from the pouch.
+6. **Test with USB and no pack.** Check for unintended shorts, including between switch rows, and verify that the two intended contacts close in each position. Flash SleepCheck in ON. D1 should read near 0 V in ON and near 3.3 V in OFF. Expect the switched VCC to do the opposite. In OFF check for unintended supply through SDA or SCL. Repeat the USB update and wake tests above, then restore Sand and run the tilt checks. Disconnect USB before changing wiring.
+7. **Connect the pack last**, only after the checks below. Keep the enclosure open for the first supervised charge. Test USB charging in both positions and battery operation with USB removed. Check the actual off current. OFF leaves the battery and XIAO rail live. Isolate the cell and unplug USB before any rework.
+
+### Pack checks before removing the plug
+
+The prototype JLJLUP LP502030 is marked 3.7 V, 250 mAh, 0.925 Wh. The label does not establish protection or permitted current. Confirm the exact pack has single-cell overcharge, over-discharge and short-circuit protection, supports 4.2 V charging at the XIAO’s nominal 120 mA (0.48 C) with tolerance, and can supply the total peak load. Wi-Fi transmission can exceed 300 mA for the chip alone. If any limit is unknown, use USB until a suitable protected pack is verified. [Seeed charger](https://files.seeedstudio.com/wiki/SeeedStudio-XIAO-ESP32C6/XIAO_ESP32_C6_v1.0_SCH_260114.pdf#page=4) · [Cell protection](https://learn.adafruit.com/li-ion-and-lipoly-batteries/protection-circuitry) · [ESP32-C6 current consumption](https://documentation.espressif.com/esp32-c6_datasheet_en.pdf#page=65)
+
+Verify actual polarity using a voltmeter. Keep the plug through testing. For a hardwired final assembly, join the factory leads to the prepared pigtails away from the cell. **Cut, join and individually insulate one lead completely before touching the other.** Never put cutters across both, work directly on the pouch tabs, or heat the cell. Stagger and insulate the joints and support the wire jackets. Follow the pack maker’s limits on lead modification. Stop using a damaged, hot or swollen pack. [LiPo lead precautions](https://www.horizonhobby.com/on/demandware.static/-/Sites-horizon-master/default/dwf466d0fb/Manuals/Reedy-LiPo-Manual-MULTI.pdf#page=1)
+
+## USB uploads with the case closed
+
+1. **Slide ON** and connect USB-C with a known data cable. OFF can charge a compatible pack, but a sleeping C6 disappears from the computer. Plugging in alone may leave it asleep. ON wakes it even with the cable already attached.
+2. Select **XIAO_ESP32C6** in Arduino IDE and the USB port that appears. Enable **USB CDC On Boot** for the sketch’s serial status. Upload normally and leave ON through verification. The native USB controller handles download entry. No external EN lead, UART adapter or button press is needed for routine uploads. [Espressif USB guide](https://docs.espressif.com/projects/esp-idf/en/stable/esp32c6/api-guides/usb-serial-jtag-console.html#uploading-the-application)
+3. **If the port is missing**, check the plug seats fully and try a known data cable. Close any serial monitor holding the port. For a bad image, an immediate sleep loop or a failed wake, keep ON and USB connected, hold **B / BOOT**, press and release **R / RESET**, then release B. Select the newly enumerated port, upload the known-good sleep sketch and tap R with B released. A battery-backed board may keep running through USB removal. Cycling the slide does not hardware-reset this revision. [Seeed recovery](https://wiki.seeedstudio.com/xiao_esp32c6_getting_started/#bootloader-mode) · [Espressif boot selection](https://docs.espressif.com/projects/esptool/en/latest/esp32c6/advanced-topics/boot-mode-selection.html#gpio9)
+
+**Case requirement.** Select **USB access** in the viewer. With the USB socket facing right in the rear view, R sits above the port and B below. Leave room for a fully inserted cable’s overmold and two independently accessible recessed plastic pushers or service openings. You must be able to hold B while tapping R with USB seated. Use the actual button centers for cutouts. The circles on the fit sheet are approximate. The action key on D8 is separate. Reserve GPIO12/13 for USB and leave the board’s GPIO8/9 boot straps alone.
+
+### Prove the update path before fitting the battery
+
+Open [ESPKeychain.ino](../firmware/ESPKeychain/ESPKeychain.ino) inside its folder in Arduino IDE. If using the [ZIP](../firmware/ESPKeychain.zip), unzip first and keep the source files together. The sketch targets **XIAO_ESP32C6** with Arduino-ESP32 3.3.12 and the ESP-IDF 5.5 EXT1 API. It uses the board package’s built-in Wire library. The OLED and motion drivers are included.
+
+For the first USB test, replace `Launcher game(apps, &services);` with `SleepCheck game;` in the main tab. [SleepCheck](../firmware/ESPKeychain/SleepCheck.h) uses the built-in LED and leaves the I²C pins inactive. The OLED stays blank. If the existing firmware is unknown, first flash the bare XIAO over USB with no external wires. After this upload an open D1 will put it to sleep. Unplug USB before connecting pole A, then set ON and power up again. Use USB alone for the following tests.
+
+- **ON** should blink the user LED. Holding the D8 key speeds it up. At 115200 baud the USB serial monitor reports the boot source and key state. No monitor is required.
+- **OFF** should stop the blink and remove the USB port after sleep entry. Check cold startup in OFF too. Test the switch with the actual contacts connected for this step.
+- **ON again** should bring back the blink and USB port. Reopen the monitor to check for “Awake via D1”. Upload again without touching either onboard button. Then deliberately test the BOOT + RESET fallback with the cover dry-fitted. Do not seal the case until both paths work.
+
+### Play Sand and check direction
+
+With both modules connected, restore `Launcher game(apps, &services);`, slide ON and upload again. Hold the screen facing you with the shared posts at the top. Lower the right edge, then the bottom edge, and make sure the grains follow. Try the other two edges, press D8 to scatter, then check OFF and ON while the grains are moving. A full sleep starts a fresh game. Try a second upload with the game running before closing the case.
+
+The mapping assumes a standard GY-521 mounted chip-side toward the glass as shown in the model. With a [±2 g MPU-6050](https://cdn.sparkfun.com/assets/a/4/6/8/e/MPU_6050.pdf#page=13), the default downhill vector is (−Y, −X) divided by 16,384. Board variants and panel scans can differ. To correct the entire display, use `displayQuarterTurns` (clockwise 0–3) or `mirrorX` in [Devices.h](../firmware/ESPKeychain/Devices.h). If only the motion is reversed, swap or negate the corresponding gravity assignments in [Keychain.cpp](../firmware/ESPKeychain/Keychain.cpp) once for all games. A wrapped panel image may require a different `displayOffset`. Upload and repeat the two edge checks.
+
+## Troubleshooting
+
+**Blank during play?** Double-tap D8 with the slide ON. If the panel was intentionally dark, the current game returns. A full OFF/ON cycle also restores the panel and starts a new game.
+
+**Blank after a verified upload?** If you used BOOT + RESET to enter programming mode, keep the slide ON, release BOOT and tap **R / RESET alone** once. The XIAO can stay in the USB bootloader even after verification. While it waits for another upload, the green sensor LED can be lit and the game button has no effect. The slide leaves the processor powered. For routine updates, slide ON and upload directly over USB. [Espressif’s explanation](https://docs.espressif.com/projects/esptool/en/latest/esp32c6/troubleshooting.html#leaving-download-mode-in-usb-serial-jtag-mode)
+
+Count the short flashes of the XIAO user LED in each two-second cycle. For codes 1–4, **press D8 to retry** after the fault clears. A retry keeps game state in RAM. Slide OFF still works. Disconnect USB and isolate the battery before touching any wiring.
+
+| Flashes | Affected part | What to check |
+|---|---|---|
+| 1 | I²C bus | Check that D4 and D5 are free and connected to SDA and SCL respectively. |
+| 2 | OLED | Check pole B, GND and the SH1107 address (0x3C or 0x3D). Test the display alone. |
+| 3 | Motion sensor | Check switched VCC, ground and GY-521 SDA/SCL. Check for 0x68 or 0x69. |
+| 4 | Sensor identity | A device answered with an unexpected ID. Confirm the chip is an MPU-6050 before changing drivers. |
+| 5 | Power or pin setup | The processor stays awake to preserve USB access. Slide ON, check the board selection, upload SleepCheck and reset. |
+
+A working OLED also shows sensor errors. With USB CDC On Boot enabled, open Serial Monitor at 115200 and send `?` at any time during play or a fault. The shared runtime reports module and D8 status or repeats the current recovery instructions. It consumes incoming serial characters, so reserve that input for diagnostics. For intermittent transfers, test at 100 kHz by setting `busHz` to `100000` in Keychain.cpp and check the pull-ups and wiring. Full-screen refresh will be slower.
+
+### If a bench check fails
+
+| Symptom | Next check |
+|---|---|
+| No USB device in ON | Check D1 is near 0 V and the cable supports data. Use the BOOT + RESET procedure above if USB is still missing. |
+| Sleeps in ON or repeatedly wakes in OFF | Check which end closes to A common. D1 must be grounded only in ON. Check the retained pull-up. If D1 floats in OFF, a 47 kΩ pull-up to unswitched 3V3 can provide a defined bias. |
+| OFF leaves USB active | Check D1 goes HIGH, then confirm the flashed firmware handles OFF even on cold boot. A sleep configuration error in SleepCheck intentionally keeps USB available for reflashing. |
+| Screen or sensor stays on in OFF | Verify pole B, then check for power entering via SDA/SCL. Keep all external pull-ups on switched VCC. With power removed, disconnect one signal at a time and retest. |
+| Missing I²C address | Check the individual module at 3.3 V, SDA/SCL orientation, common ground, and idle bus voltage. Check onboard pull-ups before adding more. Two sets act in parallel. |
+| Button always pressed or resets board | Check the pushbutton is open at rest and only closes D8 to ground. A ON must share the permanently grounded lug. Check for a solder bridge to the reset circuit. |
+| Board flexes or the lid needs pressure | Stop. Move the wire crossing, increase the standoff height or enlarge the pocket. Check every side with a dummy block before inserting the cell. |
+
+The default GPIO22/23 have weak pull-ups during reset. Measure the switched supply in OFF to check for unwanted voltage. Keep D1 reserved for wake. If the switched rail stays powered after the bus is released, identify the source before connecting the cell. D0 is reserved for the optional battery divider. [ESP32-C6 pin states, pp. 17–18](https://documentation.espressif.com/esp32-c6_datasheet_en.pdf#page=18) · [I²C pull-up guidance](https://docs.espressif.com/projects/esp-idf/en/stable/esp32c6/api-reference/peripherals/i2c.html)
+
+The [SH1107 display-off command](https://goldenmorninglcd.com/wp-content/uploads/2025/06/SH1107.pdf#page=33) stops the panel drive and internal converter. The board still receives power. Motion sensing, physics and writes to display RAM continue, so turning the screen back on shows the current pile. A change in sound implicates the display load or its supply path. Other powered parts of the module can still make noise.
+
+A faint high tone that changes with screen activity can come from [inductor vibration](https://product.tdk.com/en/techlibrary/solutionguide/acoustic-noise.html) or [ceramic capacitors](https://www.murata.com/support/faqs/capacitor/ceramiccapacitor/char/0020). The sound alone cannot identify the component. If the cell may be making noise or there is heat, swelling, leakage or an unusual smell, stop using and charging it. The slide leaves the battery connected. [US Fire Administration battery guidance](https://www.usfa.fema.gov/prevention/home-fires/prevent-fires/batteries/)
+
+## Fit assumptions for the case
+
+- The [GME128128-01-IIC drawing](https://goldenmorninglcd.com/wp-content/uploads/2025/08/Drawing-GME128128-01-IIC.webp) gives a 34 × 47 mm PCB, Ø2.2 mm holes on 29 × 42 mm centers, and a centered four-post row 1.5 mm from the top edge at 2.54 mm pitch. The 26.86 mm active square is centered 20.63 mm down from the top. Verify the lit pixels before cutting a bezel.
+- The model assumes a 20.32 × 15.6 mm IMU, a 21 × 17.8 mm XIAO and a 32.3 × 20.5 × 5.2 mm wrapped pack. Measure your boards, button, tallest components, solder, wire insulation, cable exit and cell seams. The slide body is 9.1 × 3.5 × 3.5 mm with nominal 2 mm travel and a 2 mm actuator. Its formed lugs are illustrative.
+- Starting gaps are 4.2 mm between OLED and IMU PCB faces and 1.85 mm between IMU and XIAO PCB faces. The estimated glass-to-USB thickness is about 14.5 mm before shell walls. A few modeled gaps are below 0.2 mm. Increase gaps to clear actual parts and movement. These placement estimates need a physical fit check.
+- The pack’s taped end moves to the left of the rear view to shorten its route. Allow a side channel beyond the PCB edge for lead slack and insulated joints. A smooth rigid divider on separate ledges must bridge the OLED inductor and solder without resting on them. Allow cell expansion per the pack specification. Keep screws, keyring loads, pin tips, and wire crossings out of the pouch pocket. [LiPo enclosure guidance](https://www.jauch.com/downloadfile/5c8fa8421814625c73ecb3a6beacac920/white_paper_guide_to_the_design_of_lipo_batteries_02-2019_en.pdf#page=7)
+- Capture all three boards and both controls in the case. Do not rely on the wiring or display glass to take force. The slide and IMU overlap the top OLED mounting holes. Use edge rails and a reinforced external keyring ear away from the pack. Allow USB plug overmold access, BOOT and RESET access, and keep metal away from the XIAO antenna where possible. Test wireless range in the assembled stack if needed.
+
+## Model and checks
+
+Open [Wiring.html](../Wiring.html) directly in a browser. The full model is embedded for offline use. **Scroll or pinch over the model to zoom**, or use − and +. Drag to rotate. Shift-drag, use the middle mouse button or turn on **Pan** to move the model. Changing angles, circuits or layer spacing keeps your scale. **Fit** recenters the current view and defines 100% again. With the canvas focused, use the arrows to rotate, Shift + arrows to pan, P to toggle Pan, +/− to zoom and 0 to fit.
+
+The viewer and fit sheet share the geometry in [design/build.py](../design/build.py). Edit the `.html.in` templates in `design/` and rebuild to update both the top-level pages and the offline copies in `design/`.
+
+In Blender, import [ESPKeychain.glb](../ESPKeychain.glb) as glTF 2.0. The nodes are separate parts and wires in metres. Use a millimetre display scale. The viewer adds labels and stretches the wires for inspection. Set **Layer spacing** to **Seated** for nominal geometry. Check the clearances on your own hardware.
+
+Rebuild with Python 3.9+ and its standard library. No third-party packages or remote viewer scripts are required.
+
+```sh
+python3 -B design/build.py
+python3 -B design/check_clearances.py
+```
+
+The checker tests straight wire segments and rectangular component envelopes, excluding intended joints. It lists nominal close approaches under 0.25 mm. It cannot account for real bend radii, solder fillets, slack, all small components, thermal effects, cell growth, or manufacturing tolerances. Recheck actual clearances at the bench.
+
+Run `python3 -B tests/run.py` with a C++17 compiler to test the firmware against simulated pins, time, I²C devices and sleep, and to check both games and the launcher. Automated tilt trajectories solve all six boards at both speeds. Add `--preview` to capture the animated previews from the C++ framebuffers. Run `python3 -B design/build.py` after changing the firmware to refresh the downloadable ZIP. These checks do not build a target binary or validate the physical board, screen orientation, power consumption or USB enumeration.

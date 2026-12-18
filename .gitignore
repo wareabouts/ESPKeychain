@@ -1,0 +1,13 @@
+# Local experiments, generated duplicates and USB captures
+.local/
+firmware/builds/
+design/viewer.html
+design/print.html
+__pycache__/
+*.pyc
+*.log
+.DS_Store
+.vscode/
+.idea/
+build/
+.env*

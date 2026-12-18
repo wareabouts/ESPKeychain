@@ -1,0 +1,839 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Keychain console • Wiring study</title>
+<style>
+:root{--ink:#172f32;--mid:#506466;--accent:#006f64;--line:#d5e0df;--paper:#f6f8f6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;color:var(--ink)}
+main{max-width:1370px;margin:auto;padding:24px clamp(14px,4vw,58px) 46px}
+header,.flex,.row,.buttons,footer{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+header{justify-content:space-between;margin-bottom:22px}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:3px}
+header svg{width:38px;height:46px;margin-right:5px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(23px,3.4vw,32px);letter-spacing:-.05em;font-weight:650;line-height:1.14}
+h2{font-size:19px;letter-spacing:-.03em;line-height:1.28}
+h3{font-size:15px;letter-spacing:-.015em}
+small,.sub{font-size:13px;color:var(--mid)}
+.mono,.eyebrow,code,output{font:12px ui-monospace,SFMono-Regular,Menlo,monospace}
+.eyebrow{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-weight:600}
+header .eyebrow{margin-bottom:4px}
+button,header a{font:inherit;color:inherit;border:1px solid var(--line);background:white;cursor:pointer;border-radius:9px;font-size:13px;font-weight:540;padding:8px 12px;transition:background .15s;text-decoration:none}
+button:hover,header a:hover{background:#eaf0ef}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #56b9a9;outline-offset:2px}
+button[aria-pressed=true]{color:white;background:var(--ink);border-color:var(--ink)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px}
+.viewport,aside{border:1px solid var(--line);border-radius:17px;background:white;min-width:0;overflow:hidden}
+.viewport{display:flex;flex-direction:column}
+.panel{position:relative;flex:1;display:grid;grid-template-rows:auto minmax(400px,1fr) auto;background:radial-gradient(ellipse at 50% 48%,#fcfffd 0%,#edf2f0 82%)}
+.panel:before{content:"";position:absolute;inset:0;background-image:radial-gradient(#638d871f 1px, transparent 1.1px);background-size:17px 17px;pointer-events:none}
+.buttons{gap:5px;position:relative;padding:15px 15px 0}
+.buttons button{padding:6px 11px}
+#xray{margin-left:auto;display:flex;align-items:center;gap:6px}
+#xray svg{width:16px}
+.figure{position:relative;min-height:420px}
+canvas{position:absolute;width:100%;height:100%;inset:0;touch-action:none;cursor:grab}
+canvas.pan{cursor:move}
+canvas:active{cursor:grabbing}
+canvas:focus-visible{outline:3px solid #56b9a9;outline-offset:-3px}
+#outside{position:absolute;inset:45% 12px auto;pointer-events:none;text-align:center;font-size:14px}
+.hint{position:relative;display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;padding:0 18px 13px;gap:9px;color:#4b6562;font-size:12px}
+.camera{display:flex;align-items:center;gap:5px;color:var(--ink);padding-left:12px;margin-left:7px;border-left:1px solid #c4d3cf}
+@media(max-width:1140px){.camera{flex-basis:100%;margin:6px 0 0;padding:0;border:0}}
+.camera button{height:36px;min-width:36px;padding:0 10px;display:flex;align-items:center;justify-content:center;gap:5px}
+.camera svg{width:15px;height:15px;stroke:currentColor;stroke-width:1.6;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.camera .step{font-size:20px;padding:0}
+.camera button:disabled{opacity:.45;cursor:default}
+#zoom{min-width:5ch;text-align:center;font-size:13px;font-weight:600}
+@media(pointer:coarse){.camera button{height:42px;min-width:42px}}
+@media(max-width:390px){.camera button{padding:0 7px}.camera svg{display:none}}
+.gap{display:flex;align-items:center;gap:14px;font-size:14px;min-height:61px;padding:12px 19px;border-top:1px solid var(--line)}
+.gap b{font-weight:550}
+.switch{margin:20px 0;border-radius:15px;border:1px solid var(--line);display:grid;grid-template-columns:auto minmax(160px,1fr) minmax(180px,1fr);align-items:center;gap:14px 26px;background:white;padding:19px 23px}
+.switch h2{margin-bottom:8px}.switch small{display:block;margin-bottom:4px}.switch strong{font-size:15px}
+.switch p{font-size:13px;color:var(--mid);margin-top:3px}
+.upload{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 32px;background:#e3f1ec;border-radius:15px;padding:20px 23px}
+.upload h3{font-size:16px}.upload p{font-size:14px;color:#314c49;margin-top:6px}
+.upload .eyebrow{margin-bottom:6px}
+.upload details{grid-column:1/-1;border-top:1px solid #bfd7cc;padding-top:12px;font-size:14px}
+.upload summary{cursor:pointer;color:var(--accent);font-weight:600}
+.firmware{display:flex;align-items:center;gap:16px}
+.firmware>a{flex:none;line-height:0}
+.firmware img{width:104px;height:104px;border-radius:10px;image-rendering:pixelated}
+@media(max-width:460px){.firmware{align-items:flex-start}.firmware img{width:72px;height:72px}}
+@media(max-width:700px){.upload{grid-template-columns:1fr;padding:15px}}
+@media(max-width:800px){.switch{grid-template-columns:1fr;padding:15px}}
+input{accent-color:var(--accent);min-width:70px;flex:1;cursor:pointer;width:100%}
+output{min-width:7ch;text-align:right}
+aside{padding:20px;display:flex;flex-direction:column}
+.row{justify-content:space-between}
+#circuits{display:grid;gap:5px;margin:14px 0}
+#circuits button{display:grid;align-items:center;gap:9px;grid-template-columns:16px 92px 1fr;text-align:left;font-size:13px;line-height:1.4;padding:10px 12px}
+#circuits small{text-align:right;color:inherit;font-size:12px}
+.swatch{height:11px;width:11px;border-radius:50%;border:1px solid #0001;display:block}
+#circuits button[aria-pressed=true] .swatch{outline:1px solid #ffffffa0;outline-offset:1px}
+#detail{padding:15px 0 12px;border-top:1px solid var(--line)}
+#detail p,.steps p{font-size:14px;color:#3c5154;line-height:1.48;margin-top:6px}
+#detail .mono{display:block;color:var(--accent);line-height:1.6;margin-top:9px}
+.warning{margin-top:auto;border-radius:10px;background:#fcf1df;color:#71400c;padding:12px 14px;font-size:13px;line-height:1.4}
+.warning b{display:block;margin-bottom:4px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin:28px 2px 22px}
+.steps section{border-top:1px solid #cad6d5;padding:14px 0 0}
+.steps .eyebrow{margin-bottom:7px}
+footer{padding:15px 0 0;border-top:1px solid var(--line);font-size:13px;justify-content:space-between;color:var(--mid)}
+#fail{position:absolute;inset:0;display:grid;align-content:center;justify-items:start;gap:12px;padding:25px;background:var(--paper)}
+#fail[hidden]{display:none}
+[hidden]{display:none!important}
+.studies{display:flex;gap:5px;margin:0 0 18px;padding:4px;background:#e5eeeb;border-radius:13px;width:fit-content}
+.studies button{font-size:14px;display:flex;align-items:center;gap:9px;background:none;border-color:transparent;padding:9px 15px;color:#3d5555}
+.studies button:before{content:"";width:12px;height:12px;flex:none;border:1.5px solid;border-radius:3px}
+#tftTab:before{border-radius:50%}
+.studies [aria-selected=true]{color:white;background:var(--ink)}
+.studies [aria-selected=false]:hover{background:#ffffffa8}
+#tftStudy .layout{grid-template-columns:minmax(0,1fr) minmax(306px,31%);gap:16px}
+#tftStudy p{font-size:14px;color:#40585a;margin-top:6px}
+#tftStudy .eyebrow{margin-bottom:5px}
+.schematic{background:radial-gradient(#50898026 1px,transparent 1px) center/17px 17px,#eef4f1}
+.schematic .buttons{gap:6px}.schematic .buttons button{padding:7px 10px}
+.tftSketch{overflow:auto;margin-block:auto;padding-block:12px}
+.tftSketch svg{display:block;width:100%;min-width:610px;font-size:15px;font-weight:580;fill:#243d40}
+.tftSketch svg .part{fill:white;stroke:#b2cec4;stroke-width:1.4}
+.tftSketch svg .chip{fill:#193b3e}
+.tftSketch svg .high{fill:#f3fffd}
+.tftSketch svg .label{fill:#aee6d2;font-size:13px}
+.tftSketch svg .silk{font:600 15px ui-monospace,Menlo,monospace}
+.tftSketch svg .supply{fill:#fff0e1;stroke:#edbe99}
+.tftSketch svg .supply+text{fill:#954316}
+.tftSketch svg .ground{fill:#dbe7e7}
+.tftSketch svg [data-wire]{transition:opacity .15s}
+.tftSketch svg .faint{opacity:.28}
+.tftSketch svg .route{fill:none;stroke:currentColor;stroke-width:4}
+.tftSketch svg .route path{stroke-linecap:round}
+.tftSketch svg .route circle{fill:white;stroke-width:3}
+.schematic p#netInfo{border-top:1px solid var(--line);background:white;padding:14px 18px;min-height:70px;margin:0}
+.tftScroll{display:none;padding-inline:14px}
+#tftStudy aside{gap:12px}
+#tftStudy table{border-collapse:collapse;width:100%;font-size:14px}
+#tftStudy th,#tftStudy td{text-align:left;border-block-end:1px solid var(--line);padding:6px 0}
+#tftStudy th{font-size:12px;font-weight:500;color:var(--mid)}
+#tftStudy td:last-child{font:12px ui-monospace,Menlo,monospace;color:var(--mid)}
+#tftStudy tr.active td{background:#e3f1ec}
+#tftStudy td button{border:0;background:none;display:flex;align-items:center;gap:7px;padding:4px;color:var(--ink);font-weight:600}
+#tftStudy td button:hover,#tftStudy td button[aria-pressed=true]{text-decoration:underline;text-underline-offset:3px}
+#tftStudy .warning{margin-top:0}
+.tftTiming{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 36px;border-radius:15px;padding:20px 24px;background:#e3f1ec}
+.tftTiming h2{margin-bottom:10px}.tftTiming .flex{gap:5px;margin:10px 0}
+.tftTiming strong{font-size:20px;letter-spacing:-.035em}
+#tftStudy details{font-size:14px;padding:16px 0}
+#tftStudy summary{cursor:pointer;font-weight:600}
+#tftStudy details a{display:inline-block;margin:7px 12px 0 0}
+@media(max-width:1020px){#tftStudy .layout{grid-template-columns:minmax(0,1fr)}#tftStudy aside{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start}#tftStudy table{grid-row:1/4;grid-column:1}#tftStudy aside>div{align-self:start}.tftSketch svg{max-width:800px;margin:auto}}
+@media(max-width:670px){.tftScroll{display:block}#tftStudy aside{display:flex}.tftTiming{grid-template-columns:1fr;padding:16px}.studies button{font-size:13px;padding:8px 9px;gap:6px}}
+@media print{#tftStudy .layout{grid-template-columns:1fr}#tftStudy .viewport,#tftStudy aside,.tftTiming{break-inside:avoid}.tftSketch svg{min-width:0;max-width:660px;margin:auto}.tftSketch svg .faint{opacity:1}.tftSketch svg,.studies{print-color-adjust:exact;-webkit-print-color-adjust:exact}.tftScroll{display:none}}
+@media(max-width:965px){.layout{grid-template-columns:minmax(0,1fr) 296px;gap:13px}aside{padding:15px}#circuits button{grid-template-columns:14px 75px 1fr;padding:10px 8px}.steps{gap:16px}main{padding-inline:18px}}
+@media(max-width:800px){.layout,.steps{grid-template-columns:1fr}.figure{min-height:clamp(370px,78vw,540px)}main{padding:18px 12px}header{margin-bottom:15px}.steps{gap:14px}.buttons{padding:12px 10px 0}.buttons button{padding:8px}#xray{margin-left:0}.hint{padding:0 12px 12px}.gap{gap:8px;padding-inline:12px}#circuits{grid-template-columns:repeat(auto-fit,minmax(233px,1fr))}#circuits button{min-height:44px}input{height:26px}}
+</style>
+<main>
+<header>
+  <div class="flex"><svg viewBox="0 0 38 46" fill="none" aria-hidden="true"><path d="M6 1h26a5 5 0 0 1 5 5v34a5 5 0 0 1-5 5H6a5 5 0 0 1-5-5V6a5 5 0 0 1 5-5" fill="#143d3a"/><rect x="6" y="6" width="26" height="25" rx="2" fill="#aff0d7"/><path d="M11 12h4v4h-4zm12 0h4v4h-4zm-8 10h8v3h-8zm-3-3h3v3h-3zm11 0h3v3h-3z" fill="#143d3a"/><circle cx="28" cy="38" r="3" fill="#fbc364"/><path d="M7 38h9" stroke="#aff0d7" stroke-width="2"/></svg>
+    <div><div class="eyebrow">ESPKeychain · Wiring study</div><h1>Keychain console</h1></div>
+  </div>
+  <div class="flex" id="oledLinks"><a href="Fit-check.html">1∶1 fit sheet ↗</a><a href="ESPKeychain.glb" download>Blender model ↓</a></div>
+  <div id="tftLinks" hidden><a href="firmware/Benchmarks.html">Measured OLED timings ↗</a></div>
+</header>
+<div class="studies" role="tablist" aria-label="Display version" hidden>
+  <button id="oledTab" role="tab" aria-controls="oledStudy" aria-selected="true">V1 · I²C OLED</button>
+  <button id="tftTab" role="tab" aria-controls="tftStudy" aria-selected="false" tabindex="-1">V2 · Round TFT</button>
+</div>
+<div id="oledStudy" role="tabpanel" aria-labelledby="oledTab">
+<div class="layout">
+ <section class="viewport" aria-label="Assembly viewer">
+  <div class="panel">
+   <div class="buttons" id="views">
+    <button data-view="3d" aria-pressed="true">3D</button><button data-view="rear" aria-pressed="false">Rear</button><button data-view="side" aria-pressed="false">Side</button><button data-view="front" aria-pressed="false">Front</button>
+    <button id="xray" aria-pressed="false"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m1 10 4-5h10l4 5-4 5H5z"/><circle cx="10" cy="10" r="3"/></svg>Hidden wires</button>
+    <div class="camera" role="group" aria-label="3D view controls">
+     <button id="pan" aria-pressed="false" title="Toggle pan mode (P)"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 1v16M1 9h16M6 4l3-3 3 3M6 14l3 3 3-3M4 6L1 9l3 3M14 6l3 3-3 3"/></svg>Pan</button>
+     <button class="step" id="zoomOut" aria-label="Zoom out" title="Zoom out (−)">−</button>
+     <output id="zoom" aria-label="Zoom since last fit" title="Relative to the last fit">100%</output>
+     <button class="step" id="zoomIn" aria-label="Zoom in" title="Zoom in (+)">+</button>
+     <button id="fit" title="Center the whole assembly in this view (0)"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2 6V2h4M12 2h4v4M16 12v4h-4M6 16H2v-4"/><rect x="6" y="6" width="6" height="6" rx="1"/></svg>Fit</button>
+    </div>
+   </div>
+   <div class="figure"><canvas id="model" tabindex="0" role="img" aria-describedby="cameraHelp keyboardHelp" aria-label="Rear assembly with D1 sleep switch, shared OLED and GY-521 header and battery below the XIAO. Select USB access to locate the recovery buttons above and below the USB-C socket."></canvas>
+   <div id="outside" role="status" hidden>The assembly is outside this view. Choose <b>Fit</b> to bring it back.</div>
+   <div id="fail" role="status">
+    <h3 id="modelStatus">Opening the 3D assembly…</h3>
+    <p>If this preview blocks scripts, open <a href="Wiring.html">Wiring.html</a> in Safari or Chrome with JavaScript enabled.</p>
+    <p>The <a href="Fit-check.html">printable wiring map</a> works without JavaScript. You can also open <a href="ESPKeychain.glb">the model</a> in Blender.</p>
+    <button id="retry" hidden>Retry drawing</button>
+   </div></div>
+   <div class="hint">
+    <div id="cameraHelp"><span id="dragHint">Drag to rotate · Shift-drag to pan</span> · Scroll or pinch to zoom</div>
+    <span class="mono">34 × 47 mm PCB</span>
+    <span id="keyboardHelp" hidden>Use arrow keys to rotate, Shift and arrow keys to pan, plus or minus to zoom, P to toggle pan and zero to fit.</span>
+   </div>
+  </div>
+  <label class="gap"><b>Layer spacing</b><input id="spread" type="range" min="0" max="18" value="7" step=".5"><output for="spread" id="value">+7 mm</output></label>
+ </section>
+ <aside>
+  <div class="row"><h2>Wiring map</h2><small>Pins read from rear</small></div>
+  <div id="circuits"></div>
+  <div id="detail" aria-live="polite"></div>
+  <div class="warning"><b>USB only for the first test</b>Check pack protection, polarity and 4.2 V / 120 mA compatibility before hardwiring. Keep battery current off the slide contacts. OFF still permits charging and draws some current. Unplug USB and isolate the pack for any rework.</div>
+ </aside>
+</div>
+<section class="switch" aria-label="Two-pole slide switch">
+ <div><h2>Charging in both positions</h2><div class="flex"><button id="off" aria-pressed="true">OFF</button><button id="on" aria-pressed="false">ON</button><small>MSS-22D18G2</small></div></div>
+ <div aria-live="polite"><small>Pole A · Common to D1 / GPIO1</small><strong id="as">Open · D1 reads HIGH</strong><p id="an">Firmware requests deep sleep. The USB data port disappears during sleep.</p></div>
+ <div aria-live="polite"><small>Pole B · Common to 3V3</small><strong id="bs">Open · VCC disconnected</strong><p id="bn">The screen and sensor lose power immediately. The battery stays connected.</p></div>
+</section>
+<section class="upload" aria-label="USB programming">
+ <div class="firmware"><a href="firmware/Games.png"><img src="data:image/png;base64,/*GAMES*/" width="104" height="104" alt="Apps menu with Sand, Labyrinth, Wi-Fi and Tests"></a>
+  <div><div class="eyebrow">Apps / Hold D8</div><h3>Hold for 0.7 seconds, then release</h3><p>Tap through Sand, Labyrinth, Wi-Fi and Tests. Hold to select or double-tap to go back. Wi-Fi shows a hotspot QR code. Tests opens diagnostics.</p><p><a href="firmware/Benchmarks.html">Explore the hardware benchmarks →</a></p></div>
+ </div>
+ <div class="firmware"><a href="firmware/Labyrinth-preview.png"><img src="data:image/png;base64,/*MAZE*/" width="104" height="104" alt="Labyrinth preview with scripted tilt"></a>
+  <div><div class="eyebrow">Game 2 / Labyrinth</div><h3>Roll to the flag</h3><p>Steer around the holes on six boards. Tap during play for slow, precise control. Double-tap to retry the board.</p><p><a href="firmware/Labyrinth-boards.png">Preview the six boards →</a></p></div>
+ </div>
+ <div class="firmware"><a href="firmware/Sand-preview.png" title="Open the simulated tilt preview"><img src="data:image/png;base64,/*PREVIEW*/" width="104" height="104" alt="Sand game preview with simulated tilt"></a>
+  <div><div class="eyebrow">Default game / Sand</div><h3>Tilt to pour the sand</h3><p>Tap D8 once to scatter. Double-tap to turn the screen off or on. Sand keeps running in the dark.</p><p><a href="firmware/ESPKeychain.zip" download>Download the Arduino sketch ↓</a></p></div>
+ </div>
+ <div><div class="eyebrow">USB-C / Normal update</div><h3>Slide ON and upload</h3><p>Unzip and open <b>ESPKeychain.ino</b> in its folder. Connect a data cable, select <b>XIAO_ESP32C6</b> and the port, then upload. Leave ON until verification finishes. EN stays unwired.</p></div>
+ <div><div class="eyebrow">First test / USB only</div><h3>Check the switch before adding the battery</h3><p>For a test without the OLED or sensor, replace the launcher declaration with <code>SleepCheck game;</code> and upload. The LED should blink in ON and stop in OFF. Restore the launcher when the modules are ready.</p><p><a href="docs/battery.md">Optional battery sensing on D0 →</a></p></div>
+ <div><div class="eyebrow">Recovery / No USB port</div><h3>Keep both onboard buttons reachable</h3><p>With USB connected and the slide ON, hold <b>BOOT (B)</b>, tap <b>RESET (R)</b>, then release B. Select the new port and upload. Tap R with B released to run. Check both buttons with the cable seated.</p></div>
+ <details><summary>Blank screen or flashing user LED?</summary>
+  <p><b>Blank during play?</b> Leave the slide ON and double-tap D8 to restore the screen. If the panel was off, your current game returns. Switching the slide OFF and ON starts a new game.</p>
+  <p><b>Blank after a verified upload?</b> If you used BOOT + RESET, leave the slide ON, release BOOT and tap <b>R / RESET alone</b> once. The green sensor light can be on while the XIAO is still waiting for an upload. The game button and slide cannot exit that mode.</p>
+  <p>Count the flashes in two seconds. <b>1</b> means the I²C bus failed to start. <b>2</b> points to the OLED, <b>3</b> to the motion sensor and <b>4</b> to an unexpected sensor ID. Unplug USB and isolate the battery before checking VCC, GND, D4 and D5. With power restored, press <b>D8</b> to retry.</p>
+  <p><b>5 flashes</b> means sleep setup failed. USB stays available. Slide ON, check the board selection and upload SleepCheck.</p>
+  <p>With USB CDC On Boot enabled, send <code>?</code> in Serial Monitor at 115200 to check the running game or repeat its current recovery instructions.</p>
+ </details>
+</section>
+<div class="steps">
+ <section><div class="eyebrow">01 / Register</div><h3>Try the OLED pins as a jig</h3><p>Face the glass down on a soft surface. Slide the GY-521’s VCC, GND, SCL and SDA holes over the matching posts, chips inward. Use spacers to clear all components. If the pins bind, use four short links instead.</p></section>
+ <section><div class="eyebrow">02 / Route</div><h3>Wire the underside first</h3><p>With power removed, prepare BAT± pigtails. Route D1 beneath the XIAO to pole A’s middle lug. Use the button’s ground lug for A ON. Leave both OFF lugs isolated. Confirm both poles close together with a meter before soldering.</p></section>
+ <section><div class="eyebrow">03 / Check</div><h3>Test before enclosing</h3><p>Check for shorts. Use USB alone. Flash with the slide ON. In OFF check D1 stays high and module VCC falls near zero. Slide ON to wake, confirm the USB port returns and upload a second time. Check clearance for the plug and both buttons.</p></section>
+</div>
+<footer><span>Estimated fit · Wire paths omit slack · Verify DPDT terminals and underside pads on your parts</span><a href="docs/hardware.md">Build notes &amp; references ↗</a></footer>
+</div>
+<div id="tftStudy" role="tabpanel" aria-labelledby="tftTab">
+ <div class="layout">
+  <section class="viewport schematic" aria-label="Round TFT connection diagram">
+   <div class="buttons" role="group" aria-label="Highlight circuits">
+    <button data-trace="all" aria-pressed="true">All circuits</button>
+    <button data-trace="spi" aria-pressed="false">SPI display</button>
+    <button data-trace="imu" aria-pressed="false">I²C tilt</button>
+    <button data-trace="key" aria-pressed="false">Controls</button>
+    <button data-trace="power" aria-pressed="false">Power</button>
+   </div>
+   <small class="tftScroll">Scroll the diagram sideways to see all terminals.</small>
+   <div class="tftSketch" tabindex="0" aria-label="Wiring schematic, scroll horizontally on small screens">
+    <svg viewBox="0 0 760 478" role="img" aria-labelledby="tftTitle tftDesc">
+     <title id="tftTitle">V2 connection diagram with the slide in ON</title>
+     <desc id="tftDesc">This is a schematic. The display connections are listed in the table. GY-521 SCL runs to D5, SDA to D4. Both modules connect to switched 3.3 volts and common ground. The button connects D8 to ground. Pole A grounds D1 in ON. Pole B connects 3V3 to both loads in ON.</desc>
+     <rect class="chip" x="264" y="24" width="232" height="430" rx="18"/>
+     <g text-anchor="middle">
+      <g fill="#c6dbd7"><rect x="344" y="12" width="72" height="18" rx="6"/><rect x="349" y="16" width="62" height="9" rx="3" fill="#436661"/></g>
+      <text class="high" x="380" y="56" font-size="18">XIAO ESP32-C6</text>
+      <rect x="394" y="84" width="76" height="76" rx="8" fill="#376063" stroke="#65898a" stroke-width="2"/>
+      <path d="M404 95h56v54h-56z" fill="#24484c"/><circle cx="412" cy="103" r="3" fill="#81b09e"/>
+      <text x="432" y="130" font-size="21" class="high">C6</text>
+     </g>
+     <g class="label"><text x="280" y="158">D0 reserved</text><text x="280" y="184">USB-C stays free</text><path d="M280 196H480" stroke="#52807c"/></g>
+     <rect class="part" x="16" y="24" width="170" height="156" rx="15"/>
+     <text x="32" y="54" font-size="18">GY-521</text><text x="150" y="54" text-anchor="middle" fill="#597a78">I²C</text>
+     <g data-wire="imu">
+      <g class="route" color="#157598"><path d="M186 88H264"/><circle cx="186" cy="88" r="6"/><circle cx="264" cy="88" r="6"/></g>
+      <g class="route" color="#058476"><path d="M186 120H264"/><circle cx="186" cy="120" r="6"/><circle cx="264" cy="120" r="6"/></g>
+      <g class="silk"><text x="32" y="93">SCL</text><text x="32" y="125">SDA</text></g>
+      <text x="168" y="93" text-anchor="end">Clock</text><text x="168" y="125" text-anchor="end">Data</text>
+      <g class="high silk"><text x="280" y="93">D5</text><text x="280" y="125">D4</text></g>
+      <g class="label"><text x="314" y="93">GPIO23</text><text x="314" y="125">GPIO22</text></g>
+     </g>
+     <rect class="part" x="16" y="204" width="170" height="88" rx="15"/>
+     <text x="32" y="231" font-size="17">Action button</text>
+     <g data-wire="key">
+      <g class="route" color="#87549e"><path d="M85 260H102L136 246M138 260H264"/>
+       <circle cx="102" cy="260" r="4"/><circle cx="138" cy="260" r="4"/><circle cx="186" cy="260" r="6"/><circle cx="264" cy="260" r="6"/></g>
+      <text class="high silk" x="280" y="265">D8</text><text class="label" x="314" y="265">GPIO19</text>
+     </g>
+     <rect class="part" x="16" y="316" width="170" height="138" rx="15"/>
+     <text x="32" y="344" font-size="17">Slide · ON</text><text x="32" y="361" font-size="12" fill="#597a78">OFF throws omitted</text>
+     <g data-wire="key">
+      <g class="route" color="#805887"><path d="M85 383H264"/><circle cx="102" cy="383" r="4"/><circle cx="138" cy="383" r="4"/><circle cx="186" cy="383" r="6"/><circle cx="264" cy="383" r="6"/></g>
+      <text x="154" y="377" font-size="13">A</text>
+      <text class="high silk" x="280" y="388">D1</text><text class="label" x="314" y="388">GPIO1 · Pulled up</text>
+     </g>
+     <g data-wire="vcc">
+      <g class="route" color="#c25226"><path d="M85 422H264"/><circle cx="102" cy="422" r="4"/><circle cx="138" cy="422" r="4"/><circle cx="186" cy="422" r="6"/><circle cx="264" cy="422" r="6"/></g>
+      <text x="154" y="416" font-size="13">B</text>
+      <text x="280" y="427" class="high silk">3V3</text>
+     </g>
+     <g data-wire="gnd"><text x="476" y="427" class="high silk" text-anchor="end">GND</text>
+      <path d="M411 422h27" stroke="#9aaeb7" stroke-width="3"/><circle cx="409" cy="422" r="5" stroke="#9aaeb7" fill="white" stroke-width="3"/></g>
+     <rect class="part" x="574" y="105" width="170" height="349" rx="15"/>
+     <circle cx="659" cy="107" r="84" fill="#0e3847" stroke="#9eb9bd" stroke-width="2"/>
+     <g>
+      <circle cx="659" cy="107" r="74" fill="#132632"/>
+      <circle cx="658" cy="132" r="17" fill="#ffac61"/>
+      <path d="M585.55 116Q615 121 652 144T732.45 116A74 74 0 0 1 585.55 116Z" fill="#56a396"/>
+      <path d="M594.91 144Q635 109 672 148T723.09 144A74 74 0 0 1 594.91 144Z" fill="#ffbe79"/>
+      <path d="M594.91 144Q654 175 708 130Q719 124 729.65 129A74 74 0 0 1 594.91 144Z" fill="#d65742"/>
+      <text class="high" text-anchor="middle" x="659" y="84" font-size="19">GC9A01</text><text class="label" text-anchor="middle" x="659" y="105">240 × 240</text>
+     </g>
+     <g data-wire="clock"><g class="route" color="#7358bf"><path d="M496 220H574"/><circle cx="496" cy="220" r="6"/><circle cx="574" cy="220" r="6"/></g>
+      <text text-anchor="end" class="label" x="441" y="225">GPIO20</text><text class="high silk" x="451" y="225">D9</text><text class="silk" x="591" y="225">SCL</text><text text-anchor="end" x="728" y="225">Clock</text>
+     </g>
+     <g data-wire="data"><g class="route" color="#2168bd"><path d="M496 254H574"/><circle cx="496" cy="254" r="6"/><circle cx="574" cy="254" r="6"/></g>
+      <text text-anchor="end" class="label" x="441" y="259">GPIO18</text><text class="high silk" x="451" y="259">D10</text><text class="silk" x="591" y="259">SDA</text><text text-anchor="end" x="728" y="259">MOSI</text>
+     </g>
+     <g data-wire="reset"><g class="route" color="#c07812"><path d="M496 288H574"/><circle cx="496" cy="288" r="6"/><circle cx="574" cy="288" r="6"/></g>
+      <text text-anchor="end" class="label" x="441" y="293">GPIO2</text><text class="high silk" x="451" y="293">D2</text><text class="silk" x="591" y="293">RES</text><text text-anchor="end" x="728" y="293">Reset</text>
+     </g>
+     <g data-wire="dc"><g class="route" color="#b4447a"><path d="M496 322H574"/><circle cx="496" cy="322" r="6"/><circle cx="574" cy="322" r="6"/></g>
+      <text text-anchor="end" class="label" x="441" y="327">GPIO17</text><text class="high silk" x="451" y="327">D7</text><text class="silk" x="591" y="327">DC</text><text text-anchor="end" x="728" y="327">Data / cmd</text>
+     </g>
+     <g data-wire="cs"><g class="route" color="#007866"><path d="M496 356H574"/><circle cx="496" cy="356" r="6"/><circle cx="574" cy="356" r="6"/></g>
+      <text text-anchor="end" class="label" x="441" y="361">GPIO21</text><text class="high silk" x="451" y="361">D3</text><text class="silk" x="591" y="361">CS</text><text text-anchor="end" x="728" y="361">Select</text>
+     </g>
+     <g data-wire="vcc" class="silk">
+      <rect class="supply" x="31" y="140" width="57" height="24" rx="5"/><text x="46" y="157">SW+</text>
+      <rect class="supply" x="31" y="410" width="57" height="24" rx="5"/><text x="46" y="427">SW+</text>
+      <rect class="supply" x="672" y="379" width="57" height="24" rx="5"/><text x="687" y="396">SW+</text><text x="591" y="396">VCC</text>
+     </g>
+     <g data-wire="gnd" class="silk">
+      <rect class="ground" x="111" y="140" width="57" height="24" rx="5"/><text x="126" y="157">GND</text>
+      <rect class="ground" x="31" y="248" width="57" height="24" rx="5"/><text x="46" y="265">GND</text>
+      <rect class="ground" x="31" y="371" width="57" height="24" rx="5"/><text x="46" y="388">GND</text>
+      <rect class="ground" x="672" y="413" width="57" height="24" rx="5"/><text x="687" y="430">GND</text><text x="591" y="430">GND</text>
+     </g>
+    </svg>
+   </div>
+   <p id="netInfo" aria-live="polite">Match labels across the diagram. SW+ connects both VCC pins to switched 3.3 V. Every GND returns to XIAO GND. Pin positions are schematic.</p>
+  </section>
+  <aside aria-label="Round display pin table">
+   <div><div class="eyebrow">V2 / Proposed wiring</div><h2>1.28″ round TFT</h2>
+    <p>The GY-521 keeps I²C. The display gets a separate SPI bus. Select a pin to trace it.</p></div>
+   <table aria-label="Seven wires by function, not header order">
+    <thead><tr><th>TFT label</th><th>Connect to</th><th>GPIO</th></tr></thead>
+    <tbody>
+     <tr><td><button data-trace="vcc" aria-pressed="false"><i class="swatch" style="background:#c25226"></i>VCC</button></td><td>SW+ · B ON</td><td>—</td></tr>
+     <tr><td><button data-trace="gnd" aria-pressed="false"><i class="swatch" style="background:#45596e"></i>GND</button></td><td>GND</td><td>—</td></tr>
+     <tr><td><button data-trace="clock" aria-pressed="false"><i class="swatch" style="background:#7358bf"></i>SCL / SCK</button></td><td>D9</td><td>20</td></tr>
+     <tr><td><button data-trace="data" aria-pressed="false"><i class="swatch" style="background:#2168bd"></i>SDA / DIN</button></td><td>D10</td><td>18</td></tr>
+     <tr><td><button data-trace="reset" aria-pressed="false"><i class="swatch" style="background:#c07812"></i>RES / RST</button></td><td>D2</td><td>2</td></tr>
+     <tr><td><button data-trace="dc" aria-pressed="false"><i class="swatch" style="background:#b4447a"></i>DC / A0</button></td><td>D7</td><td>17</td></tr>
+     <tr><td><button data-trace="cs" aria-pressed="false"><i class="swatch" style="background:#007866"></i>CS</button></td><td>D3</td><td>21</td></tr>
+    </tbody>
+   </table>
+   <div class="warning"><b>Check the actual seven labels</b>Use this map only for a module rated for 3.3 V supply and logic. Header order varies. If yours has BLK, lacks CS or has different markings, check its schematic first. Disconnect USB and isolate the pack before rewiring.</div>
+   <div><h3>Keep the two SCL and SDA pairs apart</h3><p>The TFT uses those names for SPI clock and pixels. Wire the GY-521 separately with SCL on D5, SDA on D4, VCC on SW+ and GND on common ground. It needs its own support once the OLED header is gone.</p></div>
+  </aside>
+ </div>
+ <div class="steps">
+  <section><div class="eyebrow">01 / Switch and battery</div><h3>Check the load before using pole B</h3><p>Measure TFT, backlight and GY-521 together, including startup. Verify regulator headroom and the exact slide rating. The <a href="https://datasheet.lcsc.com/datasheet/pdf/257b9c94564ec11493db9cf754f9732e.pdf?productCode=C431542#page=3">Shou Han switch</a> lists 100 mA at 12 V DC. If uncertain, use B to enable a rated high-side load switch with a defined OFF state. Keep the pack on BAT± and reserve D0 for <a href="docs/battery.md">battery sensing</a>.</p></section>
+  <section><div class="eyebrow">02 / Display driver</div><h3>Move the clock away from D8</h3><p>V1 firmware drives the SH1107 only. A GC9A01 driver needs <code>SPI.begin(D9, -1, D10, D3)</code> before display setup. Omit MISO. Control CS, DC and RES explicitly. A default SPI clock on D8 would drive the button’s ground contact. Leave UART0 RX unused on D7. Keep USB, BOOT, RESET and EN clear.</p></section>
+  <section><div class="eyebrow">03 / Bench checks</div><h3>Test before designing the case</h3><p>Start on USB alone with short leads and a low SPI clock. Test color bars, corner marks in a centered square, tilt, wake and upload. If pixels corrupt, lower the clock. Stop SPI and release all bus and control pins to high impedance on power loss. Check for backfeed in OFF. Measure your PCB and header before cutting a new bezel.</p></section>
+ </div>
+ <section class="tftTiming" aria-label="Estimated SPI redraw times">
+  <div><div class="eyebrow">Transfer estimates / RGB565</div><h2>Keep the game in the center</h2>
+   <p>A centered 128 × 128 game fits inside the 240-pixel circle. Updating that square sends 32,768 bytes. Rewriting all 240 × 240 pixels sends 115,200 bytes, including the invisible corners.</p>
+   <div class="flex" role="group" aria-label="Proposed SPI clock">
+    <button data-mhz="10" aria-pressed="false">10 MHz</button><button data-mhz="20" aria-pressed="false">20 MHz</button>
+    <button data-mhz="40" aria-pressed="true">40 MHz</button><button data-mhz="80" aria-pressed="false">80 MHz</button>
+   </div>
+   <div class="flex" aria-live="polite"><strong id="tileTime">6.55 ms</strong> center &nbsp; · &nbsp; <strong id="fullTime">23.04 ms</strong> full</div>
+   <p id="wireBudget">At 40 MHz, the center leaves 10.11 ms of a 60 Hz frame for everything else. A full transfer exceeds the budget.</p>
+   <p>These are ideal pixel times before commands, gaps, CPU work or panel scan. 80 MHz is the ESP32-C6 SPI2 master limit. The module and wiring may require a much lower speed.</p>
+  </div>
+  <div><div class="eyebrow">What changes from V1</div><h2>SPI needs a different breakout</h2>
+   <p>The <a href="https://goldenmorninglcd.com/oled-display-module/1.5-inch-128x128-sh1107-gme128128-01-iic/">four-pin GME128128-01-IIC</a> exposes only I²C. Its measured full write averaged <a href="firmware/Benchmarks.html">51.31 ms</a>. A separate <a href="https://goldenmorninglcd.com/oled-display-module/1.5-inch-128x128-sh1107-gme128128-01/">SPI-capable SH1107</a> at <a href="https://goldenmorninglcd.com/wp-content/uploads/2025/06/SH1107.pdf#page=52">4 MHz with 3.3 V logic</a> would take about 4.19 ms on the wire for 2,048 monochrome bytes plus 48 command bytes.</p>
+   <p>The round TFT carries 16 bits per pixel. For Sand, expand only changed regions to color. For Labyrinth, refresh the ball’s old and new positions. The panel can scan more slowly than memory updates.</p>
+   <p><b>Backlight check.</b> This seven-wire plan has no brightness pin. A black frame or display-off command may leave the LED backlight drawing power. Confirm full darkness and near-zero switched voltage in OFF.</p>
+  </div>
+ </section>
+ <details><summary>Pin references and timing assumptions</summary>
+  <p>The seven-pin examples illustrate signal names. Confirm yours by its silkscreen and vendor documentation. Four-wire SPI counts clock, data, chip select and data/command. Reset and both supply connections bring the total to seven.</p>
+  <a href="https://github.com/META-MCU/gc9a01-tft#footprint-definition">Example with A0</a>
+  <a href="https://techtonics.in/product/1-28-inch-round-display-module-gc9a01-7p-240x240-spi/">Example with DC</a>
+  <a href="https://files.waveshare.com/wiki/common/GC9A01A.pdf#page=48">GC9A01 color formats</a>
+  <a href="https://files.waveshare.com/wiki/common/GC9A01A.pdf#page=190">Controller timing</a>
+  <a href="https://wiki.seeedstudio.com/xiao_esp32c6_getting_started/#pin-map">Seeed pin map</a>
+  <a href="https://documentation.espressif.com/esp32-c6_datasheet_en.pdf#page=25">GPIO restrictions</a>
+  <a href="https://documentation.espressif.com/esp32-c6_datasheet_en.pdf#page=51">SPI2 limits</a>
+  <a href="https://github.com/espressif/arduino-esp32/blob/3.3.12/libraries/SPI/src/SPI.cpp#L60-L118">Arduino pin remapping</a>
+ </details>
+ <footer><span>V2 concept · Electrical schematic only · Round module fit and performance unverified</span><a href="docs/hardware.md">Hardware guide ↗</a></footer>
+</div>
+</main>
+<script>
+if (location.hostname === 'wareabouts.github.io') {
+  for (const link of document.querySelectorAll('a[href$=".md"]')) {
+    link.href = 'https://github.com/wareabouts/ESPKeychain/blob/main/' +
+      new URL(link.href).pathname.split('/ESPKeychain/').pop();
+  }
+}
+
+(() => {
+ 'use strict';
+ const byId = id => document.getElementById(id);
+ const tabs = [byId('oledTab'), byId('tftTab')];
+ function showStudy(v2){
+  tabs.forEach((tab,i)=>{
+   const active = i === Number(v2);
+   tab.setAttribute('aria-selected',active);
+   tab.tabIndex = active ? 0 : -1;
+   byId(tab.getAttribute('aria-controls')).hidden = !active;
+  });
+  byId('oledLinks').hidden = v2;
+  byId('tftLinks').hidden = !v2;
+  if (!v2 && typeof window.drawSoon === 'function') window.drawSoon();
+ }
+ tabs.forEach((tab,i)=>{
+  tab.onclick = () => {
+   showStudy(i === 1);
+   location.hash = i ? 'v2' : 'v1';
+  };
+  tab.onkeydown = e => {
+   if (!['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) return;
+   e.preventDefault();
+   const next = tabs[e.key === 'Home' ? 0 : e.key === 'End' ? 1 : 1-i];
+   next.focus();
+   next.click();
+  };
+ });
+ function fromHash(){showStudy(location.hash === '#v2')}
+ window.addEventListener('hashchange',fromHash);
+ fromHash();
+ document.querySelector('.studies').hidden = false;
+
+ const info = byId('netInfo'), diagram = document.querySelector('.tftSketch');
+ const hint = {
+  all:info.textContent,
+  spi:'Use five independent signals. The XIAO sends pixels on D10 and clock pulses on D9. D2 resets the display, D7 selects command or data and D3 selects the chip.',
+  imu:'Keep SCL on D5 and SDA on D4 for the GY-521. Use switched power for the sensor and any I²C pull-ups so OFF removes their supply.',
+  key:'The button grounds D8 when pressed. Slide A grounds D1 in ON. Use a pull-up on each input. Leave both OFF throws disconnected.',
+  power:'Wire XIAO 3V3 to B common and B ON to both VCC pins only after checking the combined current. The battery stays on BAT± so it can charge in either position.',
+  clock:'D9 drives the display clock. Set this explicitly so SPI never drives the D8 action button. Avoid connecting this SCL to the tilt sensor.',
+  data:'D10 drives display MOSI, sometimes labeled SDA, SDI or DIN. This connection only writes to the TFT, so MISO is unused.',
+  reset:'D2 resets the display with a low pulse after power stabilizes. Leave the XIAO’s own reset and enable pins free.',
+  dc:'D7 selects commands when LOW and data when HIGH. A0 on a display means data/command here. Leave XIAO D0 available for sensing.',
+  cs:'D3 goes LOW to select the display. Keep it HIGH when the powered display is idle.',
+  vcc:'SW+ is the switched 3.3 V rail. Both VCC pins lose power in OFF. Verify combined startup and backlight current before using pole B.',
+  gnd:'Join TFT GND, GY-521 GND, the button return and A ON to XIAO GND. Only the positive rail is switched.'
+ };
+ const groups = {spi:['clock','data','reset','dc','cs'],imu:['imu','vcc','gnd'],key:['key','gnd'],power:['vcc','gnd']};
+ const traces = document.querySelectorAll('[data-trace]');
+ for (const button of traces) button.onclick = () => {
+  const name = button.getAttribute('aria-pressed') === 'true' ? 'all' : button.dataset.trace;
+  const wires = groups[name] || [name];
+  for (const wire of diagram.querySelectorAll('[data-wire]'))
+   wire.classList.toggle('faint',name !== 'all' && !wires.includes(wire.dataset.wire));
+  for (const b of traces){
+   b.setAttribute('aria-pressed',b.dataset.trace === name);
+   const row = b.closest('tr');
+   if (row) row.classList.toggle('active',wires.includes(b.dataset.trace));
+  }
+  info.textContent = hint[name];
+  diagram.scrollLeft = ['key','imu','power','all'].includes(name) ? 0 : diagram.scrollWidth;
+ };
+
+ const clocks = document.querySelectorAll('[data-mhz]');
+ const budget = time => {
+  const spare = 1000/60 - time;
+  const ms = Math.abs(spare).toFixed(2)+' ms';
+  return spare >= 0 ? 'leaves '+ms : 'runs '+ms+' over';
+ };
+ for (const button of clocks) button.onclick = () => {
+  for (const b of clocks) b.setAttribute('aria-pressed',b === button);
+  const mhz = Number(button.dataset.mhz);
+  const time = side => side*side*16/(mhz*1000);
+  byId('tileTime').textContent = time(128).toFixed(2)+' ms';
+  byId('fullTime').textContent = time(240).toFixed(2)+' ms';
+  byId('wireBudget').textContent = 'At '+mhz+' MHz with a 60 Hz frame budget, the center transfer '+budget(time(128))+'. A full transfer '+budget(time(240))+'.';
+ };
+})();
+</script>
+<script>
+'use strict';
+const data=/*SCENE*/;
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const cv=$('#model'),ctx=cv.getContext('2d');
+const nets=[
+ ['ALL','All circuits','Shared I²C','The four-pin shortcut','Place the GY-521 with its chips facing the screen. D5 and D4 line up with SCL and SDA. Keep D6 clear of the GND post. Choose Rear to see the alignment.','VCC · GND · SCL · SDA'],
+ ['SCL','Clock','D5 · GPIO23','SCL through both boards','Use the third post from the left, then a short insulated step up to D5. This is the second pad from the left on the XIAO’s upper edge.','SCL to D5'],
+ ['SDA','Data','D4 · GPIO22','SDA through both boards','Use the fourth post, then the same bend to D4. The remaining four GY-521 holes are outside the header. XDA and XCL are auxiliary pins.','SDA to D4'],
+ ['VCC','Supply','3V3 → B → VCC','Pole B powers both modules','Connect XIAO 3V3 to the common of B. Its ON throw goes to the shared VCC post. Leave B OFF isolated. Verify the module load, including startup, stays within the 100 mA rating. Keep bus pull-ups on switched VCC.','B closes in ON only'],
+ ['WAKE','Sleep / wake','D1 · GPIO1','Pole A signals the firmware','D1 goes to A common. A ON goes to the button’s ground lug. The shared runtime sleeps on a stable HIGH and wakes on LOW. Leave A OFF and EN unwired.','D1 to A common'],
+ ['GND','Ground','Shared return','One shared ground','Connect the second header post and the button return to XIAO GND. A ON shares the button’s grounded lug. Keep D6 clear of the GND post.','GND to GND'],
+ ['KEY','Button','D8 · GPIO19','Normally open, active low','Use two flexible leads to D8 and GND. Hold for Apps. Tap to retry a fault. Each game has its own tap and double-tap actions. The printed pocket should take the force of every press.','Button to D8'],
+ ['BAT','Battery','Direct to BAT ±','Charging works in either position','Pack + to BAT+, pack − to BAT−. Keep both paths clear of the slide switch. Use flexible leads with strain relief and a separate smooth divider over the OLED components. Never cut both leads together.','1S · 250 mAh · 4.2 V charger'],
+ ['USB','USB access','BOOT + RESET','Keep the right edge clear','Slide ON to upload over USB-C. The two small buttons let you recover a failed upload. With the cable in place, hold B, tap R and release B. Confirm button positions on your board before cutting the case.','Rear view · estimated centres']
+];
+const initial=[-.34,-.62];
+let net='ALL',gap=7,turn=initial[0],tilt=initial[1],see=false,mode='3d',request=0,slideOn=false;
+const chosen=({net:s,label})=>net==='ALL'||net===s||net==='BAT'&&['POS','NEG'].includes(s)||(net==='KEY'||net==='WAKE')&&label==='Button return'||net==='WAKE'&&label==='A ON to ground';
+function showPaths(value){
+ see=value;$('#xray').setAttribute('aria-pressed',see);drawSoon()
+}
+function select(id){
+ net=id;
+ showPaths(net!=='ALL' && net!=='USB');
+ const [,title,pins,name,detail,info]=nets.find(n=>n[0]===id);
+ const len=data.routes.find(w=>w.label===info);
+ const text=len?'≈ '+len.mm+' mm · '+(net==='KEY'?'signal only':net==='GND'?'module jumper':'modeled jumper'):info;
+ $('#detail').innerHTML='<h3>'+name+'</h3><p>'+detail+'</p><span class="mono">'+text+'</span>';
+ $$('#circuits button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.net===id));
+ if(id==='USB'||(id!=='ALL' && mode!=='side' && Math.cos(tilt)<.1)) setView('rear');
+ drawSoon();
+}
+for(const [id,name,pins] of nets){
+ const b=document.createElement('button');b.dataset.net=id;
+ const shade=id==='ALL'?'conic-gradient(#08bfb5 25%,#f7b31c 0 50%,#ee6050 0 75%,#9766e6 0)':id==='USB'?'#00786b':'#'+data.colors[id==='BAT'?'POS':id];
+ b.innerHTML='<i class="swatch" style="background:'+shade+'"></i><b>'+name+'</b><small>'+pins+'</small>';
+ b.onclick=()=>select(id);$('#circuits').append(b)
+}
+function switchState(on){
+ slideOn=on;
+ $('#on').setAttribute('aria-pressed',on);$('#off').setAttribute('aria-pressed',!on);
+ $('#as').textContent=on?'D1 → GND · LOW':'Open · D1 reads HIGH';
+ $('#an').textContent=on?'The ESP32 wakes and USB reconnects. Keep ON for the whole upload.':'Firmware requests deep sleep. The USB data port disappears during sleep.';
+ $('#bs').textContent=on?'3V3 → shared VCC':'Open · VCC disconnected';
+ $('#bn').textContent=on?'The screen and sensor receive power. Firmware starts both after the contacts settle.':'The screen and sensor lose power immediately. The battery stays connected.';
+ drawSoon();
+}
+$('#on').onclick=()=>switchState(true);$('#off').onclick=()=>switchState(false);
+function markView(){for(const b of $$('[data-view]'))b.setAttribute('aria-pressed',b.dataset.view===mode)}
+function setView(v){
+ mode=v;[turn,tilt]=({rear:[0,0],side:[Math.PI/2,Math.PI/2],front:[Math.PI,Math.PI],'3d':initial})[v];
+ if(mode==='front')select('ALL');
+ markView();drawSoon()
+}
+$$('[data-view]').forEach(b=>b.onclick=()=>setView(b.dataset.view));
+$('#spread').oninput=e=>{gap=Number(e.target.value);$('#value').textContent=gap?'+'+gap+' mm':'Seated';drawSoon()};
+$('#xray').onclick=()=>showPaths(!see);
+
+// Keep the camera in CSS pixels. Only the first frame and Fit measure the model.
+const minZoom=.2,maxZoom=8,step=1.25;
+let fitScale=0,zoom=1,panX=0,panY=0,panMode=false;
+function updateZoom(){
+ $('#zoom').value=Math.round(zoom*100)+'%';
+ $('#zoomOut').disabled=zoom<=minZoom;
+ $('#zoomIn').disabled=zoom>=maxZoom;
+}
+function fitView(project,width,height){
+ let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
+ function include([x,y],r=0){
+   left=Math.min(left,x-r);right=Math.max(right,x+r);
+   top=Math.min(top,y-r);bottom=Math.max(bottom,y+r);
+ }
+ for(const {points:a,layer,travel} of parts){
+   const dx=17+(slideOn?travel:0);
+   for(let i=0;i<a.length;i+=3)include(project(a[i]+dx,a[i+1]+23.5,a[i+2],layer));
+ }
+ for(const route of data.routes)for(const p of route.p)include(project(...p),route.r);
+ const padX=width<500?22:Math.min(101,width*.16);
+ fitScale=Math.min(Math.max(1,width-2*padX)/(right-left),Math.max(1,height-56)/(bottom-top));
+ zoom=1;
+ panX=-fitScale*(left+right)/2;
+ panY=-fitScale*(top+bottom)/2;
+ updateZoom();
+}
+function fit(){fitScale=0;drawSoon()}
+// Preserve the point under the cursor or moving two-finger midpoint.
+function zoomAt(factor,x=0,y=0,newX=x,newY=y){
+ const next=Math.min(maxZoom,Math.max(minZoom,zoom*factor));
+ panX=newX-(x-panX)*next/zoom;
+ panY=newY-(y-panY)*next/zoom;
+ zoom=next;
+ updateZoom();drawSoon();
+}
+function togglePan(){
+ panMode=!panMode;
+ $('#pan').setAttribute('aria-pressed',panMode);
+ $('#dragHint').textContent=panMode?'Drag to pan · Turn Pan off to rotate':'Drag to rotate · Shift-drag to pan';
+ cv.classList.toggle('pan',panMode);
+}
+function move(dx,dy,pan){
+ if(pan){panX+=dx;panY+=dy}
+ else{turn+=dx*.012;tilt-=dy*.011;mode='free';markView()}
+ drawSoon();
+}
+$('#zoomIn').onclick=()=>zoomAt(step);
+$('#zoomOut').onclick=()=>zoomAt(1/step);
+$('#fit').onclick=fit;
+$('#pan').onclick=togglePan;
+cv.onkeydown=e=>{
+ if(e.ctrlKey||e.metaKey||e.altKey)return;
+ switch(e.key){
+   case '+':case '=':zoomAt(step);break;
+   case '-':zoomAt(1/step);break;
+   case '0':case 'Home':fit();break;
+   case 'P':case 'p':togglePan();break;
+   case 'ArrowLeft':move(-20,0,panMode||e.shiftKey);break;
+   case 'ArrowRight':move(20,0,panMode||e.shiftKey);break;
+   case 'ArrowUp':move(0,-20,panMode||e.shiftKey);break;
+   case 'ArrowDown':move(0,20,panMode||e.shiftKey);break;
+   default:return;
+ }
+ e.preventDefault();
+};
+function pointer(e){
+ const box=cv.getBoundingClientRect();
+ return [e.clientX-box.left-box.width/2,e.clientY-box.top-box.height/2];
+}
+cv.addEventListener('wheel',e=>{
+ if(!e.deltaY)return;
+ e.preventDefault();
+ const units=e.deltaMode===1?16:e.deltaMode===2?cv.clientHeight:1;
+ const speed=e.ctrlKey ? .01 : .002;
+ zoomAt(Math.exp(-e.deltaY*units*speed),...pointer(e));
+},{passive:false});
+const pointers=new Map();
+// Safari trackpad pinches use gesture events. Touchscreen pinches use pointers.
+let gestureScale=1;
+cv.addEventListener('gesturestart',e=>{e.preventDefault();gestureScale=1});
+cv.addEventListener('gesturechange',e=>{
+ e.preventDefault();
+ if(!pointers.size&&e.scale>0){
+   const anchor=Number.isFinite(e.clientX)&&Number.isFinite(e.clientY)?pointer(e):[0,0];
+   zoomAt(e.scale/gestureScale,...anchor);
+   gestureScale=e.scale;
+ }
+});
+cv.onpointerdown=e=>{
+ if(e.button>1||pointers.size>=2)return;
+ e.preventDefault();
+ cv.focus({preventScroll:true});
+ cv.setPointerCapture(e.pointerId);
+ pointers.set(e.pointerId,pointer(e));
+};
+cv.onpointermove=e=>{
+ if(!pointers.has(e.pointerId))return;
+ const [x,y]=pointers.get(e.pointerId),[a,b]=pointer(e);
+ pointers.set(e.pointerId,[a,b]);
+ if(pointers.size===1){
+   move(a-x,b-y,panMode||e.shiftKey||!!(e.buttons&4));
+ }else{
+   const other=[...pointers.keys()].find(id=>id!==e.pointerId);
+   const [u,v]=pointers.get(other);
+   const distance=(px,py)=>Math.max(4,Math.hypot(px-u,py-v));
+   zoomAt(distance(a,b)/distance(x,y),(x+u)/2,(y+v)/2,(a+u)/2,(b+v)/2);
+ }
+};
+cv.onpointerup=cv.onpointercancel=cv.onlostpointercapture=e=>{
+ if(pointers.delete(e.pointerId))drawSoon();
+};
+
+// Decode the same mesh that goes to Blender. Flat shading and a software Z
+// buffer keep this local viewer usable even when GPU acceleration is off.
+const parts=[];
+function decode(){
+ const buffer=Uint8Array.from(atob('/*GLB*/'),v=>v.charCodeAt(0)).buffer,jsz=new DataView(buffer).getUint32(12,true);
+ const doc=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,20,jsz)));
+ for(const n of doc.nodes){
+   if(n.extras.net)continue;
+   const [tx,tz,ty]=n.translation.map(x=>x*1000);
+   for(const p of doc.meshes[n.mesh].primitives){
+    const a=doc.accessors[p.attributes.POSITION],start=doc.bufferViews[a.bufferView].byteOffset;
+    const arr=new Float32Array(buffer,28+jsz+start,a.count*3);
+    const color=doc.materials[p.material].name.match(/../g).map(x=>parseInt(x,16));
+    const points=new Float32Array(arr.length);
+    for(let i=0;i<arr.length;i+=3){
+      points[i]=arr[i]*1000+tx;points[i+1]=arr[i+2]*1000+ty;points[i+2]=arr[i+1]*1000+tz;
+    }
+    parts.push({points,color,layer:n.extras.layer,travel:n.extras.travel_mm||0})
+   }
+ }
+}
+function drawSoon(){if(!request)request=requestAnimationFrame(()=>{request=0;try{draw()}catch(e){fail(e)}})}
+function fail(e){
+ $('#modelStatus').textContent='The browser couldn’t draw the 3D model.';
+ $('#fail').hidden=false;$('#retry').hidden=false;
+ console.warn(e)
+}
+function draw(){
+ const width=cv.clientWidth,height=cv.clientHeight;if(!width||!height)return;
+ const drag=pointers.size>0;
+ const dpr=drag?1:Math.min(2,Math.max(1.4,window.devicePixelRatio||1)),w=cv.width=Math.round(width*dpr),h=cv.height=Math.round(height*dpr);
+ const c=Math.cos(turn),s=Math.sin(turn),t=Math.cos(tilt),u=Math.sin(tilt);
+ // A fixed pivot keeps the OLED still while the other layers spread.
+ function proj(x,y,z,l=0){x-=17;y-=23.5;z+=gap*l-10;return [c*x-s*y,t*(s*x+c*y)-u*z,u*(s*x+c*y)+t*z]}
+ if(!fitScale)fitView(proj,width,height);
+ const compact=width<500;
+ const scale=fitScale*zoom*dpr,ox=w/2+panX*dpr,oy=h/2+panY*dpr;
+ function screen(x,y,z,l){let [a,b,e]=proj(x,y,z,l);return [a*scale+ox,b*scale+oy,e*scale]}
+ // Each triangle is filled by walking its barycentric edge functions.
+ const im=ctx.createImageData(w,h),pix=new Uint32Array(im.data.buffer),depth=new Float32Array(w*h).fill(-1e6);
+ const rgba=(r,g,b)=>0xff000000|(Math.min(b,255)<<16)|(Math.min(g,255)<<8)|Math.min(r,255);
+ function tri(a,b,d,color){
+    let dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],ex=d[0]-a[0],ey=d[1]-a[1],ez=d[2]-a[2];
+    let nx=dy*ez-dz*ey,ny=dz*ex-dx*ez,D=dx*ey-dy*ex;
+    if(Math.abs(D)<.00001)return;
+    const f=.73+.37*Math.max(0,Math.sign(D)*(-nx*.38-ny*.51+D*.78)/Math.hypot(nx,ny,D));
+    const col=rgba(...color.map(k=>k*f));
+    let xa=Math.max(0,Math.ceil(Math.min(a[0],b[0],d[0]))),xb=Math.min(w-1,Math.floor(Math.max(a[0],b[0],d[0])));
+    let ya=Math.max(0,Math.ceil(Math.min(a[1],b[1],d[1]))),yb=Math.min(h-1,Math.floor(Math.max(a[1],b[1],d[1])));
+    if(xa>xb||ya>yb)return;
+    let ix=ey/D,jx=-dy/D;
+    for(let y=ya;y<=yb;y++){
+      let i=(xa-a[0])*ix-(y-a[1])*ex/D,j=(xa-a[0])*jx+(y-a[1])*dx/D;
+      for(let x=xa,k=y*w+x;x<=xb;x++,k++,i+=ix,j+=jx){
+        if(i<-.00001||j<-.00001||i+j>1.00001)continue;
+        let z=a[2]+dz*i+ez*j;
+        if(z>depth[k]){depth[k]=z;pix[k]=col}
+      }
+    }
+ }
+ for(const {points:a,color,layer,travel} of parts){
+   const dx=17+(slideOn?travel:0);
+   for(let i=0;i<a.length;i+=9){
+     tri(screen(a[i]+dx,a[i+1]+23.5,a[i+2],layer),
+         screen(a[i+3]+dx,a[i+4]+23.5,a[i+5],layer),
+         screen(a[i+6]+dx,a[i+7]+23.5,a[i+8],layer),color)
+   }
+ }
+ function line(a,b,r,col){
+    const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],q=dx*dx+dy*dy;
+    const rgb=col.match(/../g).map(x=>parseInt(x,16));
+    const left=Math.max(0,Math.floor(Math.min(a[0],b[0])-r)),right=Math.min(w-1,Math.ceil(Math.max(a[0],b[0])+r));
+    if(left>right)return;
+    for(let y=Math.max(0,Math.floor(Math.min(a[1],b[1])-r));y<=Math.min(h-1,Math.ceil(Math.max(a[1],b[1])+r));y++){
+      for(let x=left,k=y*w+x;x<=right;x++,k++){
+        const mix=q>.01?Math.min(1,Math.max(0,((x-a[0])*dx+(y-a[1])*dy)/q)):Number(dz>0);
+        const fx=x-a[0]-dx*mix,fy=y-a[1]-dy*mix,e=r*r-fx*fx-fy*fy;if(e<0)continue;
+        const z=a[2]+mix*dz+Math.sqrt(e);
+        if(z>=depth[k]){
+          const shade=.63+.44*Math.sqrt(e)/r-.21*fy/r-.12*fx/r;
+          pix[k]=rgba(...rgb.map(ch=>ch*shade));depth[k]=z;
+        }
+      }
+    }
+ }
+ const traces=[];
+ for(const route of data.routes){
+    let points=route.p.map(p=>screen(...p)),is=chosen(route);
+    for(let i=1;i<points.length;i++)line(points[i-1],points[i],route.r*scale,is?data.colors[route.net]:'78838c');
+    if(is&&see)traces.push([points,data.colors[route.net]])
+ }
+ // Short contact shadows at relief boundaries.
+ if(!drag){
+   let d=Math.round(scale*.26),stride=w*d;
+   for(let k=stride+d,end=pix.length-stride-d;k<end;k++){
+    if(!pix[k])continue;
+    let a=depth[k]+scale*.24,s=0;
+    if(depth[k-d]>a)s+=.10;if(depth[k-stride]>a)s+=.11;
+    if(depth[k+d]>a)s+=.04;if(depth[k+stride]>a)s+=.05;
+    if(s){let i=k*4;for(let j=0;j<3;j++)im.data[i+j]*=1-s}
+   }
+ }
+ ctx.putImageData(im,0,0);
+ $('#outside').hidden=drag||pix.some(Boolean);
+ // Text on the physical surfaces. Skip occluded anchors.
+ function decal(str,x,y,z,l,size,col,front=false,bold=600){
+   if((front?-t:t)<.33)return;
+   const [a,b,k]=screen(x,y,z,l),ix=Math.round(a),iy=Math.round(b);
+   if(ix<0||ix>=w||iy<0||iy>=h||k<depth[iy*w+ix]-.14*scale)return;
+   ctx.save();const rev=front?-1:1;
+   ctx.setTransform(c*scale*rev,s*t*scale*rev,-s*scale,c*t*scale,a,b);
+   ctx.fillStyle=col;ctx.textAlign='center';ctx.textBaseline='middle';ctx.scale(.01,.01);
+   ctx.font=bold+' '+Math.round(100*size)+'px sans-serif';ctx.fillText(str,0,0);ctx.restore()
+ }
+ if(!see || !['BAT','WAKE','ALL','GND','VCC'].includes(net)){
+ decal('XIAO',21.95,12.85,10.57,2,2.8,'#26383d');
+ decal('ESP32-C6',21.95,15.38,10.57,2,1.39,'#425356');
+ }
+ decal('GY-521',26,3.84,5.49,1,1.38,'#e7f1ff');
+ decal('LP502030',21.25,31.92,8.41,1.45,1.63,'#477d99');
+ decal('250 mAh',21.25,36.1,8.41,1.45,3.6,'#2a3945');
+ decal('3.7 V    /    0.925 Wh',21.25,40.31,8.41,1.45,1.46,'#596c77');
+ decal('128 × 128',17,20.63,-2.87,0,2.25,'#d4fff9',true);
+ if(see){
+   ctx.lineCap='round';ctx.lineJoin='round';
+   for(let [pts,col] of traces){
+     ctx.beginPath();for(let p of pts)ctx.lineTo(p[0],p[1]);
+     ctx.setLineDash([]);ctx.lineWidth=4.6*dpr;ctx.strokeStyle='#ffffffdc';ctx.stroke();
+     ctx.lineWidth=2.65*dpr;ctx.strokeStyle='#'+col;ctx.setLineDash([5*dpr,2.8*dpr]);ctx.stroke();
+   }ctx.setLineDash([])
+ }
+ // Spread label positions in two edge lanes, keeping leader lines in order.
+ let labels=[];
+ function tag(text,pos,side=0){
+   const [x,y]=screen(...pos);
+   if(x<0||x>=w||y<0||y>=h)return;
+   labels.push([text,x/dpr,y/dpr,side||(x>w/2?1:-1)])
+ }
+ if(net==='ALL'){
+    if(mode==='front'){tag('OLED',[3.65,19,-2.9,0],1)}
+    else if(mode==='side'){
+      tag('Display',[4,40,-.4,0],-1);tag('IMU',[20,1,5.4,1],1);tag('USB-C',[35.7,15,10,2],1);tag('LiPo',[12,41,6,1.45],-1)
+    }else if(t>0){
+      tag(slideOn?'Slide ON':'Slide OFF',[slideOn?6.9:4.9,-1,6.4,1.58],-1);tag('Button',[-1,20,7.2,1.58],-1);
+      tag('GY-521',[30.8,2.6,5.4,1],1);tag('USB-C',[35.5,14,10,2],1);
+      tag('LiPo',[4.35,37,8.3,1.45],-1);tag('OLED PCB',[32,44,0,0],1)
+    }
+ }else if(net==='BAT'){
+    tag('BAT+',[...data.bats[0],7.25,2],1);
+    tag('BAT−',[...data.bats[1],7.25,2],1);
+    tag('Pack',[1.35,28.4,6.7,1.45],-1)
+ }else if(net==='WAKE'){
+    tag('A common',[5.9,5.07,4.55,1.58],-1);tag('A ON',[8.4,5.07,4.55,1.58],-1);
+    tag('D1 · GPIO1',[...data.xpads.D1,7.25,2],1);tag('GND',[...data.xpads.GND,8.45,2],1);
+    tag('GND lug',[5.42,22.25,7.2,1.58],-1);
+ }else if(net==='USB'){
+    for(const [label,xy] of Object.entries(data.service)){
+      const position=[...xy,9.57,2], [x,y]=screen(...position);
+      ctx.beginPath();ctx.arc(x,y,Math.max(7*dpr,1.12*scale),0,Math.PI*2);
+      ctx.strokeStyle='#fff';ctx.lineWidth=4*dpr;ctx.stroke();
+      ctx.strokeStyle='#00786b';ctx.lineWidth=2*dpr;ctx.stroke();
+      tag(label,position,1)
+    }
+    tag('USB-C',[35.5,14,10,2],1);
+ }else if(net==='VCC'){
+    tag('B common',[5.9,5.07,7.95,1.58],-1);tag('B ON',[8.4,5.07,7.95,1.58],-1);
+    tag('VCC × 2',[...data.ipads.VCC,6.1,1],1);tag('3V3',[...data.xpads['3V3'],7.25,2],1);
+ }else if(net==='KEY'){
+    tag('Button',[4.6,17.75,7.2,1.58],-1);tag('D8 · 19',[...data.xpads.D8,8.45,2],1);tag('GND',[...data.xpads.GND,8.45,2],1)
+ }else{
+    const dest={VCC:'3V3',GND:'GND',SCL:'D5',SDA:'D4'}[net];
+    tag(net+' × 2',[...data.ipads[net],6.1,1],-1);
+    tag(dest,[...data.xpads[dest],8.45,2],1);
+    if(net==='GND')tag('Button',[5.7,22.25,7.2,1.58],-1);
+ }
+ if(!drag){
+   ctx.scale(dpr,dpr);ctx.font='550 '+(compact?11:12)+'px -apple-system, sans-serif';ctx.textBaseline='middle';
+   for(const side of [-1,1]){
+     const lane=labels.filter(q=>q[3]===side).sort((a,b)=>a[2]-b[2]);let prev=-13;
+     lane.forEach(([str,x,y],i)=>{
+       const ty=Math.max(prev+28,Math.min(height-15-(lane.length-1-i)*28,y+(y<height/2?-14:12)));
+       prev=ty;
+       const tw=ctx.measureText(str).width+14,tx=side<0?7:width-tw-7,end=side<0?tx+tw:tx;
+       ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(end-side*9,ty);ctx.lineTo(end,ty);
+       ctx.strokeStyle='#fafcfbd9';ctx.lineWidth=2.7;ctx.stroke();ctx.strokeStyle='#325856';ctx.lineWidth=1;ctx.stroke();
+       ctx.beginPath();ctx.arc(x,y,3.25,0,2*Math.PI);ctx.fillStyle='#fff';ctx.fill();ctx.strokeStyle='#285451';ctx.stroke();
+       ctx.fillStyle='#183936';ctx.beginPath();
+       if(ctx.roundRect)ctx.roundRect(tx,ty-10,tw,20,5);
+       else ctx.rect(tx,ty-10,tw,20);
+       ctx.fill();
+       ctx.fillStyle='#fff';ctx.textAlign='center';ctx.fillText(str,tx+tw/2,ty+.4)
+     })
+   }
+ }
+ $('#fail').hidden=true;
+}
+function startViewer(){
+ try{
+   parts.length=0;
+   decode();
+   select(net);
+ }catch(e){fail(e)}
+}
+$('#retry').onclick=startViewer;
+startViewer();
+if(window.ResizeObserver)new ResizeObserver(drawSoon).observe(cv);
+else window.addEventListener('resize',drawSoon);
+window.addEventListener('pageshow',()=>{if(parts.length)drawSoon()});
+</script>
+</html>

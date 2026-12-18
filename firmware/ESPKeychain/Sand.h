@@ -1,0 +1,260 @@
+#pragma once
+#include "Keychain.h"
+
+// Each grain occupies one 2x2 OLED cell. Positions and velocities are stored
+// in 1/256-cell units. A fixed 8 ms step keeps motion independent of I2C speed.
+class Sand final : public keychain::Game {
+  // Temporary whine test. A press must always resolve before scattering.
+  static constexpr bool displayTest = true;
+  static constexpr int side = 64, unit = 256, limit = side * unit - 1;
+  static constexpr int count = 1024, stepMs = 8;
+  struct Grain { uint16_t x, y; int16_t vx, vy; };
+  Grain grains[count];
+  bool filled[side * side];
+  uint16_t nextGrain[count];
+  uint32_t seed = 0x6952a731;
+  int debt = 0, carry = 0;
+  bool repaint = true;
+
+  uint32_t nextRandom() {
+    seed ^= seed << 13;
+    seed ^= seed >> 17;
+    seed ^= seed << 5;
+    return seed;
+  }
+
+  void scatter() {
+    memset(filled, 0, sizeof filled);
+    // An odd stride visits every cell once. Pick a new subset of a centered
+    // disk on each toss, without a retry loop or overlapping spawns.
+    int cell = nextRandom() % (side * side);
+    const int stride = (nextRandom() % (side * side)) | 1;
+    int n = 0;
+    for (int i = 0; i < side * side && n < count; ++i) {
+      cell = (cell + stride) % (side * side);
+      // Shuffle the 12 address bits without introducing duplicate cells.
+      int slot = ((cell ^ (cell >> 5)) * 1973) % (side * side);
+      slot ^= slot >> 7;
+      const int x = slot % side, y = slot / side;
+      const int dx = 2*x - 63, dy = 2*y - 63;
+      if (dx*dx + dy*dy > 46*46) continue;
+      filled[slot] = true;
+      grains[n++] = {uint16_t(x*unit + unit/2), uint16_t(y*unit + unit/2),
+                     int16_t(dx + int(nextRandom() % 81) - 40),
+                     int16_t(dy + int(nextRandom() % 81) - 40)};
+    }
+    debt = carry = 0;
+    repaint = true;
+  }
+
+  static int acceleration(float g) {
+    const float magnitude = g < 0 ? -g : g;
+    if (magnitude <= 0.045f) return 0;
+    // At force 1, integer drag removes the entire previous step's gain.
+    // Start above that threshold and use one response curve for both signs.
+    const int strength = magnitude >= 1 ? 15 : 3 + int((magnitude - 0.045f) * 13);
+    return g < 0 ? -strength : strength;
+  }
+
+  [[gnu::always_inline]] static int16_t accelerated(int16_t velocity, int force, int drag) {
+    // Drag brings grains to rest when laid flat. The speed cap prevents
+    // skipping occupied cells, even when the device is shaken.
+    // The C6 size-optimized build emits a divide for signed /64. Bias a
+    // negative value before the arithmetic shift to keep rounding toward zero.
+    const int scaled = velocity * drag;
+    int v = ((scaled + (scaled < 0 ? 63 : 0)) >> 6) + force;
+    if (v < -230) v = -230;
+    if (v > 230) v = 230;
+    return v;
+  }
+
+  [[gnu::always_inline]] static int advance(int position, int16_t& velocity, int force, int drag) {
+    const int v = accelerated(velocity, force, drag);
+    const int p = position + v;
+    if (p < 0 || p > limit) {
+      velocity = 0;
+      return p < 0 ? 0 : limit;
+    }
+    velocity = v;
+    return p;
+  }
+
+  bool freeCell(int x, int y) const {
+    return unsigned(x) < side && unsigned(y) < side && !filled[y*side+x];
+  }
+
+  // The pile yields into a free downhill diagonal, including when grains
+  // behind it are packed solid. Randomize which side gets the first chance.
+  bool roll(int x, int y, int dx, int dy, int& nx, int& ny, int ax, int ay) {
+    int sign = (nextRandom() & 1) ? 1 : -1;
+    for (int i = 0; i < 2; ++i, sign = -sign) {
+      const int xx = x + sign*dy, yy = y + sign*dx;
+      const int descent = (dx + sign*dy)*ax + (dy + sign*dx)*ay;
+      if (descent > 0 && freeCell(xx+dx, yy+dy)) {
+        nx = (xx+dx)*unit + unit/2;
+        ny = (yy+dy)*unit + unit/2;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  struct Step {
+    int ax, ay, dragX, dragY;
+  };
+
+  [[gnu::always_inline]] bool move(Grain& p, const Step& step) {
+    const int ax = step.ax, ay = step.ay;
+    int nx = advance(p.x, p.vx, ax, step.dragX), ny = advance(p.y, p.vy, ay, step.dragY);
+    // advance clips both coordinates. Most steps change only the fractional
+    // byte, so skip all grid reads until the grain crosses a cell boundary.
+    if (((nx ^ p.x) | (ny ^ p.y)) < unit) {
+      p.x = nx;
+      p.y = ny;
+      return false;
+    }
+    const int x = p.x/unit, y = p.y/unit;
+    const int xx = unsigned(nx)/unit, yy = unsigned(ny)/unit;
+    const int dx = xx - x, dy = yy - y;
+    if (dx && dy) {
+      const bool alongX = !filled[y*side+xx], alongY = !filled[yy*side+x];
+      if (!alongX && !alongY) {
+        p.vx = p.vy = 0;
+        return false;
+      }
+      if (filled[yy*side+xx]) {
+        // Keep tangential momentum along a pile or a wall.
+        if (alongX && (!alongY || p.vx*p.vx > p.vy*p.vy)) {
+          ny = p.y;
+          p.vy = 0;
+        } else {
+          nx = p.x;
+          p.vx = 0;
+        }
+      }
+    } else if (filled[yy*side+xx]) {
+      // Preserve momentum through a moving pile. A wall still stops the
+      // grain immediately in advance().
+      if (ax*ax + ay*ay < 81) {
+        if (dx) p.vx = p.vx*3/4;
+        if (dy) p.vy = p.vy*3/4;
+      }
+      if (ax*dx + ay*dy <= 0 || !roll(x, y, dx, dy, nx, ny, ax, ay)) {
+        if (dx) nx = p.x;
+        if (dy) ny = p.y;
+      } else {
+        // Carry a roll away from a side wall. Otherwise even slight lateral
+        // gravity pulls the grain straight back into the blocked column.
+        const int rollSpeed = ax*ax + ay*ay < 81 ? 9*unit/16 : 3*unit/16;
+        const int sx = nx/unit-x, sy = ny/unit-y;
+        if (dy && ax*sx < 0) p.vx = rollSpeed*sx;
+        if (dx && ay*sy < 0) p.vy = rollSpeed*sy;
+      }
+    }
+    p.x = nx;
+    p.y = ny;
+    if (nx/unit == x && ny/unit == y) return false;
+    filled[y*side+x] = false;
+    filled[(p.y/unit)*side + p.x/unit] = true;
+    return true;
+  }
+
+  bool fall(Grain& p, const Step& step, int dx, int dy, bool horizontal) {
+    const int x = p.x/unit, y = p.y/unit;
+    int xx = x + dx, yy = y + dy;
+    // Use full collision and rolling physics at a contact. Don't slip
+    // through a diagonal gap blocked on both sides.
+    if (!freeCell(xx, yy) || (dx && dy && !freeCell(x, yy) && !freeCell(xx, y)))
+      return move(p, step);
+
+    p.vx = accelerated(p.vx, step.ax, step.dragX);
+    p.vy = accelerated(p.vy, step.ay, step.dragY);
+    // Occasionally deflect one exposed particle off the leading surface.
+    if (freeCell(xx+dx, yy+dy) && freeCell(xx+2*dx, yy+2*dy) && !(nextRandom() & 15)) {
+      const int turn = (nextRandom() & 1) ? 1 : -1;
+      int sx = dx ? xx : x + turn, sy = dy ? yy : y + turn;
+      if (dx && dy) {
+        if (turn > 0) sx = x;
+        else sy = y;
+      }
+      if (freeCell(sx, sy) && (sx == x || sy == y || freeCell(sx, y) || freeCell(x, sy))) {
+        xx = sx;
+        yy = sy;
+      }
+    }
+    // Packed grains close small gaps immediately. In open space use each
+    // grain's speed to make its own decision about crossing a cell boundary.
+    const int speed = horizontal ? p.vx*dx : p.vy*dy;
+    if (freeCell(xx+dx, yy+dy) && freeCell(xx+2*dx, yy+2*dy)
+        && int(nextRandom() & 255) >= speed*7/8 + 20) return false;
+    filled[y*side+x] = false;
+    filled[yy*side+xx] = true;
+    p.x = xx*unit + unit/2;
+    p.y = yy*unit + unit/2;
+    return true;
+  }
+
+  void simulate(int ax, int ay) {
+    const unsigned start = nextRandom() % count;
+    const Step step{ax, ay, ax ? 63 : 54, ay ? 63 : 54};
+    const int mx = ax < 0 ? -ax : ax, my = ay < 0 ? -ay : ay;
+    const int major = mx > my ? mx : my, minor = mx > my ? my : mx;
+    if (major < 9) {
+      carry = 0;
+      for (unsigned i = 0; i < count; ++i)
+        repaint |= move(grains[(start+i) % count], step);
+      return;
+    }
+
+    // Approximate the tilt angle by mixing diagonal and axial steps.
+    carry = minor ? carry + minor : 0;
+    const bool diagonal = carry >= major;
+    if (diagonal) carry -= major;
+    const int dx = diagonal || mx >= my ? (ax > 0 ? 1 : -1) : 0;
+    const int dy = diagonal || my >= mx ? (ay > 0 ? 1 : -1) : 0;
+
+    // Grains closer to the lowered corner go first. This gives neighbors
+    // room to move into the cells they vacate in the same 8 ms step.
+    uint16_t head[side*2] = {};
+    for (unsigned i = 0; i < count; ++i) {
+      const unsigned k = (start+i) % count;
+      const int x = grains[k].x/unit, y = grains[k].y/unit;
+      const int order = (ax > 0 ? side-1-x : x) + (ay > 0 ? side-1-y : y);
+      nextGrain[k] = head[order];
+      head[order] = k+1;
+    }
+    for (int i = 0; i < side*2; ++i)
+      for (int n = head[i]; n; n = nextGrain[n-1])
+        repaint |= fall(grains[n-1], step, dx, dy, mx > my);
+  }
+
+ public:
+  void begin() override { scatter(); }
+
+  void update(const keychain::Frame& f, keychain::Screen& screen) override {
+    if (displayTest && f.doubleTap) screen.panelOn = !screen.panelOn;
+    if (f.singleTap || (!displayTest && f.doubleTap)) scatter();
+    repaint |= f.redraw;
+    const int ax = acceleration(f.gravityX), ay = acceleration(f.gravityY);
+    debt += f.deltaMs < 96 ? int(f.deltaMs) : 96;
+    while (debt >= stepMs) {
+      debt -= stepMs;
+      simulate(ax, ay);
+    }
+    if (!repaint) return;
+    screen.clear();
+    // Two bits per column. A 2x2 cell is always inside one OLED page.
+    static constexpr uint8_t texture[][2] = {{3,2}, {1,3}, {3,1}, {3,3}, {3,3}};
+    for (const auto& grain : grains) {
+      const unsigned x = grain.x/unit, y = grain.y/unit;
+      const unsigned shift = (y & 3)*2;
+      // Texture follows the cell, so swapping two grains in a packed area
+      // leaves both OLED bytes untouched.
+      const unsigned pattern = (((x*0x9e3779b9u) ^ (y*0x7f4a7c15u)) >> 16) % 5;
+      uint8_t* columns = screen.pixels + (y/4)*keychain::Screen::width + 2*x;
+      columns[0] |= texture[pattern][0] << shift;
+      columns[1] |= texture[pattern][1] << shift;
+    }
+    repaint = false;
+  }
+};

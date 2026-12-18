@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ESPKeychain · Square case</title>
+<style>
+:root{--ink:#183640;--muted:#50676b;--line:#d6dfdf;--teal:#0d665e;--amber:#f77932;--mono:ui-monospace,"SF Mono",Menlo,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:#fafaf8;color:var(--ink);font:15px/1.46 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:1520px;margin:auto;padding:clamp(16px,3vw,44px) clamp(16px,4.4vw,72px) 22px}
+header,nav,.brand,footer,.tools,.modes,.dock,.deck,.flex{display:flex;align-items:center;gap:10px}
+header,footer,.deck{justify-content:space-between}
+header{margin-bottom:24px}
+.brand{gap:15px}
+header svg{flex:none}
+h1,h2,p{margin:0}
+h1{font-size:clamp(23px,3.1vw,35px);line-height:1.12;letter-spacing:-.046em;font-weight:630}
+h2{letter-spacing:-.025em;font-size:19px}
+.kicker,output,.k{font:11px/1.5 var(--mono);letter-spacing:.045em}
+.kicker{color:var(--teal);text-transform:uppercase;font-weight:650;letter-spacing:.1em;margin-bottom:4px}
+a{color:var(--teal);text-underline-offset:3px}
+button,nav a{display:inline-flex;align-items:center;justify-content:center;gap:7px;font:inherit;font-size:13px;font-weight:550;line-height:1.25;color:var(--ink);background:#fff;cursor:pointer;padding:10px 13px;border:1px solid var(--line);border-radius:9px;transition:background .15s;text-decoration:none}
+button:hover,nav a:hover{background:#f0f5f4}
+button[aria-pressed=true],nav a.primary{background:var(--ink);color:white;border-color:var(--ink)}
+nav a.primary:hover,button[aria-pressed=true]:hover{background:#29515d}
+button:disabled{opacity:.42;cursor:default}
+:focus-visible{outline:3px solid #2f938e;outline-offset:3px}
+nav svg,.tools svg,.modes svg,.dock svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 294px;border-radius:21px;overflow:hidden;border:1px solid var(--line);background:white}
+.stage{isolation:isolate;min-width:0;display:flex;flex-direction:column;position:relative;min-height:clamp(590px,77vh,850px);background:radial-gradient(ellipse at 54% 41%,#fff 0%,#edf1ef 77%,#e9efed 100%)}
+.stage:before{content:"";z-index:-1;position:absolute;inset:0;background:radial-gradient(circle,#7ba1a541 .8px,transparent 1.05px) 0 0 / 19px 19px;pointer-events:none}
+.deck{padding:18px 20px 0;flex-wrap:wrap;gap:8px}
+.modes,.tools{gap:2px;padding:3px;border:1px solid #d5dede;background:#ffffffed;box-shadow:0 2px 5px #224e5507;border-radius:12px}
+.modes button,.tools button{background:transparent;border-color:transparent;padding:8px 11px;border-radius:8px}
+.modes button:hover,.tools button:hover{background:#e9eeed}
+.modes button[aria-pressed=true],.tools button[aria-pressed=true]{background:var(--ink);color:white}
+.deck .k{color:var(--muted);letter-spacing:0;font-size:12px}
+.figure{position:relative;flex:1;min-height:380px}
+canvas{position:absolute;inset:0;cursor:grab;touch-action:none;width:100%;height:100%;filter:drop-shadow(0 14px 11px #14303c20) drop-shadow(0 2px 3px #14303c14)}
+canvas:active{cursor:grabbing}canvas.pan{cursor:move}
+canvas:focus-visible{outline-offset:-3px}
+.dock{justify-content:space-between;flex-wrap:wrap;gap:10px;padding:0 20px 18px}
+.dock p{font-size:12px;color:var(--muted)}
+.tools button{height:33px;padding:8px}
+.tools button.step{width:33px;font-size:19px;font-weight:400}
+.tools .fit{border-left:1px solid var(--line);border-radius:0 8px 8px 0;padding:0 10px}
+output{letter-spacing:0;font-size:12px;min-width:5ch;text-align:center}
+#failure{position:absolute;inset:0;display:grid;place-content:center;padding:23px;gap:12px;background:#f3f6f5}
+#failure p{max-width:44ch}
+#failure button{justify-self:start}
+#outside{position:absolute;inset:47% 0 auto;text-align:center;pointer-events:none}
+[hidden]{display:none!important}
+aside{border-left:1px solid var(--line);padding:24px 20px;display:flex;flex-direction:column;gap:16px}
+aside p{font-size:13px;color:var(--muted)}
+#views{display:grid;gap:5px}
+#views button{background:transparent;display:flex;gap:14px;justify-content:flex-start;padding:11px 12px;text-align:left;border:1px solid transparent;border-radius:11px}
+#views button:hover{background:#f6f7f6}
+#views b{display:block;font-size:14px;line-height:1.5;font-weight:600}
+#views small{font-size:12px;display:block;color:var(--muted);margin-top:1px;font-weight:400}
+#views svg{width:34px;height:34px;stroke-width:1.55;stroke:currentColor;stroke-linejoin:round;stroke-linecap:round;fill:none;flex:none}
+#views .point{stroke:none;fill:#dc6826}
+#views button[aria-pressed=true]{background:#eaf3f0;border-color:#cee1da;color:#155951}
+#views button[aria-pressed=true] .point{fill:#f07028}
+.note{margin-top:auto;padding:15px 4px 0;border-top:1px solid var(--line)}
+.note b{display:block;font-size:14px;margin-bottom:4px}
+footer{padding:16px 3px;color:var(--muted);font-size:13px;flex-wrap:wrap}
+footer .flex{flex-wrap:wrap;gap:16px}
+@media(max-width:1100px){.layout{grid-template-columns:minmax(0,1fr) 253px}aside{padding:20px 13px}#views button{gap:10px;padding-inline:8px}.dock,.deck{padding-inline:14px}.dock{justify-content:center}.stage{min-height:585px}.dock p{order:2;text-align:center;flex-basis:100%}}
+@media(max-width:900px){main{padding:18px 14px}header{flex-wrap:wrap;margin-bottom:16px;gap:16px}.brand{gap:10px}nav{gap:6px;flex-wrap:wrap}nav a{padding:9px 10px;font-size:12px}.layout{grid-template-columns:1fr}.stage{min-height:clamp(450px,72vh,680px)}.figure{min-height:310px}.deck{padding-top:12px}.dock{padding-bottom:12px}aside{padding:17px;border-top:1px solid var(--line);border-left:0;gap:12px}#views{grid-template-columns:repeat(3,minmax(0,1fr))}.note{padding:12px 0 0}.note b{display:inline;margin-right:5px}.note p{display:inline}}
+@media(max-width:610px){.deck{justify-content:center;gap:7px}.deck .k{flex-basis:100%;text-align:center;font-size:11px}.modes button{padding:8px;gap:5px;font-size:12px}.modes svg{display:none}.modes{width:100%}.modes button{flex:1;white-space:nowrap}#views{grid-template-columns:repeat(2,minmax(0,1fr))}#views svg{width:27px;height:27px}#views small{font-size:11px}#views b{font-size:13px}header svg.logo{width:41px}.stage{min-height:clamp(450px,65svh,620px)}aside{padding:12px}.figure{min-height:270px}}
+@media(max-width:395px){#views small{display:none}.modes button{padding-inline:4px}.deck,.dock{padding-inline:8px}.brand .kicker{font-size:10px}.dock p{font-size:11px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <div class="brand">
+  <svg class="logo" width="49" height="49" viewBox="0 0 49 49" fill="none" aria-hidden="true"><rect x="0" y="1" width="46" height="46" rx="7" fill="#193f4c"/><circle cx="40" cy="7" r="2.1" fill="white"/><rect x="10" y="9" width="26" height="26" rx="2" fill="#092430"/><path fill="#e0fcf5" d="M13 29h4v3h-4zM18 29h4v3h-4zM23 29h4v3h-4zM28 29h4v3h-4zM13 24h4v3h-4zM18 24h4v3h-4zM13 19h4v3h-4zM23 18h3v3h-3zM30 13h2v2h-2z"/><path d="M46 18h1a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-1z" fill="#f27728"/></svg>
+  <div><div class="kicker">ESPKeychain &nbsp; / &nbsp; First fit</div><h1>Square case</h1></div>
+ </div>
+ <nav aria-label="Case files">
+  <a href="Assembly.glb" download><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 6l8-4 8 4v8l-8 4-8-4zM2 6l8 4 8-4m-8 4v8"/></svg>Assembly .glb</a>
+  <a class="primary" href="print/ESPKeychain.3mf" download><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>Print parts .3mf</a>
+ </nav>
+</header>
+<div class="layout">
+<section class="stage" aria-label="Interactive case model">
+ <div class="deck">
+  <div class="modes" role="group" aria-label="Assembly">
+   <button data-mode="closed" aria-pressed="true"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="3"/><rect x="6.5" y="6" width="7" height="7" rx=".6"/></svg>Assembled</button>
+   <button data-mode="open" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m2 13 8 4 8-4m-16-2 8-4 8 4-8 4zM2 5l8-3 8 3"/></svg>Open back</button>
+   <button data-mode="apart" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m2 5 8-3 8 3-8 3zM2 10l8 3 8-3M2 15l8 3 8-3"/></svg>Exploded</button>
+  </div>
+  <span id="dimensions" class="k">Shell · 51 × 51 × 19.4 mm</span>
+ </div>
+ <div class="figure">
+  <canvas id="model" role="img" tabindex="0" aria-label="Three-dimensional case around the ESPKeychain electronics. From the front, the USB-C socket is on the left, the action button on the right and the switch along the top." aria-describedby="help keys"></canvas>
+  <div id="outside" hidden>The case is out of view. Choose <b>Fit</b> to bring it back.</div>
+  <div id="failure" role="status">
+   <h2 id="problem">Opening the case model…</h2>
+   <p id="remedy">If the preview stays here, open Preview.html in a browser that allows JavaScript. The model is embedded in the file.</p>
+   <p><a href="Assembly.glb" download>Open the assembly in Blender</a>.</p>
+   <button id="retry" hidden>Retry drawing</button>
+  </div>
+ </div>
+ <div class="dock">
+  <p id="help">Drag to rotate · Shift-drag to pan · Scroll or pinch to zoom</p>
+  <span id="keys" hidden>Arrow keys rotate. Shift and arrow keys pan. Use plus and minus for zoom and zero to fit.</span>
+  <div class="tools" role="group" aria-label="Camera">
+   <button id="pan" aria-pressed="false" title="Pan with one finger or the mouse"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v16M2 10h16M7 5l3-3 3 3M7 15l3 3 3-3M5 7l-3 3 3 3M15 7l3 3-3 3"/></svg>Pan</button>
+   <button class="step" id="less" aria-label="Zoom out">−</button><output id="magnification" aria-label="Zoom">100%</output><button class="step" id="more" aria-label="Zoom in">+</button>
+   <button id="fit" class="fit" title="Recenter and fit the visible parts"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 7V2h5M13 2h5v5M2 13v5h5M13 18h5v-5"/><rect x="6" y="6" width="8" height="8" rx="1"/></svg>Fit</button>
+  </div>
+ </div>
+</section>
+<aside>
+ <div><h2>Inspect the fit</h2><p>Choose a view to check the openings.</p></div>
+ <div id="views" role="group" aria-label="Camera presets">
+  <button data-view="hero" aria-pressed="true"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="m3 8 9-4 21 4v20l-8 5-22-5zM3 8l22 5 8-5m-8 5v20M9 14l10 2v10L9 24z"/><circle cx="29" cy="20" r="2" class="point"/></svg><span><b>Overview</b><small>Three-quarter view</small></span></button>
+  <button data-view="face" aria-pressed="false"><svg viewBox="0 0 36 36" aria-hidden="true"><rect x="4" y="4" width="28" height="28" rx="3"/><rect x="10.5" y="9" width="15" height="15" rx=".5"/><circle cx="29" cy="7" r="1.6" class="point"/></svg><span><b>Front</b><small>OLED &amp; keyring</small></span></button>
+  <button data-view="usb" aria-pressed="false"><svg viewBox="0 0 36 36" aria-hidden="true"><rect x="11" y="3" width="14" height="30" rx="2"/><rect x="15" y="8" width="5" height="10" rx="2.5" class="point"/><path d="M18 3v2m0 16v12"/></svg><span><b>Left edge</b><small>USB-C socket</small></span></button>
+  <button data-view="button" aria-pressed="false"><svg viewBox="0 0 36 36" aria-hidden="true"><rect x="11" y="3" width="14" height="30" rx="2"/><circle cx="18" cy="16" r="3.2" class="point"/><path d="M18 3v7m0 12v11"/></svg><span><b>Right edge</b><small>Action button</small></span></button>
+  <button data-view="top" aria-pressed="false"><svg viewBox="0 0 36 36" aria-hidden="true"><rect x="3" y="11" width="30" height="14" rx="2"/><rect x="19" y="16" width="9" height="4" rx="1"/><rect x="23" y="15" width="4" height="6" rx="1" class="point"/><path d="M3 18h13m14 0h3"/></svg><span><b>Top edge</b><small>Slide switch</small></span></button>
+  <button data-view="rear" aria-pressed="false"><svg viewBox="0 0 36 36" aria-hidden="true"><rect x="4" y="4" width="28" height="28" rx="3"/><circle cx="7.5" cy="7.5" r="1.45"/><circle cx="26" cy="10" r="1.5" class="point"/><circle cx="26" cy="18" r="1.5" class="point"/></svg><span><b>Rear</b><small>Reset &amp; boot access</small></span></button>
+ </div>
+ <div class="note" aria-live="polite"><b id="note">Before printing</b><p id="advice">Compare the model with your assembled boards. The wire paths and component positions are estimates.</p></div>
+</aside>
+</div>
+<footer><span>PLA &nbsp;·&nbsp; Bambu Lab P1S &nbsp;·&nbsp; Nominal dimensions</span><span class="flex"><a href="Fit-sheet.pdf">1:1 fit sheet</a><a href="../Wiring.html">Wiring</a><a href="README.md">Fit &amp; assembly notes</a></span></footer>
+</main>
+<script id="binary" type="application/octet-stream">/*GLB*/</script>
+<script>
+if (location.hostname === 'wareabouts.github.io') {
+  for (const link of document.querySelectorAll('a[href$=".md"]')) {
+    link.href = 'https://github.com/wareabouts/ESPKeychain/blob/main/' +
+      new URL(link.href).pathname.split('/ESPKeychain/').pop();
+  }
+}
+
+'use strict';
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+let canvas=$('#model'),renderer,scene;
+const rad=Math.PI/180, presets={hero:[34,20],face:[0,0],usb:[-90,0],button:[90,0],top:[0,90],rear:[180,0]};
+const advice={
+ hero:['Before printing','Compare the model with your assembled boards. The wire paths and component positions are estimates.'],
+ face:['Check the pixel edges','Center the lit area in the window. If a row disappears or the glass border shows, check the panel offset before closing the case.'],
+ usb:['Test your cable','The plug body needs to enter the recess. Check its width and thickness, then confirm the connector seats fully.'],
+ button:['Check the return','The cap should move freely and spring back. If it sticks, check for a raised print seam and confirm the switch lines up with the guide.'],
+ top:['Check both positions','Slide the switch end to end. If the stem catches, compare its position with the slot before fastening the halves.'],
+ rear:['USB-C faces right here','Reset sits above the socket and Boot below it. Check both positions against the actual XIAO with the cable seated.'],
+ open:['Check the wiring','Look for solder or wire loops above the rim. If the lid rocks, reopen it and clear the contact point before tightening.'],
+ apart:['Separated for inspection','The shell halves and button move away from the wired stack. Use Assembled to see the actual spacing.']
+};
+let mode='closed',view='hero',az=34*rad,el=20*rad,spread=0,zoom=1,dx=0,dy=0,panning=false;
+let refresh=0,anim=null,qualityDelay=0;
+const fingers=new Map(),clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const emptyBox=()=>[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];
+function include(b,x,y,z){
+ b[0]=Math.min(b[0],x);b[1]=Math.min(b[1],y);b[2]=Math.min(b[2],z);
+ b[3]=Math.max(b[3],x);b[4]=Math.max(b[4],y);b[5]=Math.max(b[5],z);
+}
+// Read the same glTF geometry as the assembly download. The project's glTF
+// coordinate order is X,Z,Y in metres. Work in rear-view X,Y,Z millimetres.
+function decode(){
+ const raw=atob($('#binary').textContent.trim()),bytes=new Uint8Array(raw.length);
+ for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+ const buf=bytes.buffer,n=new DataView(buf).getUint32(12,true),doc=JSON.parse(new TextDecoder().decode(bytes.subarray(20,20+n)));
+ const batches=[],hull=emptyBox();
+ function add(vertices,rgb,group,kind=0){
+  const v=new Float32Array(vertices.length*2),box=emptyBox();
+  for(let i=0;i<vertices.length;i+=9){
+   const x=vertices[i+3]-vertices[i],y=vertices[i+4]-vertices[i+1],z=vertices[i+5]-vertices[i+2];
+   const a=vertices[i+6]-vertices[i],b=vertices[i+7]-vertices[i+1],c=vertices[i+8]-vertices[i+2];
+   let nx=y*c-z*b,ny=z*a-x*c,nz=x*b-y*a,d=Math.hypot(nx,ny,nz)||1;
+   for(let j=i;j<i+9;j+=3){
+    const k=2*j;
+    v[k]=vertices[j];v[k+1]=vertices[j+1];v[k+2]=vertices[j+2];
+    v[k+3]=nx/d;v[k+4]=ny/d;v[k+5]=nz/d;
+    include(box,v[k],v[k+1],v[k+2]);
+   }
+  }
+  if(group==='front'||group==='back'){include(hull,...box.slice(0,3));include(hull,...box.slice(3))}
+  const step={back:[0,0,33],front:[0,0,-33],button:[-16,0,0]}[group]||[0,0,0];
+  batches.push({v,rgb,box,group,step,kind});
+ }
+ const data=i=>{
+  const a=doc.accessors[i],b=doc.bufferViews[a.bufferView],C=({5121:Uint8Array,5123:Uint16Array,5125:Uint32Array,5126:Float32Array})[a.componentType];
+  return new C(buf,28+n+(b.byteOffset||0)+(a.byteOffset||0),a.count*(a.type==='VEC3'?3:1));
+ };
+ for(const node of doc.nodes){
+  if(node.mesh==null)continue;
+  const [tx,tz,ty]=node.translation||[0,0,0];
+  const group=(node.name.match(/^Case\s*\/\s*(Front|Back|Button|Divider)/i)?.[1]||'board').toLowerCase();
+  for(const prim of doc.meshes[node.mesh].primitives){
+   const a=data(prim.attributes.POSITION),indices=prim.indices==null?null:data(prim.indices);
+   const verts=new Float32Array(indices?indices.length*3:a.length);
+   for(let i=0;i<verts.length;i+=3){
+    const j=indices?indices[i/3]*3:i;
+    verts[i]=(a[j]+tx)*1000;verts[i+1]=(a[j+2]+ty)*1000;verts[i+2]=(a[j+1]+tz)*1000;
+   }
+   const mat=doc.materials[prim.material],rgb=mat.pbrMetallicRoughness.baseColorFactor.slice(0,3).map(c=>c<.0031308?12.92*c:1.055*Math.pow(c,1/2.4)-.055);
+   const screen=mat.name==='101e2b'&&node.name.startsWith('01');
+   add(verts,screen?[.035,.068,.092]:rgb,group,screen?2:group==='front'||group==='back'?1:0)
+  }
+ }
+ // A static illustration on the modeled 128 × 128 active area, in preview only.
+ const grains=[],pitch=26.86/128;
+ let seed=718;
+ const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ for(let i=1;i<127;i++)for(let j=1;j<127;j++){
+   const crest=74+i*.39+1.8*Math.sin(i*.15)+random()*4;
+   if(j<crest?random()>.0018:random()>.81)continue;
+   const x=13.43-i*pitch,y=-16.30+j*pitch,z=-2.865,s=pitch*.88;
+   grains.push(x,y,z,x-s,y,z,x,y+s,z,x-s,y,z,x-s,y+s,z,x,y+s,z);
+ }
+ add(grains,[.91,.978,1],'board',3);
+ if(Number.isFinite(hull[0])){
+  const dims=hull.slice(3).map((m,i)=>Math.round((m-hull[i])*10)/10);
+  $('#dimensions').textContent='Shell · '+dims.join(' × ')+' mm';
+ }
+ return batches;
+}
+function camera(w,h){
+ const c=Math.cos(az),s=Math.sin(az),t=Math.cos(el),u=Math.sin(el);
+ const right=[-c,0,s],down=[-s*u,t,-c*u],eye=[-s*t,-u,-c*t];
+ const box=emptyBox(),items=[];
+ for(const part of scene){
+   if(mode==='open'&&part.group==='back')continue;
+   const offset=part.step.map(x=>spread*x);
+   items.push({...part,offset});
+   for(let i=0;i<8;i++){
+    const p=offset.map((x,j)=>x+part.box[j+(i&(1<<j)?3:0)]);
+    include(box,dot(right,p),dot(down,p),dot(eye,p));
+   }
+ }
+ const scale=Math.min(.86*w/(box[3]-box[0]),.875*h/(box[4]-box[1]))*zoom;
+ const cx=w/2+dx-scale*(box[0]+box[3])/2,cy=h/2+dy-scale*(box[1]+box[4])/2;
+ $('#outside').hidden=!(cx+box[3]*scale<1||cx+box[0]*scale>=w||cy+box[4]*scale<1||cy+box[1]*scale>=h);
+ return {right,down,eye,cx,cy,scale,items,w,h};
+}
+function gpu(gl){
+ const program=gl.createProgram();
+ function attach(type,src){
+  const shader=gl.createShader(type);
+  gl.shaderSource(shader,src);gl.compileShader(shader);
+  if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(shader));
+  gl.attachShader(program,shader);gl.deleteShader(shader);
+ }
+ attach(gl.VERTEX_SHADER,`
+ attribute vec3 aPos, aNormal;
+ uniform vec3 right,down,eye,offset;
+ uniform vec2 scale,center;
+ varying vec3 normal;
+ void main(){
+   vec3 p=aPos+offset;
+   normal=vec3(dot(aNormal,right),dot(aNormal,down),dot(aNormal,eye));
+   gl_Position=vec4(center+scale*vec2(dot(p,right),dot(p,down)),-dot(p,eye)*.007,1.);
+ }`);
+ attach(gl.FRAGMENT_SHADER,`
+ precision mediump float;
+ uniform vec3 color;
+ uniform float kind;
+ uniform vec2 viewport;
+ varying vec3 normal;
+ void main(){
+   vec3 n=normal.z<0.?-normal:normal;
+   vec2 uv=gl_FragCoord.xy/viewport;
+   float key=max(0.,dot(n,vec3(-.46,-.61,.65)));
+   float bounce=max(0.,dot(n,vec3(.82,-.37,.42)));
+   float sheen=pow(max(0.,dot(n,vec3(-.235,-.34,.91))),18.);
+   float light=.54+.47*key+.145*bounce+.105*(uv.y-uv.x*.5);
+   vec3 rgb=color*light+vec3(.07,.084,.09)*sheen;
+   if(kind==1.){
+     rgb+=vec3(.047,.055,.056)*pow(1.-n.z,3.);
+     rgb+=vec3(.017,.028,.031)*(uv.y-.35);
+   }
+   if(kind==2.)rgb=color+vec3(.035,.038,.04)*uv.y;
+   if(kind==3.)rgb=color;
+   gl_FragColor=vec4(rgb,1.);
+ }`);
+ gl.linkProgram(program);
+ if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(program));
+ gl.useProgram(program);gl.enable(gl.DEPTH_TEST);
+ const pos=gl.getAttribLocation(program,'aPos'),norm=gl.getAttribLocation(program,'aNormal');
+ gl.enableVertexAttribArray(pos);gl.enableVertexAttribArray(norm);
+ const loc={};
+ for(const name of ['right','down','eye','offset','scale','center','color','kind','viewport'])loc[name]=gl.getUniformLocation(program,name);
+ for(const obj of scene){
+  obj.buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,obj.buffer);
+  gl.bufferData(gl.ARRAY_BUFFER,obj.v,gl.STATIC_DRAW);
+ }
+ return ({w,h,right,down,eye,cx,cy,scale,items})=>{
+  gl.viewport(0,0,canvas.width,canvas.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  gl.uniform3fv(loc.right,right);gl.uniform3fv(loc.down,down);gl.uniform3fv(loc.eye,eye);
+  gl.uniform2f(loc.scale,2*scale/w,-2*scale/h);gl.uniform2f(loc.center,2*cx/w-1,1-2*cy/h);
+  gl.uniform2f(loc.viewport,canvas.width,canvas.height);
+  for(const m of items){
+    gl.uniform3fv(loc.offset,m.offset);gl.uniform3fv(loc.color,m.rgb);gl.uniform1f(loc.kind,m.kind);
+    gl.bindBuffer(gl.ARRAY_BUFFER,m.buffer);
+    gl.vertexAttribPointer(pos,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(norm,3,gl.FLOAT,false,24,12);
+    gl.drawArrays(gl.TRIANGLES,0,m.v.length/6);
+  }
+ };
+}
+// Keep an offline, CPU-only path for browsers with WebGL disabled.
+function software(ctx){
+ return ({w,h,right,down,eye,cx,cy,scale,items})=>{
+  const W=canvas.width,H=canvas.height,dpr=W/w,k=scale*dpr;
+  const img=ctx.createImageData(W,H),rgba=new Uint32Array(img.data.buffer),depth=new Float32Array(W*H).fill(-1e6);
+  const chan=x=>clamp(Math.round(x*255),0,255);
+  for(const {v,rgb,offset,kind} of items){
+   const ox=cx*dpr+k*dot(right,offset),oy=cy*dpr+k*dot(down,offset),oz=dot(eye,offset);
+   const p=(a,i)=>v[i]*a[0]+v[i+1]*a[1]+v[i+2]*a[2];
+   for(let i=0;i<v.length;i+=18){
+    const x=ox+k*p(right,i),y=oy+k*p(down,i),z=oz+p(eye,i);
+    const x1=ox+k*p(right,i+6),x2=ox+k*p(right,i+12),y1=oy+k*p(down,i+6),y2=oy+k*p(down,i+12);
+    const l=Math.max(0,Math.ceil(Math.min(x,x1,x2))),r=Math.min(W-1,Math.floor(Math.max(x,x1,x2)));
+    const t=Math.max(0,Math.ceil(Math.min(y,y1,y2))),b=Math.min(H-1,Math.floor(Math.max(y,y1,y2)));
+    if(l>r||t>b)continue;
+    const ax=x1-x,ay=y1-y,bx=x2-x,by=y2-y,area=ax*by-ay*bx;
+    if(Math.abs(area)<1e-7)continue;
+    const az=oz+p(eye,i+6)-z,bz=oz+p(eye,i+12)-z;
+    const sign=Math.sign(p(eye,i+3)),nx=p(right,i+3)*sign,ny=p(down,i+3)*sign,nz=p(eye,i+3)*sign;
+    const shade=kind>=2?1:.56+.51*Math.max(0,-.46*nx-.61*ny+.65*nz)+.145*Math.max(0,.82*nx-.37*ny+.42*nz);
+    const sheen=kind>=2?0:.08*Math.pow(Math.max(0,-.235*nx-.34*ny+.91*nz),18);
+    const col=0xff000000|chan(rgb[0]*shade+sheen)|(chan(rgb[1]*shade+sheen)<<8)|(chan(rgb[2]*shade+sheen)<<16);
+    // Long, narrow triangles on the flat faces have large overlapping
+    // bounding rectangles. Clip each scanline to the three half-planes.
+    const du=by/area,dv=-ay/area,dw=-du-dv,dz=du*az+dv*bz;
+    for(let Y=t;Y<=b;Y++){
+     const u=-(Y-y)*bx/area,v=(Y-y)*ax/area,q=1-u-v;
+     let left=l,right=r;
+     if(du>0)left=Math.max(left,x-(u+1e-5)/du);
+     else if(du<0)right=Math.min(right,x-(u+1e-5)/du);
+     else if(u< -1e-5)continue;
+     if(dv>0)left=Math.max(left,x-(v+1e-5)/dv);
+     else if(dv<0)right=Math.min(right,x-(v+1e-5)/dv);
+     else if(v< -1e-5)continue;
+     if(dw>0)left=Math.max(left,x-(q+1e-5)/dw);
+     else if(dw<0)right=Math.min(right,x-(q+1e-5)/dw);
+     else if(q< -1e-5)continue;
+     left=Math.ceil(left);
+     let d=z+u*az+v*bz+(left-x)*dz;
+     for(let X=left,j=Y*W+left;X<=right;X++,j++,d+=dz){
+      if(d>depth[j]){rgba[j]=col;depth[j]=d}
+     }
+    }
+   }
+  }
+  ctx.putImageData(img,0,0);
+ };
+}
+function update(){
+ $('output').value=Math.round(zoom*100)+'%';
+ $('#more').disabled=zoom>=8;$('#less').disabled=zoom<=.25;
+ for(const b of $$('[data-view]'))b.setAttribute('aria-pressed',b.dataset.view===view);
+ for(const b of $$('[data-mode]'))b.setAttribute('aria-pressed',b.dataset.mode===mode);
+ const key=mode==='apart'?'apart':mode==='open'&&['rear','hero','free'].includes(view)?'open':view==='free'?'hero':view;
+ [$('#note').textContent,$('#advice').textContent]=advice[key];
+}
+function schedule(){
+ if(!refresh)refresh=requestAnimationFrame(redraw);
+}
+function redraw(now){
+ refresh=0;
+ if(!renderer)return;
+ if(anim){
+   const t=clamp((now-anim.time)/330,0,1),ease=t*t*(3-2*t);
+   [az,el,spread]=anim.from.map((n,i)=>n+ease*(anim.to[i]-n));
+   if(t===1)anim=null;else schedule();
+ }
+ const w=canvas.clientWidth,h=canvas.clientHeight;
+ if(!w||!h)return;
+ const moving=anim||fingers.size||qualityDelay;
+ const scale=Math.min(moving?1:Math.max(1.6,window.devicePixelRatio||1),2.25,Math.sqrt(4300000/(w*h)));
+ const width=Math.round(w*scale),height=Math.round(h*scale);
+ if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
+ try{
+  renderer(camera(w,h));
+  $('#failure').hidden=true;
+ }catch(err){fail(err)}
+}
+function fail(err){
+ console.error(err);
+ renderer=null;anim=null;
+ $('#failure').hidden=false;$('#retry').hidden=false;
+ $('#problem').textContent=scene?'Drawing stopped':'The model could not be decoded';
+ $('#remedy').textContent=scene?'Retry to redraw this view without graphics acceleration. If memory is limited, reduce the window size and try again.':'The 3D data in Preview.html may be incomplete. Retry it here or open the separate Assembly.glb file.';
+}
+function fit(){
+ dx=dy=0;zoom=1;
+ update();schedule();
+}
+function select(id,m=mode){
+ mode=m;view=id;
+ const target=id==='apart'?[117,17]:id==='open'?[159,15]:presets[id];
+ const diff=target[0]*rad-az;
+ const to=[az+Math.atan2(Math.sin(diff),Math.cos(diff)),target[1]*rad,mode==='apart'?1:0];
+ if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+  anim=null;[az,el,spread]=to;
+ }else{
+  anim={from:[az,el,spread],to,time:performance.now()};
+ }
+ fit();
+}
+for(const b of $$('[data-view]'))b.onclick=()=>select(b.dataset.view);
+for(const b of $$('[data-mode]'))b.onclick=()=>select(b.dataset.mode==='closed'?'hero':b.dataset.mode,b.dataset.mode);
+function zoomBy(mult,x=0,y=0,xx=x,yy=y){
+ const next=clamp(zoom*mult,.25,8);
+ dx=xx-(x-dx)*next/zoom;dy=yy-(y-dy)*next/zoom;zoom=next;
+ clearTimeout(qualityDelay);qualityDelay=setTimeout(()=>{qualityDelay=0;schedule()},110);
+ update();schedule();
+}
+function move(x,y,pan){
+ if(pan){dx+=x;dy+=y}
+ else{
+  if(anim){spread=anim.to[2];anim=null}
+  az-=x*.01;el=clamp(el-y*.01,-Math.PI/2,Math.PI/2);
+  if(view!=='free'){view='free';update()}
+ }
+ schedule();
+}
+$('#less').onclick=()=>zoomBy(.8);$('#more').onclick=()=>zoomBy(1.25);$('#fit').onclick=fit;
+$('#pan').onclick=()=>{
+ panning=!panning;$('#pan').setAttribute('aria-pressed',panning);canvas.classList.toggle('pan',panning);
+ $('#help').textContent=panning?'Drag to pan · Turn Pan off to rotate':'Drag to rotate · Shift-drag to pan · Scroll or pinch to zoom';
+};
+function attachControls(){
+ function pos(e){
+   const r=canvas.getBoundingClientRect();
+   return [e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2];
+ }
+ canvas.onkeydown=e=>{
+  if(e.altKey||e.ctrlKey||e.metaKey)return;
+  const pan=panning||e.shiftKey;
+  switch(e.key){
+   case 'ArrowLeft':move(-20,0,pan);break;
+   case 'ArrowRight':move(20,0,pan);break;
+   case 'ArrowUp':move(0,-20,pan);break;
+   case 'ArrowDown':move(0,20,pan);break;
+   case 'Home':case '0':fit();break;
+   case '+':case '=':zoomBy(1.25);break;
+   case '-':zoomBy(.8);break;
+   default:return;
+  }
+  e.preventDefault();
+ };
+ canvas.onpointerdown=e=>{
+  if(e.button>1||fingers.size>1)return;
+  e.preventDefault();canvas.focus({preventScroll:true});canvas.setPointerCapture(e.pointerId);
+  fingers.set(e.pointerId,pos(e));
+ };
+ canvas.onpointermove=e=>{
+  if(!fingers.has(e.pointerId))return;
+  const [x,y]=fingers.get(e.pointerId),[u,v]=pos(e);
+  fingers.set(e.pointerId,[u,v]);
+  if(fingers.size===1)move(u-x,v-y,panning||e.shiftKey||!!(e.buttons&4));
+  else{
+   const [a,b]=fingers.get([...fingers.keys()].find(id=>id!==e.pointerId));
+   const distance=(i,j)=>Math.max(5,Math.hypot(i-a,j-b));
+   zoomBy(distance(u,v)/distance(x,y),(x+a)/2,(y+b)/2,(u+a)/2,(v+b)/2);
+  }
+ };
+ canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(fingers.delete(e.pointerId))schedule()};
+ canvas.addEventListener('wheel',e=>{
+  e.preventDefault();
+  const multiplier=e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1;
+  zoomBy(Math.exp(-e.deltaY*(e.ctrlKey?.01:.002)*multiplier),...pos(e));
+ },{passive:false});
+ let gesture=1;
+ canvas.addEventListener('gesturestart',e=>{e.preventDefault();gesture=1});
+ canvas.addEventListener('gesturechange',e=>{
+  e.preventDefault();
+  if(!fingers.size&&e.scale>0){
+   zoomBy(e.scale/gesture,...(Number.isFinite(e.clientX)?pos(e):[0,0]));
+   gesture=e.scale;
+  }
+ });
+}
+function init(cpu=false){
+ try{
+  if(!scene)scene=decode();
+  if(!cpu){
+   try{
+    const gl=canvas.getContext('webgl',{alpha:true,antialias:true,preserveDrawingBuffer:true});
+    if(gl){
+     renderer=gpu(gl);
+     canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();init(true)},{once:true});
+    }
+   }catch(error){console.warn(error)}
+  }
+  if(cpu||!renderer){
+   const alt=canvas.cloneNode(false);
+   canvas.replaceWith(alt);canvas=alt;fingers.clear();
+   const ctx=canvas.getContext('2d');
+   if(!ctx)throw new Error('No drawing context');
+   renderer=software(ctx);
+  }
+  attachControls();update();schedule();
+ }catch(error){fail(error)}
+}
+$('#retry').onclick=()=>init(true);
+if(window.ResizeObserver)new ResizeObserver(schedule).observe($('.figure'));
+else window.addEventListener('resize',schedule);
+window.addEventListener('pageshow',schedule);
+init();
+</script>
+</body>
+</html>
