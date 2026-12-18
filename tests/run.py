@@ -44,7 +44,7 @@ def make_preview(frames, filename, interval):
 
 
 with tempfile.TemporaryDirectory() as tmp:
-    cases = ['runtime', 'sand', 'labyrinth', 'console', 'sound', 'ink', 'hotspot', 'launcher', 'jelly', 'arcade', 'race_particles', 'race_physics', 'racing', 'scores']
+    cases = ['runtime', 'sand', 'labyrinth', 'console', 'sound', 'ink', 'hotspot', 'keyboard', 'launcher', 'jelly', 'arcade', 'race_particles', 'race_physics', 'racing', 'scores']
     for name in cases:
         exe = Path(tmp) / name
         sources = [TESTS / (name + '.cpp')]
@@ -68,6 +68,7 @@ with tempfile.TemporaryDirectory() as tmp:
             subprocess.run([exe, '--check'], check=True)
             if '--preview' in sys.argv[1:]:
                 make_preview(subprocess.check_output([exe]), 'Games.png', 1050)
+                make_preview(subprocess.check_output([exe, '--keyboard']), 'Keyboard-preview.png', 1050)
                 frames = subprocess.check_output([exe, '--battery'])
                 assert len(frames) == 3 * 2048
                 for i, state in enumerate(('Low', 'Pause', 'Resume')):

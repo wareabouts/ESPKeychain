@@ -306,6 +306,7 @@ void renderFrame(const Battery* battery) {
   const bool wasOn = screen.panelOn;
   if (frame.longPress) speaker.stop();
   game->update(frame, screen);
+  speaker.track(game->soundtrack());
   clearButtonEvents();
   if (!battery || !battery->low) warningSent = false;
   const bool warn = battery && battery->low && screen.panelOn && game->allowBatteryBadge();

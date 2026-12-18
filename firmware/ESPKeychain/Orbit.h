@@ -281,6 +281,9 @@ class Orbit final : public keychain::Game {
   }
 
  public:
+  keychain::Song soundtrack() const override {
+    return view==View::Play ? keychain::Song::Starfield : keychain::Song::Silent;
+  }
   const char* name() const override { return "Orbit"; }
   void begin() override {
     view = View::Title;

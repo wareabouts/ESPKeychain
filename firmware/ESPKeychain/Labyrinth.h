@@ -86,6 +86,8 @@ class Labyrinth final : public keychain::Game {
   enum class Phase { Intro, Ready, Rolling, Falling, Clear, Complete };
   Phase phase;
   unsigned level, falls, elapsed, debt, attemptMs;
+  unsigned clackDelay = 0;
+  int rollDistance = 0;
   bool slow, redraw;
   Screen backdrop;  // Static geometry is only drawn on level changes.
 
@@ -120,6 +122,7 @@ class Labyrinth final : public keychain::Game {
     x = p.x*unit;
     y = p.y*unit;
     vx = vy = 0;
+    rollDistance = 0;
     spot[0] = {0,0,1};
     spot[1] = {.707107f,.707107f,0};
     spot[2] = {-.707107f,.707107f,0};
@@ -168,8 +171,8 @@ class Labyrinth final : public keychain::Game {
     return mag(dx) <= distance && mag(dy) <= distance && dx*dx + dy*dy <= distance*distance;
   }
 
-  void roll(float gx, float gy) {
-    const int previousX = pixelAt(x), previousY = pixelAt(y);
+  void roll(float gx, float gy, bool& clack) {
+    const int previousX = x, previousY = y;
     vx = accelerate(vx, gx);
     vy = accelerate(vy, gy);
     // Approximate the speed without a floating-point square root on the C6.
@@ -180,6 +183,7 @@ class Labyrinth final : public keychain::Game {
       vx = vx*limit/speed;
       vy = vy*limit/speed;
     }
+    const int inboundX = vx, inboundY = vy;
     x += vx;
     y += vy;
     if (x < 6*unit || x > 121*unit) stop(x, vx, clamp(x, 6*unit, 121*unit));
@@ -189,6 +193,8 @@ class Labyrinth final : public keychain::Game {
       if (!rail.left) break;
       collide(rail);
     }
+    // Use the collision impulse so sliding along a rail stays quiet.
+    clack |= mag(vx-inboundX) > 88 || mag(vy-inboundY) > 88;
     for (Point hole : board.holes) {
       if (!hole.x) break;
       // Let the ball skim a pit's rim. Only the center can drop in.
@@ -201,7 +207,11 @@ class Labyrinth final : public keychain::Game {
       reportScore(attemptMs, level);
       return place(board.goal, level+1 == levels ? Phase::Complete : Phase::Clear);
     }
-    const int dx = pixelAt(x)-previousX, dy = pixelAt(y)-previousY;
+    // One light tick per half turn. Count actual displacement after
+    // collisions so the rhythm follows speed and stops against a wall.
+    const int ax = mag(x-previousX), ay = mag(y-previousY);
+    rollDistance += ax > ay ? ax + 3*ay/8 : ay + 3*ax/8;
+    const int dx = pixelAt(x)-pixelAt(previousX), dy = pixelAt(y)-pixelAt(previousY);
     if (dx || dy) {
       for (auto& mark : spot) mark.rotate(dx,dy);
       redraw = true;
@@ -351,6 +361,7 @@ class Labyrinth final : public keychain::Game {
     const Phase prior = phase;
     // Only game time advances timers. Long presses are handled by the launcher.
     const unsigned dt = f.deltaMs < 96 ? f.deltaMs : 96;
+    clackDelay = dt < clackDelay ? clackDelay-dt : 0;
     const unsigned before = elapsed;
     elapsed += dt;
     const Board& board = boards[level];
@@ -373,6 +384,7 @@ class Labyrinth final : public keychain::Game {
       if (f.singleTap) {
         slow = !slow;
         f.play(keychain::Cue::Tick);
+        rollDistance = 0;
         redraw = true;
       }
       if (phase == Phase::Ready) {
@@ -386,9 +398,18 @@ class Labyrinth final : public keychain::Game {
         // The launcher excludes time spent paused or entering initials.
         attemptMs = f.deltaMs > UINT32_MAX-attemptMs ? UINT32_MAX : attemptMs+f.deltaMs;
         debt += dt;
+        bool clack = false;
         while (debt >= 8) {
           debt -= 8;
-          roll(f.gravityX, f.gravityY);
+          roll(f.gravityX, f.gravityY, clack);
+        }
+        if (clack && !clackDelay && !f.singleTap && phase == Phase::Rolling) {
+          f.play(keychain::Cue::Clack);
+          clackDelay = 140;
+          rollDistance = 0;
+        } else if (rollDistance >= 12*unit) {
+          rollDistance -= 12*unit;
+          if (!clackDelay && !f.singleTap) f.play(keychain::Cue::Roll);
         }
       }
     }

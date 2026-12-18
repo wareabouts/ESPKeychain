@@ -23,15 +23,18 @@ class Jelly final : public keychain::Game {
   };
   Vec p[n], velocity[n];
   Vec center{}, drift{};
-  unsigned debt=0, blink=0;
+  unsigned debt=0, blink=0, squishDelay=0;
 
   static float clip(float t,float bound) { return t<-bound ? -bound : t>bound ? bound : t; }
   static float pull(float g) {
     return g>-.04f && g<.04f ? 0.f : clip(g,1.f)*.092f;
   }
-  static void wall(float& x,float& v) {
+  static bool wall(float& x,float& v) {
+    if (x>=0 && x<=127) return false;
+    const bool hard = x<0 ? v < -1.3f : v > 1.3f;
     if (x<0) { x=0; if (v<0) v*=-.24f; }
-    if (x>127) { x=127; if (v>0) v*=-.24f; }
+    else { x=127; if (v>0) v*=-.24f; }
+    return hard;
   }
   void measure() {
     Vec sum{},speed{};
@@ -42,7 +45,7 @@ class Jelly final : public keychain::Game {
     center=sum*(1.f/n);
     drift=speed*(1.f/n);
   }
-  void step(Vec gravity) {
+  bool step(Vec gravity) {
     float area=0;
     for (unsigned i=0;i<n;++i) {
       const Vec a=p[i], b=p[(i+1)%n];
@@ -60,13 +63,15 @@ class Jelly final : public keychain::Game {
       const Vec normal={next.y-prev.y,prev.x-next.x};
       velocity[i]=push+(velocity[i]-drift)*.926f+shape*.026f+bend*.215f+(normal+rest[i]*.48f)*pressure;
     }
+    bool impact=false;
     for (unsigned i=0;i<n;++i) {
       auto& v=velocity[i];
       p[i]=p[i]+v;
-      wall(p[i].x,v.x);
-      wall(p[i].y,v.y);
+      impact |= wall(p[i].x,v.x);
+      impact |= wall(p[i].y,v.y);
     }
     measure();
+    return impact;
   }
 
   void bounce() {
@@ -135,7 +140,7 @@ class Jelly final : public keychain::Game {
       p[i]=Vec{64,64}+rest[i];
       velocity[i]={};
     }
-    debt=blink=0;
+    debt=blink=squishDelay=0;
     measure();
   }
   void update(const keychain::Frame& f,Screen& s) override {
@@ -143,11 +148,17 @@ class Jelly final : public keychain::Game {
     if (f.singleTap) {
       bounce();
       f.play(keychain::Cue::Bounce);
+      squishDelay=160;
     }
     debt+=f.deltaMs>80 ? 80 : f.deltaMs;
     if (debt<16 && !f.redraw && !f.singleTap && !f.doubleTap) return;
     while (debt>=8) {
-      step({pull(f.gravityX),pull(f.gravityY)});
+      // Treat a wave of contact across the membrane as one impact.
+      if (squishDelay) squishDelay-=8;
+      if (step({pull(f.gravityX),pull(f.gravityY)}) && !squishDelay) {
+        f.play(keychain::Cue::Squish);
+        squishDelay=240;
+      }
       if (blink) --blink;
       debt-=8;
     }

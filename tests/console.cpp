@@ -8,8 +8,15 @@ bool powered() { return board.level[D1] == slideOn; }
 }
 namespace hotspot {
 bool on = false, fails = false;
-unsigned stations = 0;
+unsigned stations = 0, joins = 0;
+Link stationLink = Link::Searching;
 bool start() { return on = !fails; }
+const char* join(const char*, const char*) {
+  ++joins;
+  on = !fails;
+  return fails ? "WI-FI ERROR / RETRY" : nullptr;
+}
+Link link() { return stationLink; }
 bool stop() { if (fails && on) return false; on = false; return true; }
 bool active() { return on; }
 unsigned clients() { return stations; }
@@ -17,6 +24,75 @@ const char* ssid() { return "DEMO"; }
 const char* ip() { return "192.0.2.1"; }
 const char* password() { return "TEST"; }
 void draw(keychain::Screen& s) { s.plot(1,1); }
+}
+
+void checkStation() {
+  using W = MenuServices::Wifi;
+  using L = hotspot::Link;
+  Console c;
+  auto join=[&] { c.joinWifi("DEMO", "sample-key"); };
+  auto poll=[&](uint32_t ms, L next) {
+    hotspot::stationLink=next;
+    board.now+=ms;
+    c.poll();
+    auto s=c.status();
+    assert(!*s.password && !s.clients);
+    return s;
+  };
+  auto failed=[&](const char* hint) {
+    auto s=c.status();
+    assert(s.wifi==W::JoinError && !hotspot::on);
+    assert(!*s.ssid && !*s.ip && !*s.password);
+    assert(!strcmp(s.wifiHint,hint) && strlen(s.wifiHint)<=20);
+  };
+  board.now=UINT32_MAX-700;
+  board.level[D1]=slideOn;
+  adcReading=1900;
+  c.setWifi(true);
+  join();
+  assert(!hotspot::joins && c.status().wifi==W::Ready);
+  c.setWifi(false);
+  join();
+  join();
+  c.setWifi(true);
+  assert(hotspot::joins==1 && c.status().wifi==W::Connecting);
+  auto s=poll(250,L::Searching);
+  assert(!*s.ip && !strcmp(s.ssid,"DEMO") && !*s.wifiHint);
+  assert(poll(250,L::WaitingIP).wifi==W::Connecting);
+  s=poll(250,L::Online);
+  assert(s.wifi==W::Connected && !strcmp(s.ip,"192.0.2.1"));
+  assert(poll(610000,L::Online).wifi==W::Connected);
+  poll(1000,L::Failed);
+  failed("LOST LINK / RETRY");
+  assert(poll(30000,L::Online).wifi==W::JoinError && hotspot::joins==1);
+  for (const auto state : {L::Searching,L::WaitingIP}) {
+    join();
+    assert(poll(19750,state).wifi==W::Connecting);
+    poll(250,state);
+    failed(state==L::Searching ? "JOIN TIMEOUT / RETRY" : "NO IP / RETRY");
+  }
+  join(); poll(250,L::BadKey); failed("CHECK PASSWORD");
+  join(); poll(250,L::NoNetwork); failed("CHECK NAME / 2.4 GHZ");
+  join(); poll(250,L::Security); failed("USE WPA2/3 PERSONAL");
+  hotspot::fails=true;
+  join();
+  failed("WI-FI ERROR / RETRY");
+  hotspot::fails=false;
+  join();
+  c.setWifi(false); // Cancel during association.
+  assert(!hotspot::on && c.status().wifi==W::Off);
+  join();
+  board.level[D1]=slideOff;
+  assert(poll(1,L::Online).wifi==W::Off && !hotspot::on);
+  join();
+  assert(!hotspot::on);
+  board.level[D1]=slideOn;
+  join();
+  assert(poll(250,L::Online).wifi==W::Connected);
+  c.battery().paused=true;
+  assert(poll(1,L::Online).wifi==W::Off && !hotspot::on);
+  join();
+  assert(!hotspot::on);
 }
 
 void checkBattery() {
@@ -138,5 +214,6 @@ int main() {
   assert(!hotspot::on && c.status().wifi == W::Off);
   assert(!c.status().batteryMv && adcReads == before);
   if (!samples) assert(!adcReads);
-  puts("Console passed: ADC scaling and cache, rollover, timeout, guests, retry, slide");
+  checkStation();
+  puts("Console passed: ADC, rollover, timeout, guests, slide, station, DHCP, retry, power");
 }

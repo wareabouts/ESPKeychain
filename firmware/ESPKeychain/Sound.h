@@ -15,9 +15,44 @@ class Speaker {
   uint32_t since = 0;
   uint8_t level = 0;
   bool attached = false, playing = false, error = false, unsaved = false;
+  bool music = true, musicUnsaved = false, melody = false;
+  Song song = Song::Silent;
+  uint32_t downbeat = 0, lastStep = 0;
+
+  // A single voice. Skip beats covered by an effect and rejoin on the
+  // next beat instead of racing through the missed notes.
+  void sequence() {
+    if (song==Song::Silent || !music || !level || error) return;
+    const bool gallery=song==Song::Gallery;
+    const unsigned beat=gallery ? 152 : 126;
+    const uint32_t step=(millis()-downbeat)/beat;
+    if (step==lastStep) return;
+    lastStep=step;
+    if (playing && !melody) return;
+    // Two original, eight-bar patterns. Zeros are rests.
+    static constexpr uint16_t hunt[]={
+      523,0,659,784,0,659,587,0,  440,0,523,0,659,0,784,0,
+      587,0,698,880,0,698,659,0,  392,0,587,0,494,587,0,0,
+      523,0,659,784,0,1047,988,0, 880,784,0,659,523,0,440,0,
+      587,0,698,880,784,0,698,0,  659,587,0,494,523,0,0,0
+    };
+    static constexpr uint16_t space[]={
+      330,659,988,0,784,659,0,494,  262,523,784,0,988,0,784,0,
+      294,587,880,0,740,0,587,440,  247,494,740,0,988,0,0,0,
+      330,659,988,0,1319,0,1175,988, 262,523,784,0,1047,988,0,784,
+      220,440,659,880,0,784,659,0,  247,494,740,0,988,0,494,0
+    };
+    const auto hz=(gallery ? hunt : space)[step%64];
+    if (!hz) return;
+    melody=true;
+    index=0;
+    phrase[0]={hz,uint16_t(gallery ? 94 : 77)};
+    phrase[1]={};
+    note();
+  }
 
   void release() {
-    playing = false;
+    playing = melody = false;
     if (!attached) return;
     ledcWrite(D7, 0);
     ledcDetach(D7);
@@ -36,7 +71,8 @@ class Speaker {
     } else {
       error = !ledcChangeFrequency(D7, hz, 8);
     }
-    if (error || !ledcWrite(D7, duty[level])) {
+    static constexpr uint8_t backing[] = {0, 2, 8, 24};
+    if (error || !ledcWrite(D7, melody ? backing[level] : duty[level])) {
       error = true;
       return release();
     }
@@ -45,6 +81,7 @@ class Speaker {
   }
 
   void start(Note a, Note b = {}, Note c = {}) {
+    melody = false;
     phrase[0] = a;
     phrase[1] = b;
     phrase[2] = c;
@@ -55,21 +92,48 @@ class Speaker {
  public:
   unsigned volume() const { return level; }
   bool failed() const { return error; }
-  bool saveFailed() const { return unsaved; }
+  bool saveFailed() const { return unsaved || musicUnsaved; }
+  bool musicEnabled() const { return music; }
+
+  void track(Song next) {
+    if (song==next) return;
+    if (melody) release();
+    song=next;
+    downbeat=millis();
+    lastStep=UINT32_MAX;
+  }
 
   void begin() {
-    release();
+    stop();
     level = 0;  // No pin activity until the owner opts in.
-    error = unsaved = false;
+    music = true;
+    error = unsaved = musicUnsaved = false;
     nvs_handle_t handle;
     auto result = nvs_open("arcade", NVS_READONLY, &handle);
     uint8_t stored = 0;
     if (result == ESP_OK) {
+      uint8_t enabled=1;
+      const auto read=nvs_get_u8(handle,"music",&enabled);
+      if (read==ESP_OK && enabled<=1) music=enabled;
+      else if (read!=ESP_ERR_NVS_NOT_FOUND) musicUnsaved=true;
       result = nvs_get_u8(handle, "volume", &stored);
       nvs_close(handle);
     }
     if (result == ESP_OK && stored <= 3) level = stored;
     else if (result != ESP_ERR_NVS_NOT_FOUND) unsaved = true;
+  }
+
+  void setMusic(bool value) {
+    if (!powered() || (music==value && !musicUnsaved)) return;
+    music=value;
+    if (!music && melody) release();
+    nvs_handle_t handle;
+    musicUnsaved=true;
+    if (nvs_open("arcade",NVS_READWRITE,&handle)==ESP_OK) {
+      musicUnsaved=nvs_set_u8(handle,"music",music)!=ESP_OK || nvs_commit(handle)!=ESP_OK;
+      nvs_close(handle);
+    }
+    if (level && music && !error) start({659,80},{988,80},{1319,100});
   }
 
   void setVolume(unsigned value) {
@@ -104,16 +168,22 @@ class Speaker {
       case Cue::Bounce:  return start({523,65},{1047,85});
       case Cue::PenUp:   return start({1568,50});
       case Cue::PenDown: return start({784,50});
+      case Cue::Pour:    return start({2349,22},{1568,26},{988,30});
+      case Cue::Squish:  return start({1175,32},{587,42},{880,48});
+      case Cue::Clack:   return start({2093,19},{1047,27});
+      case Cue::Roll:    if (!playing) start({1397,14}); return;
     }
   }
 
-  void stop() { release(); }
+  void stop() { song=Song::Silent; release(); }
   void poll() {
+    if (!playing && song==Song::Silent) return;
+    if (!powered()) return stop();
+    sequence();
     if (!playing) return;
-    if (!powered()) return release();
     if (millis()-since < phrase[index].ms) return;
     if (++index < 3 && phrase[index].hz) return note();
-    playing = false;
+    playing = melody = false;
     if (!ledcWrite(D7, 0)) {
       error = true;
       release();

@@ -1,6 +1,6 @@
 #pragma once
 #include "Scores.h"
-#include "TiltRing.h"
+#include "JoinScreen.h"
 
 // The sketch owns the app list and each game's state. Menu navigation and
 // recording scores pause the app's clock, including the button's tap window.
@@ -29,21 +29,27 @@ class Launcher final : public keychain::Game {
 
   bool allowBatteryBadge() const override { return view==View::Play; }
 
+  keychain::Song soundtrack() const override {
+    return view==View::Play ? apps[active].game.soundtrack() : keychain::Song::Silent;
+  }
+
   const char* name() const override {
+    if (view==View::Sound) return "Sound";
     if (view==View::Play) return apps[active].title;
     if (view==View::Entry || view==View::Browse) return "Scores";
-    switch (ring) {
-      case Ring::Home: return "Menu";
-      case Ring::Apps: return "Apps";
-      case Ring::Best: return "Best";
-      case Ring::Boards: return "Boards";
-      case Ring::Wifi: return "Wi-Fi";
-      case Ring::Settings: return "Settings";
+    switch (page) {
+      case Page::Home: return "Menu";
+      case Page::Apps: return "Apps";
+      case Page::Best: return "Best";
+      case Page::Boards: return "Boards";
+      case Page::Wifi: return "Wi-Fi";
+      case Page::Settings: return "Settings";
     }
     return "";
   }
 
   void begin() override {
+    join.clear();
     active = selected = 0;
     view = View::Play;
     ignoreUntilUp = pending = false;
@@ -63,38 +69,41 @@ class Launcher final : public keychain::Game {
       f.singleTap = f.doubleTap = f.longPress = false;
     }
     if (view==View::Play) {
-      if (f.longPress) return openRing(Ring::Home,0,f,screen);
+      if (f.longPress) return openGrid(Page::Home,f,screen);
     } else {
       if (f.held || f.released || f.redraw || f.singleTap) lastAction=f.nowMs;
-      const uint32_t timeout = view==View::Dial ? 30000u : 120000u;
+      const uint32_t timeout = view==View::Tiles ? 30000u : 120000u;
       // Never time out in the middle of signing a score or retrying a save.
       if (view!=View::Entry && f.nowMs-lastAction>=timeout) {
+        if (view==View::Join) join.clear();
         resume(f,screen);
       } else if (view==View::Entry || view==View::Browse) {
         const auto result=scores->update(f,screen);
         if (result==Scores::Result::Stay) return;
         if (result==Scores::Result::Menu) {
-          if (view==View::Entry) return openRing(Ring::Apps,active,f,screen);
-          const unsigned page=scores->currentPage();
-          if (page>=Scores::racingPage) return openRing(Ring::Best,3,f,screen);
-          if (page<Scores::firstMaze) return openRing(Ring::Best,page,f,screen);
-          return openRing(Ring::Boards,page-Scores::firstMaze,f,screen);
+          if (view==View::Entry) return openGrid(Page::Apps,f,screen);
+          const auto board=scores->currentPage();
+          return openGrid(board>=Scores::firstMaze && board<Scores::racingPage ?
+                           Page::Boards : Page::Best,f,screen);
         }
         resume(f,screen);
       } else if (f.doubleTap) {
-        if (view!=View::Dial) return openRing(ring,selected,f,screen);
-        if (ring==Ring::Boards) return openRing(Ring::Best,2,f,screen);
-        if (ring!=Ring::Home) return openRing(Ring::Home,homeIndex(),f,screen);
+        pending=false;
+        if (view==View::Join && !join.back(*services)) return paint(f,screen);
+        if (view!=View::Tiles) return openGrid(page,f,screen);
+        if (page==Page::Boards) return openGrid(Page::Best,f,screen);
+        if (page!=Page::Home) return openGrid(Page::Home,f,screen);
         resume(f,screen);
-      } else if (view==View::Dial) {
+      } else if (view==View::Tiles || view==View::Sound || view==View::Join) {
         if (!f.singleTap) return point(f,screen);
         pending=false;
-        if (ring!=Ring::Apps) return select(f,screen);
-        active=selected;
+        if (view!=View::Tiles || page!=Page::Apps) return select(f,screen);
+        const auto grid=layout();
+        const unsigned choice=grid.index(grid.pick(aim));
+        if (choice==count) return select(f,screen);
+        active=choice;
         resume(f,screen);
-      } else {
-        return detail(f,screen);
-      }
+      } else return detail(f,screen);
     }
 
     auto& app = apps[active];
@@ -110,8 +119,8 @@ class Launcher final : public keychain::Game {
   }
 
  private:
-  enum class View { Play, Dial, QR, Credentials, Test, Sound, Browse, Entry };
-  using Ring = menu::Ring;
+  enum class View { Play, Tiles, Join, QR, Credentials, Test, Sound, Browse, Entry };
+  using Page = menu::Page;
   using Wifi = MenuServices::Wifi;
   using Status = MenuServices::Status;
   using Frame = keychain::Frame;
@@ -122,20 +131,18 @@ class Launcher final : public keychain::Game {
   Scores* const scores;
   unsigned active = 0, selected = 0;
   View view = View::Play;
-  Ring ring = Ring::Home;
+  Page page = Page::Home;
   bool ignoreUntilUp = false, pending = false;
   uint32_t lastAction = 0, lastPaint = 0;
 
   Status status() const { return services ? services->status() : Status{}; }
-  unsigned homeCount() const { return menu::countFor(Ring::Home,count,scores!=nullptr); }
-  unsigned homeIndex() const {
-    if (ring==Ring::Apps) return 0;
-    if (ring==Ring::Best) return 1;
-    return homeCount()-(ring==Ring::Wifi ? 2 : 1);
-  }
-  unsigned size() const {
-    static_assert(Scores::levels == 4*menu::boardPages, "Update the maze record ring");
-    return menu::countFor(ring,count,scores!=nullptr);
+  menu::Aim aim;
+  JoinScreen join;
+  int lastX=64, lastY=64;
+  unsigned sheet=0;
+  menu::Grid layout() const {
+    static_assert(Scores::levels == 4*menu::boardPages, "Update the maze record tiles");
+    return {menu::countFor(page,count,scores!=nullptr),sheet};
   }
 
   void startApp() {
@@ -157,84 +164,108 @@ class Launcher final : public keychain::Game {
     screen.clear();
   }
 
-  void openRing(Ring next, unsigned initial, const Frame& f, Screen& screen) {
-    ring=next;
-    view=View::Dial;
+  void openGrid(Page next, const Frame& f, Screen& screen) {
+    page=next;
+    view=View::Tiles;
+    sheet=page==Page::Apps && count>9 ? active/8 : 0;
     screen.panelOn=true;
-    selected=TiltRing::point(f,initial,size());
     pending=false;
     ignoreUntilUp=f.held;
     lastAction=f.nowMs;
+    aim.follow(f,true);
     paint(f,screen);
   }
 
   void point(const Frame& f, Screen& screen) {
-    const unsigned was=selected;
     const bool locked=pending;
-    // Latch the visible selection on press. The second tap goes back without
-    // ever starting an app, enabling the radio or showing the password.
+    // Keep the visible target from button down through the double-tap window.
     if (f.redraw || f.longPress) pending=false;
     else if (f.pressed || f.tapReleased) pending=true;
-    if (!pending && !f.held) selected=TiltRing::point(f,selected,size());
-    if (was!=selected) lastAction=f.nowMs;
-    if (was!=selected || locked!=pending || f.redraw || f.nowMs-lastPaint>=500)
-      paint(f,screen);
+    const bool changed=!pending && !f.held && aim.follow(f);
+    if (changed) {
+      const int dx=aim.x-lastX, dy=aim.y-lastY;
+      if (dx*dx+dy*dy>16) {
+        lastX=aim.x; lastY=aim.y;
+        lastAction=f.nowMs;
+      }
+    }
+    if (changed || locked!=pending || f.redraw || f.nowMs-lastPaint>=500) paint(f,screen);
   }
 
-  void select(const Frame& f, Screen& screen) {
-    switch (ring) {
-      case Ring::Home:
-        if (!selected) return openRing(Ring::Apps,active,f,screen);
-        if (scores && selected==1) return openRing(Ring::Best,0,f,screen);
-        return openRing(selected==homeCount()-2 ? Ring::Wifi : Ring::Settings,0,f,screen);
-      case Ring::Apps: return;  // Handled by resume() in update.
-      case Ring::Best:
-        if (selected==2) return openRing(Ring::Boards,0,f,screen);
+  void selectWifi(const Frame& f, Screen& screen) {
+    if (!services) return;
+    const auto state=status().wifi;
+    const bool host=state==Wifi::Ready;
+    const bool client=state==Wifi::Connecting || state==Wifi::Connected;
+    if (selected==3) {
+      if (state!=Wifi::Off) services->setWifi(false);
+    } else if (state!=Wifi::StopError) {
+      if (selected==0 && !client) {
+        if (!host) services->setWifi(true);
+        if (status().wifi==Wifi::Ready) view=View::QR;
+      } else if (selected==2 && host) view=View::Credentials;
+      else if (!host && (selected==1 || (selected==2 && client))) {
+        view=View::Join;
+        join.begin(client);
+      }
+    }
+    paint(f,screen);
+  }
+
+  void select(Frame& f, Screen& screen) {
+    if (view==View::Sound) {
+      if (services) {
+        const unsigned option=menu::Grid{6,0}.pick(aim);
+        const auto info=status();
+        if (option<4) services->setVolume(option);
+        else if (option==4) services->setMusic(!info.music);
+        else {
+          if (info.volumeUnsaved) services->setMusic(info.music);
+          services->setVolume(info.volume);
+        }
+      }
+      return paint(f,screen);
+    }
+    if (view==View::Join) {
+      if (join.select(*services,aim)) return openGrid(Page::Wifi,f,screen);
+      return paint(f,screen);
+    }
+    const auto grid=layout();
+    selected=grid.index(grid.pick(aim));
+    switch (page) {
+      case Page::Home:
+        if (!selected) return openGrid(Page::Apps,f,screen);
+        if (scores && selected==1) return openGrid(Page::Best,f,screen);
+        if (selected==grid.count-1) view=View::Sound;
+        else return openGrid(selected==grid.count-3 ? Page::Wifi : Page::Settings,f,screen);
+        break;
+      case Page::Apps:
+        sheet=(sheet+1)%grid.pages(); // More. Real apps are handled by update().
+        break;
+      case Page::Best:
+        if (selected==2) return openGrid(Page::Boards,f,screen);
         [[fallthrough]];
-      case Ring::Boards:
-        scores->browse(ring==Ring::Boards ? selected+Scores::firstMaze :
+      case Page::Boards:
+        scores->browse(page==Page::Boards ? selected+Scores::firstMaze :
                        selected==3 ? Scores::racingPage : selected);
         view=View::Browse;
         return scores->draw(screen);
-      case Ring::Settings:
+      case Page::Settings:
         view=selected==menu::soundPage ? View::Sound : View::Test;
         break;
-      case Ring::Wifi:
-        if (services) {
-          const Wifi state=status().wifi;
-          if (!selected) {
-            if (state==Wifi::Off || state==Wifi::Error) services->setWifi(true);
-            if (status().wifi==Wifi::Ready) view=View::QR;
-          } else if (selected==1 && state==Wifi::Ready) {
-            view=View::Credentials;
-          } else if (selected==2 && (state==Wifi::Ready || state==Wifi::StopError)) {
-            services->setWifi(false);
-          }
-        }
-        break;
+      case Page::Wifi: return selectWifi(f,screen);
     }
     paint(f,screen);
   }
 
   void detail(const Frame& f, Screen& screen) {
-    if (view==View::Sound && (f.singleTap || f.longPress)) {
-      if (!services) return;
-      const auto info=status();
-      if (f.singleTap) services->setVolume((info.volume+1)%4);
-      else if (info.volume || info.soundFault || info.volumeUnsaved)
-        services->setVolume(info.volume); // Hear the current level or retry it.
-      return paint(f,screen);
-    }
     if (view==View::Credentials && f.longPress) {
       services->setWifi(false);
-      return openRing(Ring::Wifi,2,f,screen);
+      return openGrid(Page::Wifi,f,screen);
     }
     if (f.singleTap) {
       if (view==View::Test) selected=(selected+1)%menu::probeCount;
-      else {
-        view=view==View::QR ? View::Credentials : View::QR;
-        selected=view==View::QR ? 0 : 1;
-      }
+      else view=view==View::QR ? View::Credentials : View::QR;
     } else if (!f.redraw) {
       const uint32_t interval=view==View::Test && selected<=menu::gyroProbe ? 50 : 500;
       if (f.nowMs-lastPaint<interval) return;
@@ -250,14 +281,15 @@ class Launcher final : public keychain::Game {
     lastPaint=f.nowMs;
     const auto info=status();
     if ((view==View::QR || view==View::Credentials) && info.wifi!=Wifi::Ready)
-      view=View::Dial;
+      view=View::Tiles;
     screen.clear();
     if (view==View::QR) return services->drawQR(screen);
-    if (view==View::Dial)
-      return menu::dial(screen,ring,selected,info,apps,count,scores!=nullptr,services!=nullptr,pending);
+    if (view==View::Tiles)
+      return menu::tiles(screen,page,layout(),aim,info,apps,scores!=nullptr,services!=nullptr,pending);
+    if (view==View::Join) return join.draw(screen,aim,pending,info);
+    if (view==View::Sound) return menu::soundPanel(screen,info,services!=nullptr,aim,pending);
     menu::header(screen,info);
     if (view==View::Test) menu::diagnostics(screen,selected,f,info);
-    else if (view==View::Sound) menu::soundPanel(screen,info,services!=nullptr);
     else menu::credentials(screen,info);
   }
 };

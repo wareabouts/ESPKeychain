@@ -59,8 +59,33 @@ int main() {
   assert(!*pass && !*hotspot::ssid() && !*hotspot::ip());
   assert(hotspot::stop());
 
+  // Validate the station before powering the radio. These strings are
+  // synthetic and never passed to networking APIs in the host tests.
+  const char* network = "12345678901234567890123456789012";
+  const char* key = "123456789012345678901234567890123456789012345678901234567890123";
+  assert(hotspot::join("",key));
+  assert(hotspot::join("123456789012345678901234567890123",key));
+  assert(hotspot::join(network,""));
+  assert(hotspot::join(network,"1234567"));
+  assert(hotspot::join(network,"01234567\n"));
+  assert(hotspot::join(network,"1234567890123456789012345678901234567890123456789012345678901234"));
+  assert(!hotspot::active() && !*hotspot::ssid());
+  assert(!hotspot::join(network,key));
+  const char* selected=hotspot::ssid();
+  assert(!strcmp(selected,network) && !*hotspot::password());
+  assert(!hotspot::start() && hotspot::active() && !*hotspot::ip());
+  assert(hotspot::link()==hotspot::Link::Online && *hotspot::ip());
+  hotspot::draw(screen); // An existing station link must never become a QR.
+  assert(!lit(screen,8,2));
+  assert(hotspot::stop() && !*selected && !*hotspot::ip());
+  assert(hotspot::link()==hotspot::Link::Failed);
+  assert(!hotspot::join(" Guest 2.4 GHz! ","Aa #$;!0"));
+  assert(!strcmp(hotspot::ssid()," Guest 2.4 GHz! ") && !*hotspot::password());
+  assert(hotspot::stop());
+
   for (int i=0; i<64; ++i) {
     assert(hotspot::start() && hotspot::active());
+    assert(hotspot::join(network,key) && hotspot::link()==hotspot::Link::Failed);
     assert(std::strlen(hotspot::ssid())==8);
     assert(!std::strncmp(hotspot::ssid(),"KEY-",4));
     assert(std::strlen(pass)==16 && std::strcmp(previous,pass));

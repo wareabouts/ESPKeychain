@@ -60,9 +60,9 @@ void testSketch() {
     assert(Serial.log.find(name) != std::string::npos);
   };
   auto pick=[&](int i,int n) {
-    const double angle=6.283185307179586*i/n;
-    Wire.tilt(.6f*std::sin(angle),-.6f*std::cos(angle));
-    for (int j=0;j<40;++j) loop();
+    const auto cell=menu::Grid{unsigned(n),0}.rect(i);
+    Wire.tilt((cell.x+cell.w/2-64)/125.f,(cell.y+cell.h/2-64)/125.f);
+    for (int j=0;j<125;++j) loop();
     tap();
     for (int j=0;j<390;++j) loop();
   };
@@ -72,12 +72,12 @@ void testSketch() {
   for (const auto title : titles) {
     hold();
     status("Menu");
-    pick(0,4);
+    pick(0,5);
     status("Apps");
     pick(++index,1 + sizeof titles / sizeof titles[0]);
     status(title);
   }
-  // From the upper-left Racing icon, sweep straight to the right and keep
+  // With Racing open, sweep straight to the right and keep
   // leaning. Inspect the highlighted card in the simulated SH1107 RAM.
   auto courseCard=[](int selected) {
     for(int i=0;i<3;++i) {
@@ -86,6 +86,8 @@ void testSketch() {
     }
   };
   courseCard(0);
+  Wire.tilt(0,0); // Release the rightward tilt used to enter Racing.
+  for(int i=0;i<20;++i)loop();
   Wire.tilt(.29f,.75f);
   for(int i=0;i<140;++i)loop();
   courseCard(1);
@@ -102,7 +104,7 @@ void testSketch() {
   for(int i=0;i<50;++i)loop();
   courseCard(0);
   hold();
-  pick(1,4);
+  pick(1,5);
   status("Best");
   pick(3,4); // Racing times
   status("Scores");
@@ -110,11 +112,11 @@ void testSketch() {
   status("Best");
   tap(); tap();
   status("Menu");
-  pick(2,4);
+  pick(2,5);
   status("Wi-Fi");
   tap(); tap();
   status("Menu");
-  pick(3,4);
+  pick(3,5);
   status("Settings");
   assert(!Wire.gyroOn && !Wire.gyroReads);
   pick(1,menu::settingsCount); // Accelerometer
@@ -127,8 +129,8 @@ void testSketch() {
   assert(!Wire.gyroOn);
   pick(menu::soundPage,menu::settingsCount);
   assert(!pwm.attached);
-  tap();
-  for (int i=0;i<285;++i) loop();
+  status("Sound");
+  pick(1,6);
   assert(pwm.attached && pwm.duty && fakeNvs::flash["volume"][0]==1);
   board.slide(slideOff);
   for (int i = 0; i < 41; ++i) loop();
@@ -487,16 +489,16 @@ void testLauncher() {
   const int sandFrames = sand.frames;
   auto choose = [](float x,float y) {
     Wire.tilt(x,y);
-    ticks(30);
+    ticks(120);
     tapButton();
     ticks(321);
   };
-  choose(0,-.6f);
+  choose(-.36f,-.3f);
   assert(!strcmp(games.name(), "Apps"));
-  Wire.tilt(0,.6f);
-  ticks(30);
+  Wire.tilt(.4f,0);
+  ticks(120);
   tapButton();
-  Wire.tilt(0,-.6f); // Changing tilt after the press cannot change the choice.
+  Wire.tilt(-.36f,-.3f); // Changing tilt after the press cannot change the choice.
   ticks(320);
   assert(!maze.starts && !strcmp(games.name(),"Apps"));
   ticks();
@@ -509,7 +511,7 @@ void testLauncher() {
 
   // Back climbs one level. Neither half of the double tap reaches the game.
   const uint32_t mazeTime = openMenu(maze);
-  choose(0,-.6f);
+  choose(-.36f,-.3f);
   assert(!strcmp(games.name(),"Apps"));
   tapButton();
   tapButton();
@@ -524,8 +526,8 @@ void testLauncher() {
 
   // Returning resumes the exact clock and consumes all menu input.
   openMenu(maze);
-  choose(0,-.6f);
-  choose(0,-.6f);
+  choose(-.36f,-.3f);
+  choose(-.36f,-.3f);
   assert(!strcmp(games.name(), "SAND"));
   checkResume(sand, sandTime);
   assert(!sand.singles && sand.doubles == 1 && !sand.holds && Wire.panelOn);
@@ -559,8 +561,8 @@ void testMenuTimeoutAndRetry() {
   button(LOW);
   ticks(700);
   button(HIGH);
-  Wire.tilt(0,-.6f);
-  ticks(20);
+  Wire.tilt(-.36f,-.3f);
+  ticks(120);
   tapButton();
   ticks(321);
   uint8_t selected[sizeof Wire.ram];

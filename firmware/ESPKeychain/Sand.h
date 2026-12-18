@@ -14,6 +14,7 @@ class Sand final : public keychain::Game {
   uint16_t nextGrain[count];
   uint32_t seed = 0x6952a731;
   int debt = 0, carry = 0;
+  int quietMs = 0;
   bool repaint = true;
 
   uint32_t nextRandom() {
@@ -43,7 +44,7 @@ class Sand final : public keychain::Game {
                      int16_t(dx + int(nextRandom() % 81) - 40),
                      int16_t(dy + int(nextRandom() % 81) - 40)};
     }
-    debt = carry = 0;
+    debt = carry = quietMs = 0;
     repaint = true;
   }
 
@@ -194,7 +195,8 @@ class Sand final : public keychain::Game {
     return true;
   }
 
-  void simulate(int ax, int ay) {
+  int simulate(int ax, int ay) {
+    int moved = 0;
     const unsigned start = nextRandom() % count;
     const Step step{ax, ay, ax ? 63 : 54, ay ? 63 : 54};
     const int mx = ax < 0 ? -ax : ax, my = ay < 0 ? -ay : ay;
@@ -202,8 +204,8 @@ class Sand final : public keychain::Game {
     if (major < 9) {
       carry = 0;
       for (unsigned i = 0; i < count; ++i)
-        repaint |= move(grains[(start+i) % count], step);
-      return;
+        moved += move(grains[(start+i) % count], step);
+      return moved;
     }
 
     // Approximate the tilt angle by mixing diagonal and axial steps.
@@ -225,7 +227,8 @@ class Sand final : public keychain::Game {
     }
     for (int i = 0; i < side*2; ++i)
       for (int n = head[i]; n; n = nextGrain[n-1])
-        repaint |= fall(grains[n-1], step, dx, dy, mx > my);
+        moved += fall(grains[n-1], step, dx, dy, mx > my);
+    return moved;
   }
 
  public:
@@ -242,7 +245,14 @@ class Sand final : public keychain::Game {
     debt += f.deltaMs < 96 ? int(f.deltaMs) : 96;
     while (debt >= stepMs) {
       debt -= stepMs;
-      simulate(ax, ay);
+      const int moved = simulate(ax, ay);
+      repaint |= moved != 0;
+      // One cascade when a settled pile starts moving in bulk. The
+      // display-off whine test must not produce any motion sounds.
+      if (moved >= count/4) {
+        if (quietMs >= 160 && screen.panelOn) f.play(keychain::Cue::Pour);
+        quietMs = 0;
+      } else if (moved < count/16 && quietMs < 160) quietMs += stepMs;
     }
     if (!repaint) return;
     screen.clear();

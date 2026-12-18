@@ -2,7 +2,7 @@
 #include "Keychain.h"
 #include <math.h>
 
-// Menu and initials use the same clockwise sectors. Zero points up on the glass.
+// Initials use clockwise sectors. Zero points up on the glass.
 // Keep the current item when flat and across a small overlap at each boundary.
 struct TiltRing {
   static constexpr float turn = 6.28318530718f;

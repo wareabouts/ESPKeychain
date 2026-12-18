@@ -6,7 +6,9 @@
 
 ## Start with Ink
 
-Ink is already installed. Hold D8 for 0.7 seconds and release. Tilt up and tap **Apps**, then tilt toward the lower right and tap **Ink**. Each ring highlights the direction of gravity. Lay the console flat to hold your choice. Double-tap to go back one level. Draw a line, lift the pen with a tap and move across the page. Tap again to draw. A double-tap erases the page. Switch away and back to check that your drawing survived.
+Ink is already installed. Hold D8 for 0.7 seconds and release. Tilt to aim the crosshairs at **Apps** in the upper left and tap. Then tap **Ink** in the upper right. Tilt sets the position of the sight, just as in Hunter. Flat centers it. Pressing D8 locks the highlighted tile until the single tap resolves or a double-tap takes you back.
+
+Draw a line, lift the pen with a tap and move across the page. Tap again to draw. A double-tap erases the page. Switch away and back to check that your drawing survived.
 
 An app is one instance of a C++ class derived from `keychain::Game`. It lives in RAM alongside the other apps. You build the entire sketch and upload it over USB. First [match PowerConfig.h to the switch](battery.md#match-the-sketch-to-the-switch). The launcher pauses inactive apps, remembers their clocks and reserves a long hold for navigation.
 
@@ -20,14 +22,14 @@ An app is one instance of a C++ class derived from `keychain::Game`. It lives in
    Sight sight;
    ```
 
-3. Add one line at the end of the existing `apps[]` array, after Racing. The action label is a hint for a single tap. The first entry is the boot app. Use uppercase titles of up to 11 characters and hints of up to 12.
+3. Add one line at the end of the existing `apps[]` array, after Racing. The first entry is the boot app. Keep titles uppercase and aim for six characters to fit a three-column tile. The third field describes the tap action. Without a fourth field for an icon, the tile shows the title’s first letter.
 
    ```cpp
    {sight, "SIGHT", "SIZE"},
    ```
 
 4. Use Arduino IDE with **esp32 by Espressif Systems 3.3.12**, **XIAO_ESP32C6**, **USB CDC On Boot enabled** and default partitions. Slide ON and upload over USB-C. If USB disappears, use the [recovery steps](hardware.md#usb-uploads-with-the-case-closed).
-5. Open Apps, tilt toward the new Sight icon near 10 o’clock and tap to launch. The ring spaces the registered apps evenly, starting at the top and moving clockwise. For a second project, duplicate `Ink.h` with a different file, class, instance and title.
+5. Open Apps and tap **Sight** at the bottom right. The launcher fills each row left to right in registration order. Eight apps make rows of three, three and two. Nine fit a 3 × 3 grid. With ten or more, tap **More** to cycle through pages of up to eight apps. For a second project, duplicate `Ink.h` with a different file, class, instance and title.
 
 ## The smallest useful loop
 
@@ -82,15 +84,17 @@ A **700 ms hold** always opens the launcher. Do not bind it as an app action. A 
 
 ## Game sounds
 
-Call `f.play(keychain::Cue::Bounce);` once when the ball hits the wall. A new sound replaces the previous one on the single channel, so trigger on the start of contact and avoid repeating it on every frame. See [Jelly](../firmware/ESPKeychain/Jelly.h) and the [list of cues](../firmware/ESPKeychain/Keychain.h).
+Call `f.play(keychain::Cue::Squish);` when the ball hits a wall. A new effect replaces the previous one on the single channel, so trigger once on impact. [Jelly](../firmware/ESPKeychain/Jelly.h) groups hits along its rim into one sound. [Labyrinth](../firmware/ESPKeychain/Labyrinth.h) counts distance traveled to time each rolling tick. See the [list of cues](../firmware/ESPKeychain/Keychain.h).
 
-The runtime handles timing, the D7 [piezo](hardware.md#optional-piezo), mute and sleep. Keep updating the game while notes play. The default is OFF. Use Settings → Sound to enable it. Previews and benchmarks run silently.
+The runtime handles timing, the D7 [piezo](hardware.md#optional-piezo), mute and sleep. Keep updating the game while notes play. To add music, follow the `soundtrack()` override in [Hunter](../firmware/ESPKeychain/Hunter.h) or [Orbit](../firmware/ESPKeychain/Orbit.h). Return `keychain::Song::Silent` outside play. Effects take priority over the melody.
+
+Volume starts at OFF. Tap the strip at the bottom of the main menu or open **Settings → Sound**. Pick **Low**, **Med** or **High** and tap **Test**. **Music** toggles the soundtrack separately and defaults to on. Both choices persist. Previews and benchmarks run silently.
 
 ## Saving records
 
 [Hunter](../firmware/ESPKeychain/Hunter.h) and [Orbit](../firmware/ESPKeychain/Orbit.h) call `reportScore(points)` once at the end of a run. [Labyrinth](../firmware/ESPKeychain/Labyrinth.h) calls `reportScore(milliseconds, zeroBasedBoard)` after reaching a flag. [Racing](../firmware/ESPKeychain/Racing.h) calls `reportScore(milliseconds, zeroBasedCourse)` after three laps. Each course keeps five times in ascending order. The earlier assisted times stay under the read-only Classic table. A zero value skips the entry. Keep drawing the result screen until the player chooses to continue. The launcher pauses the game, handles the three-letter wheel for qualifying results, and sends a redraw on return.
 
-The fifth app registration field selects a `Scores::Table`. Its default, `None`, leaves records disabled. To give a new game a separate table, extend [Scores.h](../firmware/ESPKeychain/Scores.h) with a distinct table identifier, page, ranking rule and versioned storage key. Update the Best ring labels and counts in [MenuArt.h](../firmware/ESPKeychain/MenuArt.h) and the page mapping in [Launcher.h](../firmware/ESPKeychain/Launcher.h). Reusing another game's key would mix their leaderboards. Simulate the flow and a failed write with [the score tests](../tests/scores.cpp).
+The fifth app registration field selects a `Scores::Table`. Its default, `None`, leaves records disabled. To give a new game a separate table, extend [Scores.h](../firmware/ESPKeychain/Scores.h) with a distinct table identifier, page, ranking rule and versioned storage key. Update the Best tile labels and counts in [MenuArt.h](../firmware/ESPKeychain/MenuArt.h) and the page mapping in [Launcher.h](../firmware/ESPKeychain/Launcher.h). Reusing another game's key would mix their leaderboards. Simulate the flow and a failed write with [the score tests](../tests/scores.cpp).
 
 ## Drawing without stutter
 
@@ -98,8 +102,9 @@ The origin is top left, with coordinates 0–127. `s.clear()` and `s.plot(x,y)` 
 
 - **Spend the bus on motion.** The display driver compares the finished picture to its last copy. Clearing and redrawing the same walls in RAM is fine. Leave the screen untouched on idle frames. Updating four full-width eight-row strips took 12.87 ms on this board. At 60 updates/s that leaves about 3.8 ms for everything else.
 - **Use elapsed time.** Tilt refreshes roughly every 8 ms while the bus is free. Loop cadence varies. Ink accumulates 8 ms steps and caps catch-up at 64 ms. A slow frame should never teleport a ball through a wall.
-- **Share the hardware.** Avoid delays, blocking loops, direct Wire calls, raw button polling and separate sleep logic. Reserve USB input for `?` status and the opt-in benchmark. Wi-Fi is user-controlled. A future network app should check `hotspot::active()`, handle a disappearing peer and avoid blocking while it waits.
-- **Check the build size.** The Apps meter shows 83% of the 1,310,720-byte slot with the switched battery meter and 82% with the original wiring. Settings → Storage shows the free space in KiB and counts NVS entries separately. Recheck your own build after adding assets. Use small bitmaps, keep large arrays off the call stack and check free heap in Settings → System with and without Wi-Fi.
+- **Share the hardware.** Avoid delays, blocking loops, direct Wire calls, raw button polling and separate sleep logic. Reserve USB input for `?` status and the opt-in benchmark.
+- **Handle a lost link.** Players choose [Host or Join](../README.md#connections). The [console](../firmware/ESPKeychain/Console.h) reports `MenuServices::Wifi::Ready` for a hotspot and `Connected` after joining a router and receiving an IP address. Pass your app a status provider if it needs to distinguish the two. Check for a lost peer, keep frames moving and offer a return to Wi-Fi if the connection drops.
+- **Check the build size.** The Apps meter shows 84% of the 1,310,720-byte slot with the switched battery meter and 83% with the original wiring. Settings → Space shows the free space in KiB and counts NVS entries separately. Recheck your own build after adding assets. Use small bitmaps, keep large arrays off the call stack and check free heap in Settings → System with and without Wi-Fi.
 
 [Labyrinth](../firmware/ESPKeychain/Labyrinth.h) demonstrates a cached maze and collision tests. [Sand](../firmware/ESPKeychain/Sand.h) shows a dense simulation. Try the [frame calculator](https://wareabouts.github.io/ESPKeychain/firmware/Benchmarks.html) to see how page count changes the budget.
 
@@ -119,4 +124,4 @@ The [car](../firmware/ESPKeychain/RaceCar.h) and [scenery](../firmware/ESPKeycha
 
 Run `python3 -B tests/run.py` from the project root with Python 3 and a C++17 compiler. It exercises controls, timing, game rules, the radio lifecycle with simulated hardware and Ink. Add your own checks beside [tests/ink.cpp](../tests/ink.cpp). Run `python3 -B tests/run.py --preview` for the bundled animations and `python3 -B design/build.py` to refresh the sketch ZIP and offline wiring study.
 
-On the device, try a long hold mid-action, switch away and back, then check OFF, wake and another USB upload. If your game appears blank after returning, handle `f.redraw`. If the menu opens late, look for a long step in `update()`. If an object drifts while flat, inspect Settings → Live tilt before widening the dead zone.
+On the device, try a long hold mid-action, switch away and back, then check OFF, wake and another USB upload. If your game appears blank after returning, handle `f.redraw`. If the menu opens late, look for a long step in `update()`. If an object drifts while flat, inspect Settings → Tilt before widening the dead zone.

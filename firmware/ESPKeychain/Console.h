@@ -10,9 +10,40 @@
 // The menu asks for a snapshot. Only an explicit user action starts a radio.
 class Console final : public MenuServices {
   static constexpr uint32_t idleMs = 10u * 60u * 1000u;
-  uint32_t lastClient = 0, lastCheck = 0;
+  static constexpr uint32_t joinMs = 20000;
+  uint32_t lastClient = 0, lastCheck = 0, joinStarted = 0;
   unsigned joined = 0;
   Wifi wifi = Wifi::Off;
+  const char* joinHint = "";
+
+  bool canStart() const {
+    return keychain::powered() && !meter.paused &&
+           (wifi==Wifi::Off || wifi==Wifi::Error || wifi==Wifi::JoinError);
+  }
+
+  void joinError(const char* hint) {
+    joinHint = hint;
+    wifi = hotspot::stop() ? Wifi::JoinError : Wifi::StopError;
+  }
+
+  void pollStation(uint32_t now) {
+    using Link = hotspot::Link;
+    const auto link = hotspot::link();
+    if (link == Link::Online) {
+      wifi = Wifi::Connected;
+      return;
+    }
+    if (wifi == Wifi::Connected) return joinError("LOST LINK / RETRY");
+    switch (link) {
+      case Link::NoNetwork: return joinError("CHECK NAME / 2.4 GHZ");
+      case Link::BadKey: return joinError("CHECK PASSWORD");
+      case Link::Security: return joinError("USE WPA2/3 PERSONAL");
+      case Link::Failed: return joinError("JOIN FAILED / RETRY");
+      default: break;
+    }
+    if (now - joinStarted >= joinMs)
+      joinError(link==Link::WaitingIP ? "NO IP / RETRY" : "JOIN TIMEOUT / RETRY");
+  }
   // Verifying the sketch walks the entire running image. Do that once,
   // never in a game's frame loop. Saved scores can change between visits.
   mutable unsigned imageBytes = 0, capacity = 0, used = 0, total = 0;
@@ -77,15 +108,15 @@ class Console final : public MenuServices {
  public:
   Battery& battery() { return meter; }
   void setVolume(unsigned level) override { keychain::speaker.setVolume(level); }
+  void setMusic(bool enabled) override { keychain::speaker.setMusic(enabled); }
 
   void setWifi(bool on) override {
     if (!on) {
       joined = 0;
-      const bool stopped = hotspot::stop();
-      wifi = stopped ? Wifi::Off : (hotspot::active() ? Wifi::StopError : Wifi::Error);
+      wifi = hotspot::stop() ? Wifi::Off : Wifi::StopError;
       return;
     }
-    if (!keychain::powered() || meter.paused || wifi == Wifi::Ready || wifi == Wifi::StopError) return;
+    if (!canStart()) return;
 #if KEYCHAIN_BATTERY_DIVIDER
     pinMode(A0, INPUT);  // Release ADC ownership before using the entropy source.
 #endif
@@ -98,6 +129,13 @@ class Console final : public MenuServices {
     joined = 0;
   }
 
+  void joinWifi(const char* ssid, const char* password) override {
+    if (!canStart()) return;
+    if (const char* error = hotspot::join(ssid, password)) return joinError(error);
+    joinStarted = lastCheck = millis();
+    wifi = Wifi::Connecting;
+  }
+
   // Called during games and recovery, even when the menu is closed.
   void poll() {
     readBattery();
@@ -108,11 +146,13 @@ class Console final : public MenuServices {
       }
       return;
     }
-    if (wifi != Wifi::Ready) return;
+    const bool station = wifi==Wifi::Connecting || wifi==Wifi::Connected;
+    if (wifi != Wifi::Ready && !station) return;
     if (!keychain::powered() || meter.paused) return setWifi(false);
     const uint32_t now = millis();
-    if (now - lastCheck < 1000) return;
+    if (now - lastCheck < (wifi==Wifi::Connecting ? 250u : 1000u)) return;
     lastCheck = now;
+    if (station) return pollStation(now);
     if (!hotspot::active()) {
       hotspot::stop();
       joined = 0;
@@ -128,6 +168,7 @@ class Console final : public MenuServices {
     Status s;
     storage(s);
     s.volume = keychain::speaker.volume();
+    s.music = keychain::speaker.musicEnabled();
     s.soundFault = keychain::speaker.failed();
     s.volumeUnsaved = keychain::speaker.saveFailed();
     s.wifi = wifi;
@@ -136,7 +177,10 @@ class Console final : public MenuServices {
       s.ssid = hotspot::ssid();
       s.ip = hotspot::ip();
       s.password = hotspot::password();
-    }
+    } else if (wifi == Wifi::Connecting || wifi == Wifi::Connected) {
+      s.ssid = hotspot::ssid();
+      if (wifi == Wifi::Connected) s.ip = hotspot::ip();
+    } else if (wifi == Wifi::JoinError) s.wifiHint = joinHint;
     s.uptimeSec = millis()/1000;
     s.cpuMHz = getCpuFrequencyMhz();
     s.freeKiB = ESP.getFreeHeap()/1024;

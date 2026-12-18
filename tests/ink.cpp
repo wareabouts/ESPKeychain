@@ -52,14 +52,16 @@ int main(int argc, char**) {
   Launcher launcher(apps);
   launcher.begin();
   f = {};
+  f.gravityX=f.gravityY=-.3f;
   f.longPress = true;
   launcher.update(f,screen);
   f = {};
   launcher.update(f,screen);
   f.singleTap = true;
-  launcher.update(f,screen);  // Flat defaults to Apps.
+  launcher.update(f,screen);  // Upper-left tile opens Apps.
   f.singleTap = false;
-  f.gravityX=-.6f;
+  f.deltaMs=150;
+  f.gravityX=-.16f;
   f.gravityY=.35f;
   launcher.update(f,screen);
   f.singleTap=true;

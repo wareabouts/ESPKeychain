@@ -6,9 +6,11 @@ struct Battery;
 namespace keychain {
 
 constexpr uint32_t holdMs = 700;
+enum class Song : uint8_t { Silent, Gallery, Starfield };
 // Games request short effects. The runtime owns the timer and sound pin.
 enum class Cue : uint8_t {
-  Tick, Go, Bump, Skid, Finish, Fall, Shoot, Hit, Scatter, Bounce, PenUp, PenDown
+  Tick, Go, Bump, Skid, Finish, Fall, Shoot, Hit, Scatter, Bounce, PenUp, PenDown,
+  Pour, Squish, Clack, Roll
 };
 struct Frame {
   uint32_t nowMs, deltaMs;
@@ -51,6 +53,7 @@ struct Game {
   virtual void update(const Frame& frame, Screen& screen) = 0;
   virtual bool needsModules() const { return true; }
   virtual bool needsGyro() const { return false; }
+  virtual Song soundtrack() const { return Song::Silent; }
   virtual bool allowBatteryBadge() const { return true; }
   virtual const char* name() const { return ""; }
   virtual ~Game() = default;

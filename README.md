@@ -18,9 +18,9 @@ A pocket-sized game platform built around a Seeed Studio XIAO ESP32-C6. Tilt it 
 
 ## Play
 
-Slide ON to start Sand. **Hold the button for 0.7 seconds**, then release. **Tilt toward an icon and tap to select.** The four directions are Apps ↑, Best →, Wi-Fi ↓ and Settings ←. Tilt again on the next ring to pick any game, record table, Wi-Fi action or diagnostic. Lay it flat to keep the last selection. Double-tap to step back one level. From the first ring, double-tap resumes your game.
+Slide ON to start Sand. **Hold the button for 0.7 seconds**, then release. **Tilt to aim the crosshairs and tap a tile.** As in Hunter, the farther you tilt, the farther the sight moves. Lay the keychain flat to center it. A press locks the highlighted tile or key. Give each tap 320 ms to register, or double-tap to go back.
 
-To reach Racing from Sand, hold and release, tilt up and tap Apps, then tilt toward the upper left and tap Racing. A press locks the highlighted icon while the console waits 320 ms for a possible second tap.
+On the main menu, **Apps** and **Best** are on top, **Wi-Fi** and **Settings** below, with sound controls across the bottom. To race, tap **Apps** in the upper left, then **Racing** in the lower right. The other tiles are Sand, Maze and Ink across the top, Jelly and Hunter in the middle, and Orbit beside Racing.
 
 | Screen | Tap | Double-tap |
 |---|---|---|
@@ -31,10 +31,10 @@ To reach Racing from Sand, hold and release, tilt up and tap Apps, then tilt tow
 | Hunter | Start, fire at the crosshairs or retry | Two shots during play |
 | Orbit | Start, fire, enter the next wave or retry | Two shots during play |
 | Racing | Start, pause, resume, tow when prompted or retry | Return to course selection |
-| Menu rings | Select the highlighted icon | Go up one level or resume from the main ring |
-| Scoreboard | Next table in the group | Back to the selection ring |
+| Menu tiles | Select the highlighted tile | Go up one level or resume play from the main menu |
+| Scoreboard | Next table in the group | Back to the game or board choices |
 | Diagnostic | Next instrument | Back to Settings |
-| Sound | Change volume and hear a sample when enabled | Back to Settings |
+| Sound | Choose volume, toggle music or test the piezo | Back to the previous menu |
 
 All seven apps keep their place while you switch apps. Slide OFF puts the XIAO to sleep and disconnects the battery divider, screen and sensor. Wake or reset starts fresh. USB charging stays available.
 
@@ -52,9 +52,9 @@ If you get stuck, wait for **TAP TO TOW** and tap once. You'll restart upright a
 
 ### Leave your initials
 
-| Racing | Enter a record | Explore the rings |
+| Racing | Enter a record | Aim at a tile |
 |:---:|:---:|:---:|
-| ![Driving with a live minimap and gas and brake bars](firmware/Racing-preview.png) | ![Arrow pointing at letters on a tilt wheel](firmware/Scores-preview.png) | ![Tilt rings for apps, records, Wi-Fi and diagnostics](firmware/Games.png) |
+| ![Driving with a live minimap and gas and brake bars](firmware/Racing-preview.png) | ![Arrow pointing at letters on a tilt wheel](firmware/Scores-preview.png) | ![Crosshairs selecting apps, records, Wi-Fi and diagnostics](firmware/Games.png) |
 
 **Tilt toward a letter and tap.** The arrow holds its position when you lay the screen flat. Pause briefly between letters. Double-tap to undo, or double-tap with no letters to return to Apps. The third confirmed letter saves the record. Tap to return to the game.
 
@@ -64,13 +64,27 @@ If you get stuck, wait for **TAP TO TOW** and tap once. You'll restart upright a
 
 The **top right** of each menu estimates battery charge in 5% steps. **Settings → Power** shows millivolts. A brief low-battery icon warns you during play. If the game pauses with a charge prompt, **slide OFF and charge**. The display and meter lose power in OFF, so use the red charging LED. [How the meter and warnings work](docs/battery.md#reading-the-meter)
 
-The **top left** of Apps shows the percentage of the firmware slot in use. **Settings → Storage** gives the used, total and free space in KiB. The separate NVS count tracks entries shared by scores, settings and system data. **Settings → System** shows working memory.
+The **top left** of Apps shows the percentage of the firmware slot in use. **Settings → Space** gives the used, total and free space in KiB. The separate NVS count tracks entries shared by scores, settings and system data. **Settings → System** shows working memory.
 
-**Settings → Sound** starts at OFF. Tap to cycle through LOW, MED, HIGH and OFF. Hold to replay the two-note sample at the selected level. The console remembers the setting. All seven apps have effects, including the starting lights, skids and collisions in Racing. [Trace the optional piezo in 3D](https://wareabouts.github.io/ESPKeychain/Wiring.html#sound).
+Tap the **volume and music strip** on the main menu or open **Settings → Sound**. Choose **OFF**, **LOW**, **MED** or **HIGH** and tap **Test** to hear the current level. Volume starts muted. Music starts enabled and plays once you raise the volume. Tap **Music** for effects only. Both settings survive a restart.
+
+All seven apps have effects. Try flipping a settled pile in Sand, listening to the marble speed up in Labyrinth or squashing Jelly into a wall. Hunter and Orbit play original chiptunes during a round. Shots and hits take priority over the melody. [Trace the optional piezo in 3D](https://wareabouts.github.io/ESPKeychain/Wiring.html#sound).
 
 ### Connections
 
-**Local Wi-Fi** starts only when you select **Wi-Fi → Join**. Scan the code to join from one phone, or tap to see the network, password and IP. Choose **Wi-Fi → Stop** or hold on the details screen to stop. The access point shuts down on sleep or after ten minutes without a client. It provides a local network for future games, with no internet, game server or firmware upload service. Bluetooth LE and Matter are unused.
+From **Wi-Fi**, pick **Host** to make a local network or **Join** to connect the keychain to a router. **Details** shows the active connection. Choose **Stop** before switching modes. Slide OFF and the low-battery pause both shut down Wi-Fi.
+
+**Host** displays a QR code for one phone. Tap to see the temporary network name, password and IP address. The hotspot shuts down after ten minutes without a client. It provides a local link for future games, with no internet sharing, game server or firmware upload service. Bluetooth LE and Matter are unused.
+
+**Join** supports 2.4 GHz WPA2 or WPA3 Personal networks. Open and enterprise networks are unsupported.
+
+1. Aim and tap to type the exact network name (1–32 bytes), then choose **Next**. Enter the masked password (8–63 characters) and choose **Join**.
+2. The keyboard covers all 95 printable ASCII characters. Use the arrow key to toggle case, **#+=** for symbols, **Space** for spaces and backspace to delete. Double-tap in Password to edit the name.
+3. Allow up to 20 seconds for an IP address. Double-tap to cancel a pending connection. If joining fails, tap **Edit** to correct the existing fields and retry. [Wi-Fi troubleshooting](docs/hardware.md#troubleshooting)
+
+![Typing a sample network name and masked password with the tilt keyboard](firmware/Keyboard-preview.png)
+
+After connecting, tap to return to Wi-Fi. The connection stays active while you play. The form clears on success or exit. The Wi-Fi driver keeps credentials in RAM only. If the link drops, choose **Join** and enter the details again.
 
 ## Make something
 
@@ -102,7 +116,7 @@ Try the bundled [Ink](firmware/ESPKeychain/Ink.h), a tiny tilt sketchbook. Tap t
 1. Read the [wiring and pack checks](docs/hardware.md). Start on USB with the pack isolated. Leave EN free. Keep USB-C, BOOT and RESET reachable.
 2. Wire D4 to SDA, D5 to SCL, D8 to the button and D1 to the switched module supply. Verify [the meter midpoint](docs/battery.md#first-upload-and-meter-checks) before connecting D0. Follow the [rear wiring diagram](docs/images/wiring.svg) for both power rails and the two switch poles.
 3. Open [ESPKeychain.ino](firmware/ESPKeychain/ESPKeychain.ino) with the whole sketch folder in Arduino IDE. Select **esp32 by Espressif Systems 3.3.12 → XIAO_ESP32C6**, USB CDC On Boot enabled and the default 4 MB partition layout. Slide ON, select the USB port and upload. No extra Arduino libraries are needed.
-4. Try **Settings → Live tilt** and **Settings → Power** before closing the case. [Recover a blank screen or missing USB port](docs/hardware.md#troubleshooting).
+4. Try **Settings → Tilt** and **Settings → Power** before closing the case. [Recover a blank screen or missing USB port](docs/hardware.md#troubleshooting).
 
 [3D wiring](https://wareabouts.github.io/ESPKeychain/Wiring.html) · [Full-size fit sheet](https://wareabouts.github.io/ESPKeychain/Fit-check.html) · [Case preview](https://wareabouts.github.io/ESPKeychain/case/Preview.html) · [Printable parts](case/print) · [Test methods](firmware/Benchmarks.md) · [Dependency audit](DEPENDENCY-AUDIT.md)
 

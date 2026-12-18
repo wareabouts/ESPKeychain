@@ -2,7 +2,7 @@
 #include "Battery.h"
 #include "MenuServices.h"
 #include "PowerConfig.h"
-#include "TiltRing.h"
+#include "Aim.h"
 #include "Pixel.h"
 #include <stdio.h>
 
@@ -17,7 +17,7 @@ using Status = MenuServices::Status;
 using Wifi = MenuServices::Wifi;
 enum class Icon { App, Sand, Maze, Pen, Jelly, Target, Ship, Car, Apps, Cup, Signal, Gear, Qr, Info, Stop,
                   Tilt, Accel, Gyro, Oled, Battery, Chip, Radios, Storage, Sound };
-enum class Ring { Home, Apps, Best, Boards, Wifi, Settings };
+enum class Page { Home, Apps, Best, Boards, Wifi, Settings };
 
 inline void center(Screen& s, int y, const char* word, int size=1, bool ink=true) {
   text(s, (128-(int(strlen(word))*6-1)*size)/2, y, word, size, ink);
@@ -86,9 +86,19 @@ inline void battery(Screen& s, const Status& info) {
   }
 }
 
+inline bool onAir(Wifi state) {
+  return state==Wifi::Ready || state==Wifi::Connecting || state==Wifi::Connected || state==Wifi::StopError;
+}
+
+inline int bound(int x,int a,int b) { return x<a ? a : x>b ? b : x; }
+
+inline void centerAt(Screen& s,int x,int y,const char* label,bool ink) {
+  text(s,x-int(strlen(label))*3,y,label,1,ink);
+}
+
 inline void header(Screen& s, const Status& info) {
   bold(s,1,3,"KEYCHAIN");
-  radio(s,63,2,info.wifi == Wifi::Ready || info.wifi == Wifi::StopError,1);
+  radio(s,63,2,onAir(info.wifi),1);
   battery(s,info);
 }
 
@@ -96,15 +106,15 @@ constexpr unsigned gyroProbe = 2, storageProbe = 7, probeCount = 8, boardPages =
 // Sound is a control, so skip it when tapping NEXT through diagnostics.
 constexpr unsigned soundPage = probeCount, settingsCount = probeCount+1;
 
-// Hit testing and painting must divide the circle into identical sectors.
-constexpr unsigned countFor(Ring ring, unsigned appCount, bool hasScores) {
-  switch (ring) {
-    case Ring::Home: return hasScores ? 4 : 3;
-    case Ring::Apps: return appCount;
-    case Ring::Best: return 4;
-    case Ring::Wifi: return 3;
-    case Ring::Boards: return boardPages;
-    case Ring::Settings: return settingsCount;
+// Hit testing and painting must agree on every tile.
+constexpr unsigned countFor(Page page, unsigned appCount, bool hasScores) {
+  switch (page) {
+    case Page::Home: return hasScores ? 5 : 4;
+    case Page::Apps: return appCount;
+    case Page::Best: return 4;
+    case Page::Wifi: return 4;
+    case Page::Boards: return boardPages;
+    case Page::Settings: return settingsCount;
   }
   return 0;
 }
@@ -144,67 +154,6 @@ inline void icon(Screen& s, Icon which, int x, int y, bool ink) {
       if (glyph[j] & (1u << (12-i))) dot(s,x+i-6,y+j-6,ink);
 }
 
-// Fill a rounded tile under the glyph, clearing the orbit behind it.
-inline void tile(Screen& s, int x, int y, int r, bool ink) {
-  for (int j=-r; j<=r; ++j) {
-    const int d = r-abs(j);
-    const int half = r - (d==0 ? 4 : d==1 ? 2 : d<4 ? 1 : 0);
-    fill(s,x-half,y+j,2*half+1,1,ink);
-  }
-}
-
-// Slightly wider across the face, leaving the corners for voltage and title.
-// Walk the flatter part of each quadrant in x, then the steeper part in y.
-constexpr int radiusX=51;
-inline void orbit(Screen& s, int radiusY) {
-  auto arc = [&](int a,int b,bool swap) {
-    int y=b;
-    for (int x=0; x<=a; ++x) {
-      while (y>0 && (2*y-1)*(2*y-1)*a*a > 4*b*b*(a*a-x*x)) --y;
-      for (int i=-1; i<=1; i+=2) for (int j=-1; j<=1; j+=2)
-        dot(s,64+i*(swap ? y : x),56+j*(swap ? x : y));
-      if (b*b*x>=a*a*y) break;
-    }
-  };
-  arc(radiusX,radiusY,false);
-  arc(radiusY,radiusX,true);
-}
-
-inline int radial(int d, int r) {
-  return (d*r+(d<0 ? -500 : 500))/1000;
-}
-
-inline void pointer(Screen& s, int x0,int y0,int dx,int dy,int inset) {
-  const int x=x0-radial(dx,inset), y=y0-radial(dy,inset);
-  for (int j=-6; j<=6; ++j) for (int i=-6; i<=6; ++i) {
-    const int along=i*dx+j*dy, across=j*dx-i*dy;
-    if (along>=-250 && along+abs(across)<=5100) dot(s,x+i,y+j);
-  }
-}
-
-// The caption area stays inside the smallest radius of the pointer. Long
-// custom app names and hints get two lines, with a word break when possible.
-inline void caption(Screen& s, const char* word, int y, bool primary) {
-  const int n=int(strlen(word));
-  if (n>9) {
-    int at=n/2;
-    for (int i=1; i<n; ++i) if (word[i]==' ' && i<=8 && n-i-1<=8) at=i;
-    char first[9] = {};
-    if (at>8) at=8;
-    memcpy(first,word,at);
-    center(s,y-7,first);
-    center(s,y+1,word+at+(word[at]==' '));
-  } else if (primary && n<=4) {
-    center(s,y-6,word,2);
-  } else if (primary && n<=8) {
-    bold(s,64-(7*n)/2,y-3,word);
-  } else {
-    center(s,y-3,word);
-  }
-}
-
-struct Choice { Icon icon; const char* name; const char* hint; };
-
 // Use the size of the running firmware and its own partition. Keep the
 // percentage below 100 while any bytes are still available.
 inline int programPercent(const Status& info) {
@@ -217,132 +166,199 @@ inline const char* volumeName(unsigned level) {
   return level<4 ? names[level] : "N/A";
 }
 
-// A null action hides the tap legend. The hint explains how to proceed.
-inline const char* wifiAction(Wifi state, bool available, unsigned selected, const char*& hint) {
-  if (!available || state==Wifi::Starting) {
-    hint=available ? "STARTING" : "DISABLED";
-    return nullptr;
+// Menu cards share their hit boxes with the layout. Larger app registries
+// get an eighth app plus a More tile on each page. A partial row expands.
+struct Rect { int x,y,w,h; };
+struct Grid {
+  unsigned count, page;
+  unsigned pages() const { return count>9 ? (count+7)/8 : 1; }
+  unsigned start() const { return page*8; }
+  unsigned size() const {
+    if (count<=9) return count;
+    return (count-start()>8 ? 8 : count-start())+1;
   }
-  if (state==Wifi::Ready) return selected==2 ? "STOP" : "OPEN";
-  if (state==Wifi::StopError) {
-    hint=selected==2 ? "STILL ON" : "USE STOP";
-    return selected==2 ? "RETRY" : nullptr;
+  unsigned index(unsigned i) const {
+    return count>9 && i==size()-1 ? count : start()+i;
   }
-  if (selected==0) {
-    hint=state==Wifi::Error ? "AP ERROR" : "START AP";
-    return state==Wifi::Error ? "RETRY" : "START";
+  unsigned rows() const { return size()<=2 ? 1 : size()<=4 ? 2 : 3; }
+  unsigned columns(unsigned row) const {
+    if (size()==5) return row<2 ? 2 : 1;
+    return size()/rows()+(row<size()%rows());
   }
-  hint=selected==1 ? "USE JOIN" : "AP OFF";
-  return nullptr;
+  int top(unsigned row) const {
+    if (size()==5) return 14+(row==3 ? 98 : 39*int(row));
+    return 14+98*int(row)/int(rows());
+  }
+  Rect rect(unsigned i) const {
+    unsigned row=0;
+    while (i>=columns(row)) { i-=columns(row); ++row; }
+    const int n=int(columns(row)), x=int(i)*128/n;
+    return {x+1,top(row)+1,(int(i)+1)*128/n-x-2,top(row+1)-top(row)-2};
+  }
+  unsigned pick(const Aim& aim) const {
+    unsigned row=0, i=0;
+    while (row+1<rows() && aim.y>=top(row+1)) i+=columns(row++);
+    return i+(unsigned(aim.x+1)*columns(row)-1)/128;
+  }
+};
+
+inline void card(Screen& s, Rect box, bool active, bool pressed) {
+  const auto [x,y,w,h]=box;
+  for (int j=0;j<h;++j) {
+    int d=j<h-1-j ? j : h-1-j;
+    const int cut=d==0 ? 3 : d==1 ? 1 : 0;
+    if (active || !d) fill(s,x+cut,y+j,w-2*cut,1);
+    else {
+      fill(s,x+cut,y+j,d==1 ? 2 : 1,1);
+      fill(s,x+w-cut-(d==1 ? 2 : 1),y+j,d==1 ? 2 : 1,1);
+    }
+  }
+  if (active && pressed) fill(s,x+2,y+2,w-4,h-4,false);
 }
 
-// All menus start at 12 o'clock and advance clockwise, just like initials.
-// App names and icons come from the launcher registry, including user apps.
-template<class App>
-void dial(Screen& s, Ring ring, unsigned selected, const Status& info, const App* apps,
-          unsigned appCount, bool hasScores=true, bool servicesAvailable=true, bool pressed=false) {
-  static constexpr Choice home[] = {
-    {Icon::Apps,"APPS","TILT/TAP"}, {Icon::Cup,"BEST","RECORDS"},
-    {Icon::Signal,"WI-FI","HOTSPOT"}, {Icon::Gear,"SETTINGS","CONTROLS"}
-  };
-  static constexpr Choice best[] = {
-    {Icon::Target,"HUNTER","TOP FIVE"}, {Icon::Ship,"ORBIT","TOP FIVE"},
-    {Icon::Maze,"LABYRINTH","TIMES"}, {Icon::Car,"RACING","TIMES"}
-  };
-  static constexpr Choice boards[] = {
-    {Icon::App,"1-4","BOARDS"}, {Icon::App,"5-8","BOARDS"},
-    {Icon::App,"9-12","BOARDS"}, {Icon::App,"13-16","BOARDS"}
-  };
-  static constexpr Choice wifi[] = {
-    {Icon::Qr,"JOIN","QR CODE"}, {Icon::Info,"DETAILS","KEY + IP"}, {Icon::Stop,"STOP","HOTSPOT"}
-  };
-  static constexpr Choice settings[] = {
-    {Icon::Tilt,"TILT","LIVE"}, {Icon::Accel,"ACCEL","G FORCE"}, {Icon::Gyro,"GYRO","DEG/SEC"},
-    {Icon::Oled,"OLED","PIXELS"}, {Icon::Battery,"POWER","BATTERY"}, {Icon::Chip,"SYSTEM","XIAO"},
-    {Icon::Radios,"RADIOS","STATUS"}, {Icon::Storage,"STORAGE","FIRMWARE"},
-    {Icon::Sound,"SOUND","VOLUME"}
-  };
-  static_assert(sizeof settings/sizeof settings[0] == settingsCount);
-  static_assert(sizeof boards/sizeof boards[0] == boardPages);
-  static_assert(sizeof best/sizeof best[0] == countFor(Ring::Best,0,true));
-
-  const Choice* choices = nullptr;
-  const char* heading = "MENU";
-  const char* action = "OPEN";
-  const unsigned count = countFor(ring,appCount,hasScores);
-  if (selected>=count) return;
-  switch (ring) {
-    case Ring::Home: choices=home; break;
-    case Ring::Apps: heading="APPS"; action="PLAY"; break;
-    case Ring::Best: choices=best; heading="BEST"; break;
-    case Ring::Boards: choices=boards; heading="MAZE"; break;
-    case Ring::Wifi: choices=wifi; heading="WI-FI"; break;
-    case Ring::Settings: choices=settings; heading="SETTINGS"; break;
+struct Choice { Icon icon; const char* name; };
+inline const char* wifiState(Wifi state) {
+  switch (state) {
+    case Wifi::Ready: return "HOSTING";
+    case Wifi::Connecting: return "JOINING";
+    case Wifi::Connected: return "CONNECTED";
+    case Wifi::Starting: return "STARTING";
+    case Wifi::StopError: return "STILL ON";
+    case Wifi::Error: return "HOST ERROR";
+    case Wifi::JoinError: return "JOIN ERROR";
+    default: return "OFF";
   }
-  const bool radioOn = info.wifi==Wifi::Ready || info.wifi==Wifi::StopError;
-  char usage[12];
+}
+
+inline const char* wifiAction(Wifi state, unsigned selected, bool available) {
+  if (!available) return "DISABLED";
+  if (state==Wifi::StopError) return selected==3 ? "RETRY STOP" : "USE STOP";
+  if (state==Wifi::Error && selected==0) return "RETRY HOST";
+  if (state==Wifi::JoinError && selected==1) return "RETRY JOIN";
+  const bool hosting=state==Wifi::Ready;
+  const bool client=state==Wifi::Connected || state==Wifi::Connecting;
+  if (selected==0) return hosting ? "QR CODE" : client ? "STOP FIRST" : "START AP";
+  if (selected==1) return hosting ? "STOP FIRST" : client ? "STATUS" : "ENTER NAME";
+  if (selected==2) return hosting ? "KEY + IP" : client ? "STATUS" : "OFFLINE";
+  return hosting || client ? "DISCONNECT" : "OFFLINE";
+}
+
+inline void gridFooter(Screen& s,const char* label) {
+  fill(s,1,113,126,1);
+  fill(s,1,119,5,5);
+  text(s,9,118,label);
+  fill(s,91,119,5,5);
+  fill(s,97,119,5,5);
+  text(s,104,118,"BACK");
+}
+
+template<class App>
+void tiles(Screen& s,Page page,Grid grid,const Aim& aim,const Status& info,
+           const App* apps,bool hasScores,bool available,bool pressed) {
+  static constexpr Choice home[]={
+    {Icon::Apps,"APPS"},{Icon::Cup,"BEST"},{Icon::Signal,"WI-FI"},
+    {Icon::Gear,"SETTINGS"},{Icon::Sound,"SOUND"}
+  };
+  static constexpr Choice best[]={
+    {Icon::Target,"HUNTER"},{Icon::Ship,"ORBIT"},{Icon::Maze,"LABYRINTH"},{Icon::Car,"RACING"}
+  };
+  static constexpr Choice boards[]={
+    {Icon::Maze,"01-04"},{Icon::Maze,"05-08"},{Icon::Maze,"09-12"},{Icon::Maze,"13-16"}
+  };
+  static constexpr Choice wifi[]={
+    {Icon::Qr,"HOST"},{Icon::Signal,"JOIN"},{Icon::Info,"DETAILS"},{Icon::Stop,"STOP"}
+  };
+  static constexpr Choice settings[]={
+    {Icon::Tilt,"TILT"},{Icon::Accel,"ACCEL"},{Icon::Gyro,"GYRO"},
+    {Icon::Oled,"OLED"},{Icon::Battery,"POWER"},{Icon::Chip,"SYSTEM"},
+    {Icon::Radios,"RADIOS"},{Icon::Storage,"SPACE"},{Icon::Sound,"SOUND"}
+  };
+  static_assert(sizeof settings/sizeof settings[0]==settingsCount);
+  static_assert(sizeof boards/sizeof boards[0]==boardPages);
+  const Choice* items=nullptr;
+  const char* title="MENU";
+  const char* action="OPEN";
+  char note[24];
+  const unsigned hot=grid.pick(aim), selected=grid.index(hot);
   const int used=programPercent(info);
-  if (ring==Ring::Apps && used>=0) {
-    text(s,1,1,heading);
+  switch (page) {
+    case Page::Home: items=home; break;
+    case Page::Apps:
+      title="APPS";
+      action="NEXT PAGE";
+      break;
+    case Page::Best: title="BEST"; items=best; break;
+    case Page::Boards: title="MAZES"; items=boards; break;
+    case Page::Wifi: title="WI-FI"; items=wifi; action=wifiAction(info.wifi,selected,available); break;
+    case Page::Settings:
+      title="SETTINGS"; items=settings;
+      if (selected==storageProbe && used>=0) {
+        snprintf(note,sizeof note,"STORAGE %d%%",used);
+        action=note;
+      }
+      break;
+  }
+  if (page==Page::Apps && used>=0) {
+    text(s,1,1,title);
+    char usage[12];
     snprintf(usage,sizeof usage,"%d%%",used);
     text(s,53-6*int(strlen(usage)),1,usage);
-    fill(s,1,9,51*used/100,2);
-    for (int x=1;x<=51;x+=5) dot(s,x,10);
-  } else if (ring==Ring::Settings) text(s,1,3,heading);
-  else bold(s,1,3,heading);
-  if (radioOn) radio(s,58,116,true,1);
+    fill(s,1,10,51*used/100,1);
+    for(int i=1;i<=51;i+=5) dot(s,i,10);
+  } else bold(s,1,3,title);
+  if (onAir(info.wifi)) radio(s,62,2,true,1);
   battery(s,info);
-  // Beyond nine apps use dots so that adjacent icons never collide.
-  const bool compact=count>9;
-  const int radiusY=compact ? 40 : 44;
-  orbit(s,radiusY);
-  Choice current{};
-  for (unsigned i=0; i<count; ++i) {
-    const bool active = i==selected;
-    const bool skip = ring==Ring::Home && !hasScores && i>0;
-    const Choice item = choices ? choices[i+skip] : Choice{apps[i].icon,apps[i].title,apps[i].action};
-    const int dx=TiltRing::x(i,count), dy=TiltRing::y(i,count);
-    const int x=64+radial(dx,radiusX), y=56+radial(dy,radiusY);
-    if (compact) {
-      fill(s,x-4,y-4,9,9,false);
-      if (active) tile(s,x,y,4,true);
-      fill(s,x-1,y-1,3,3,!active || !pressed);
-    } else {
-      tile(s,x,y,active ? 11 : 9,false);
-      if (active) {
-        tile(s,x,y,10,true);
-        if (pressed) tile(s,x,y,8,false);
+
+  for (unsigned i=0; i<grid.size(); ++i) {
+    const unsigned item=grid.index(i);
+    const Rect box=grid.rect(i);
+    const int cx=box.x+box.w/2, cy=box.y+box.h/2;
+    const bool active=i==hot, ink=!active || pressed;
+    card(s,box,active,pressed);
+    const bool shortcut=page==Page::Home && item==grid.count-1;
+    if (shortcut && box.w>80) {
+      char line[24];
+      snprintf(line,sizeof line,"VOL %s MUSIC %s",volumeName(info.volume),info.music ? "ON" : "OFF");
+      icon(s,Icon::Sound,11,cy,ink);
+      text(s,21,cy-3,line,1,ink);
+      if (active) action="SOUND";
+      continue;
+    }
+    if (page==Page::Apps && item==grid.count) {
+      centerAt(s,cx,cy-3,"MORE >",ink);
+      continue;
+    }
+    const Choice c=page==Page::Apps ? Choice{apps[item].icon,apps[item].title} :
+                   items[item+(page==Page::Home && !hasScores && item>0)];
+    const int iy=cy-5;
+    if (c.icon!=Icon::App) icon(s,c.icon,cx,iy,ink);
+    else {
+      const char initial[]={c.name[0],0};
+      text(s,cx-5,iy-6,initial,2,ink);
+    }
+    char label[20];
+    const unsigned maxChars=(box.w-2)/6;
+    const char* name=c.name;
+    if (strlen(name)>maxChars) {
+      if (c.icon==Icon::Maze && !strcmp(name,"LABYRINTH")) name="MAZE";
+      else {
+        snprintf(label,sizeof label,"%.*s",int(maxChars),name);
+        name=label;
       }
-      const bool ink=!active || pressed;
-      if (item.icon==Icon::App) {
-        if (ring==Ring::Boards) {
-          const char* starts[]={"01","05","09","13"};
-          text(s,x-5,y-3,starts[i],1,ink);
-        } else {
-          const char letter[]={item.name[0],0};
-          text(s,x-5,y-6,letter,2,ink);
-        }
-      } else icon(s,item.icon,x,y,ink);
     }
-    if (active) {
-      current=item;
-      pointer(s,x,y,dx,dy,compact ? 13 : 18);
-    }
+    centerAt(s,cx,cy+5,name,ink);
+    if (!active) continue;
+    if (page==Page::Apps) {
+      if (strlen(c.name)>8) snprintf(note,sizeof note,"%.13s",c.name);
+      else snprintf(note,sizeof note,"PLAY %.8s",c.name);
+      action=note;
+    } else if (c.icon==Icon::Sound) {
+      action=!available ? "DISABLED" : info.soundFault ? "D7 ERROR" :
+             info.volumeUnsaved ? "NOT SAVED" : volumeName(info.volume);
+    } else if (page==Page::Home && c.icon==Icon::Signal) action=wifiState(info.wifi);
   }
-  if (ring==Ring::Home && current.icon==Icon::Signal)
-    current.hint=!servicesAvailable ? "DISABLED" : radioOn ? "AP ON" : "AP OFF";
-  if (ring==Ring::Wifi)
-    action=wifiAction(info.wifi,servicesAvailable,selected,current.hint);
-  if (ring==Ring::Settings && selected==storageProbe && used>=0) {
-    snprintf(usage,sizeof usage,"%d%% USED",used);
-    current.hint=usage;
-  }
-  if (ring==Ring::Settings && selected==soundPage)
-    current.hint=!servicesAvailable ? "DISABLED" : info.soundFault ? "D7 ERROR" :
-                 info.volumeUnsaved ? "NOT SAVED" : volumeName(info.volume);
-  caption(s,current.name,48,true);
-  caption(s,current.hint,64,false);
-  gestures(s,action,nullptr);
+  gridFooter(s,action);
+  crosshair(s,bound(aim.x,8,119),bound(aim.y,22,103),pressed,7);
 }
 
 inline void credentials(Screen& s, const Status& info) {
@@ -463,30 +479,41 @@ inline void storage(Screen& s, const Status& info) {
   } else metric(s,97,"NVS N/A","RETRYING");
 }
 
-inline void soundPanel(Screen& s, const Status& info, bool available) {
-  fill(s,1,15,126,15);
-  bold(s,5,19,"GAME SOUND",false);
-  icon(s,Icon::Sound,115,22,false);
-  if (!available) {
-    center(s,62,"AUDIO DISABLED");
-    return gestures(s,nullptr,nullptr);
+inline void soundPanel(Screen& s,const Status& info,bool available,const Aim& aim,bool pressed) {
+  const Grid grid{6,0};
+  const unsigned focused=grid.pick(aim);
+  bold(s,1,3,"SOUND");
+  battery(s,info);
+  const char* labels[]={"OFF","LOW","MED","HIGH",info.music?"MUSIC ON":"MUSIC OFF","TEST"};
+  for(unsigned i=0;i<6;++i) {
+    const Rect box=grid.rect(i);
+    const int x=box.x+box.w/2, y=box.y+box.h/2;
+    const bool hot=i==focused, ink=!hot || pressed;
+    card(s,box,hot,pressed);
+    if(i<4) {
+      for(int k=0;k<3;++k) {
+        const int height= k<int(i) ? 5+3*k : 1;
+        fill(s,x-9+7*k,y+1-height,4,height,ink);
+      }
+      if(info.volume==i) {
+        fill(s,box.x+5,box.y+5,5,5,ink);
+        fill(s,box.x+6,box.y+6,3,3,!ink);
+      }
+    } else if(i==4) {
+      fill(s,x-4,y-11,10,2,ink);
+      for(int j=-4;j<=4;j+=8) {
+        fill(s,x+j,y-10,2,10,ink);
+        fill(s,x+j-3,y-2,5,3,ink);
+      }
+    } else icon(s,Icon::Sound,x,y-5,ink);
+    centerAt(s,x,y+5,labels[i],ink);
   }
-  center(s,36,volumeName(info.volume),2);
-  for (unsigned i=0;i<9;++i) {
-    const int x=6+i*13,h=6+i*2;
-    if (i<info.volume*3) fill(s,x,79-h,11,h);
-    else frame(s,x,79-h,11,h);
-  }
-  if (info.soundFault || info.volumeUnsaved) {
-    center(s,85,info.soundFault ? (info.volumeUnsaved ? "D7 + SAVE ERROR" : "D7 AUDIO ERROR")
-                                : "VOLUME NOT SAVED");
-    center(s,99,"HOLD TO RETRY");
-    return gestures(s,"VOL","RETRY");
-  }
-  char next[20];
-  snprintf(next,sizeof next,"TAP FOR %s",volumeName((info.volume+1)%4));
-  center(s,91,next);
-  gestures(s,"VOL",info.volume ? "TEST" : nullptr);
+  const char* hint=focused<4 ? (focused ? "SET VOLUME" : "MUTE ALL") :
+                   focused==4 ? (info.music ? "MUSIC OFF" : "MUSIC ON") :
+                   info.volume ? "TEST" : "SET VOL FIRST";
+  gridFooter(s,!available?"DISABLED":info.soundFault?"D7 / TAP RETRY":
+               info.volumeUnsaved?"SAVE / RETRY":hint);
+  crosshair(s,bound(aim.x,8,119),bound(aim.y,22,103),pressed,7);
 }
 
 inline void diagnostics(Screen& s, unsigned probe, const keychain::Frame& f, const Status& info) {
@@ -531,12 +558,11 @@ inline void diagnostics(Screen& s, unsigned probe, const keychain::Frame& f, con
       metric(s,92,"UPTIME",info.cpuMHz ? value : "N/A");
       break;
     case 6:
-      metric(s,40,"WI-FI AP",info.wifi == Wifi::Ready ? "ON" :
-          info.wifi == Wifi::StopError ? "STILL ON" : info.wifi == Wifi::Error ? "ERROR" : "OFF");
+      metric(s,40,"WI-FI",wifiState(info.wifi));
       metric(s,55,"BLUETOOTH LE","UNUSED");
       metric(s,70,"MATTER","UNUSED");
       fill(s,3,85,122,1);
-      center(s,94,"AP ONLY");
+      center(s,94,*info.ip ? info.ip : "2.4 GHZ");
       break;
     case storageProbe: storage(s,info); break;
   }

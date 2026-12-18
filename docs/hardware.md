@@ -49,7 +49,7 @@ Use a **passive, two-electrode piezo diaphragm** rated for a 3.3 V pulse drive. 
 
 1. Unplug USB and isolate the cell. With USB-C pointing right in the rear view, find **D7** at the lower left of the XIAO, next to D8. Wire **D7 → R4 (1 kΩ) → metallized centre**. Connect the **outer brass rim → XIAO GND**. Keep D7 free of UART RX wiring. No connection to BAT+, 3V3 or either switch pole is needed.
 2. R4 is a separate ¼ W resistor beside the button. Leave R3 in the switch circuit. The drive follows [Murata's direct-drive guidance, case 2](https://www.murata.com/en-sg/support/faqs/sound/diaphragm/char/sch0001). The resistor limits current during transitions. The disc can also generate voltage when flexed. Avoid bending or striking it and check the part maker's protection requirements for an impact-prone mounting.
-3. Prefer prewired leads. Insulate the joints and give both wires enough slack to open the lid without tugging. Test on USB alone. Hold and release the game button, choose **Settings → Sound** and tap once for LOW. Hold to replay the two notes. If silent, unplug, verify the electrode connections and R4, and test with the centre free to vibrate. The XIAO can flag a timer error but cannot detect a disconnected disc.
+3. Prefer prewired leads. Insulate the joints and leave slack to open the lid. Test on USB alone. Hold and release D8, then aim at the volume strip on the main menu and tap. Choose **Low**, then **Test** to replay the sample. **Off** mutes both effects and music. If silent, unplug, verify the electrode connections and R4, and test with the centre free to vibrate. The XIAO can flag a timer error but cannot detect a disconnected disc.
 4. Mount the rim on the inside of the back cover using [the case dimensions](../case/README.md#piezo-on-the-back-cover). The ceramic and solder joints face the lid. Insulate the brass face toward the pouch. Leave room for expansion and check the lid with a dummy pack before installing a cell. [Jauch's pouch enclosure guidance](https://www.jauch.com/downloadfile/5c8fa8421814625c73ecb3a6beacac920/white_paper_guide_to_the_design_of_lipo_batteries_02-2019_en.pdf#page=7)
 
 ## Power switch
@@ -122,7 +122,7 @@ The mapping assumes a standard GY-521 mounted chip-side toward the glass as show
 
 ### Check both motion sensors
 
-Hold D8 for 0.7 seconds, release and tilt left to **Settings**. Tap, then tilt to an instrument and tap again. A single tap on an instrument cycles to the next one. Double-tap to return to the ring.
+Hold D8 for 0.7 seconds, then release. Tilt the crosshairs toward **Settings** in the lower right and tap. The first row has **Tilt**, **Accel** and **Gyro**. Aim and tap to open an instrument. Tap to advance to the next one or double-tap to return to the tiles.
 
 | Page | Try it | What moves |
 |---|---|---|
@@ -135,6 +135,10 @@ The [MPU-6050 register map](https://sites.units.it/carrato/didatt/ES_web/part_1a
 Choose **Settings → Power** to compare the battery reading with a meter. See the [switched divider](https://wareabouts.github.io/ESPKeychain/Wiring.html#battery) and [firmware options](battery.md#match-the-sketch-to-the-switch).
 
 ## Troubleshooting
+
+**Wi-Fi won’t connect?** Choose **Stop** before switching between Host and Join. For [Join](../README.md#connections), check that the router offers 2.4 GHz and WPA2 or WPA3 Personal. The keychain waits up to 20 seconds for an IP address. If you see **Join failed**, tap to edit the password or double-tap from Password to check the network name. Check case and spaces. Both fields stay available for corrections until you leave the form or connect.
+
+**No IP or lost link?** Verify that another device can get an address from the same router. Check that DHCP is enabled, move closer and try again. **Wi-Fi → Details** shows the IP after a successful connection. Wi-Fi credentials stay in RAM. After a disconnect, enter them again. For a missing hotspot, choose **Host** to show a fresh QR code after the ten-minute idle timeout.
 
 **Blank during play?** With the slide ON, press D8 to recall a [low-battery message](battery.md#when-the-battery-runs-low). If prompted, slide OFF and charge. If you turned off the panel in Sand, double-tap D8 to restore it.
 

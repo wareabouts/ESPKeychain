@@ -210,6 +210,9 @@ class Hunter final : public keychain::Game {
 
  public:
   const char* name() const override { return "Hunter"; }
+  keychain::Song soundtrack() const override {
+    return view==View::Range ? keychain::Song::Gallery : keychain::Song::Silent;
+  }
 
   void begin() override {
     view = View::Title;
