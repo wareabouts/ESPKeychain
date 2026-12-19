@@ -1,6 +1,7 @@
 #pragma once
 #include <Arduino.h>
 #include "Battery.h"
+#include "Release.h"
 #include "Hotspot.h"
 #include "MenuServices.h"
 #include "PowerConfig.h"
@@ -109,6 +110,15 @@ class Console final : public MenuServices {
 
  public:
   Battery& battery() { return meter; }
+#ifdef ARDUINO
+  ota::Status updateStatus() const override { return ota::status(); }
+  void checkUpdate() override { ota::check(wifi==Wifi::Connected && keychain::powered()); }
+  void installUpdate() override {
+    ota::install(wifi==Wifi::Connected && keychain::powered(),
+                 !meter.paused && ota::adequatePower(readBattery(),usbHostPresent()));
+  }
+  void cancelUpdate() override { ota::cancel(); }
+#endif
   void setVolume(unsigned level) override { keychain::speaker.setVolume(level); }
   void setBrightness(unsigned level) override {
     if (keychain::powered()) displayPrefs.set(level);
@@ -144,6 +154,19 @@ class Console final : public MenuServices {
   // Called during games and recovery, even when the menu is closed.
   void poll() {
     readBattery();
+#ifdef ARDUINO
+    if (ota::status().busy()) {
+      // Keep the network stack alive until the worker has closed its socket.
+      const bool on=keychain::powered() && !meter.paused;
+      if (on && wifi==Wifi::Connected && millis()-lastCheck>=1000) {
+        lastCheck=millis();
+        if (hotspot::link()!=hotspot::Link::Online) wifi=Wifi::JoinError;
+      }
+      ota::poll(on && wifi==Wifi::Connected, on && ota::adequatePower(meter.mv,usbHostPresent()));
+      if (ota::status().busy()) return;
+      if (wifi==Wifi::JoinError) return joinError("LOST LINK / RETRY");
+    }
+#endif
     if (wifi == Wifi::StopError) {
       if (!keychain::powered() || millis() - lastCheck >= 1000) {
         lastCheck = millis();

@@ -21,7 +21,24 @@ struct SimulatedServices : MenuServices {
   Status info;
   unsigned starts = 0, stops = 0, soundActions = 0;
   mutable unsigned codes = 0;
-  unsigned joins=0;
+  unsigned joins=0, checks=0, installs=0, cancels=0;
+  ota::Status job;
+  ota::Status updateStatus() const override { return job; }
+  void checkUpdate() override {
+    assert(info.wifi==Wifi::Connected && !job.busy());
+    ++checks;
+    job={ota::Stage::Checking};
+  }
+  void installUpdate() override {
+    assert(job.stage==ota::Stage::Available && info.wifi==Wifi::Connected);
+    ++installs;
+    job.stage=ota::Stage::Loading;
+  }
+  void cancelUpdate() override {
+    assert(job.busy());
+    ++cancels;
+    job.stage=ota::Stage::Cancelling;
+  }
   bool fail = false, failStop = false;
   SimulatedServices() {
     info.cpuMHz=160;
@@ -303,13 +320,13 @@ static void checkWifi(Device& d,SimulatedServices& services) {
   using Wifi=MenuServices::Wifi;
   d.pick(2,5);
   assert(d.named("Wi-Fi") && !services.starts);
-  d.pick(2,4);
+  d.pick(2,menu::wifiCount);
   assert(!services.starts && !services.codes);
-  d.point(0,4);
+  d.point(0,menu::wifiCount);
   d.back();
   assert(d.named("Menu") && !services.starts);
   d.pick(2,5);
-  d.point(0,4);
+  d.point(0,menu::wifiCount);
   const auto offline=d.screen;
   services.fail=true;
   d.tap();
@@ -322,9 +339,9 @@ static void checkWifi(Device& d,SimulatedServices& services) {
   assert(services.codes==1 && !d.screen.dirty);
   d.back();
   assert(d.named("Wi-Fi") && !services.stops && !equal(offline,d.screen));
-  d.pick(1,4); // Stop host before opening the join editor.
+  d.pick(1,menu::wifiCount); // Stop host before opening the join editor.
   assert(!services.joins && services.info.wifi==Wifi::Ready);
-  d.pick(2,4);
+  d.pick(2,menu::wifiCount);
   const auto details=d.screen;
   d.tap();
   assert(equal(qr,d.screen) && services.codes==2);
@@ -335,22 +352,22 @@ static void checkWifi(Device& d,SimulatedServices& services) {
   assert(equal(details,d.screen));
   d.back();
   services.failStop=true;
-  d.pick(3,4);
+  d.pick(3,menu::wifiCount);
   assert(services.stops==1 && services.info.wifi==Wifi::StopError);
   services.failStop=false;
   d.tap();
   assert(services.stops==2 && services.starts==2);
-  d.pick(0,4);
+  d.pick(0,menu::wifiCount);
   assert(equal(qr,d.screen));
   services.info.wifi=Wifi::Off;
   d.step(500);
-  d.point(0,4);
+  d.point(0,menu::wifiCount);
   assert(equal(offline,d.screen));
   d.tap();
   d.tap();
   d.hold();
   assert(services.stops==3 && d.named("Wi-Fi"));
-  d.pick(1,4);
+  d.pick(1,menu::wifiCount);
   const auto empty=d.screen;
   const auto hostCodes=services.codes;
   d.key(115,116); // Empty name.
@@ -384,12 +401,12 @@ static void checkWifi(Device& d,SimulatedServices& services) {
   auto online=d.screen;
   assert(!equal(waiting,online));
   d.back();
-  d.pick(2,4);
-  assert(equal(online,d.screen) && services.codes==hostCodes);
+  d.pick(2,menu::wifiCount);
+  assert(!equal(online,d.screen) && services.codes==hostCodes);
   d.tap();
-  d.pick(3,4);
+  d.pick(3,menu::wifiCount);
   assert(services.stops==4 && services.info.wifi==Wifi::Off);
-  d.pick(1,4);
+  d.pick(1,menu::wifiCount);
   assert(equal(empty,d.screen)); // No leftovers after disconnect.
   d.key(6,80);
   d.key(115,116);
@@ -398,6 +415,110 @@ static void checkWifi(Device& d,SimulatedServices& services) {
   d.back(); // Cancel an in-flight connection.
   assert(services.stops==5 && services.info.wifi==Wifi::Off);
   d.back();
+  assert(d.named("Menu"));
+}
+
+static void checkUpdates(Device& d,SimulatedServices& services) {
+  using Wifi=MenuServices::Wifi;
+  using Stage=ota::Stage;
+  auto& link=services.info.wifi;
+  auto& job=services.job;
+  auto open=[&] {
+    d.pick(menu::updateTile,menu::wifiCount);
+    assert(d.named("Update"));
+  };
+  assert(link==Wifi::Off);
+  d.pick(2,5);
+  open();
+  const auto offline=d.screen;
+  d.tap();
+  assert(!services.checks && d.named("Wi-Fi"));
+  d.back(); // Empty name form to Wi-Fi.
+  const auto stops=services.stops;
+  link=Wifi::Ready;
+  open();
+  assert(!equal(offline,d.screen) && services.stops==stops);
+  d.tap(); // Explicit stop before switching from host to client.
+  assert(services.stops==stops+1 && link==Wifi::Off && equal(offline,d.screen));
+  d.back();
+  link=Wifi::Connected;
+  open();
+  assert(services.checks==1 && !services.installs);
+  d.step(120001); // A busy panel never times out.
+  assert(d.named("Update"));
+  d.f.pressed=d.f.held=true;
+  d.step(5);
+  services.info.batteryMv=3900;
+  job={Stage::Available,ota::build+1,1546240};
+  d.step(300);
+  d.f.longPress=true;
+  d.step(450);
+  assert(!services.installs); // Button already down when the offer appeared.
+  d.f.released=true;
+  d.f.held=false;
+  d.step(20);
+  d.tap();
+  assert(!services.installs && services.checks==1);
+  services.info.batteryMv=3660;
+  d.hold();
+  const auto low=d.screen;
+  services.info.batteryMv=0;
+  d.hold();
+  assert(!services.installs && !equal(low,d.screen));
+  services.info.usbHost=true;
+  d.step(500);
+  d.hold();
+  assert(services.installs==1 && job.stage==Stage::Loading);
+  d.step(120001);
+  assert(d.named("Update"));
+  const auto empty=d.screen;
+  job.received=job.bytes/2;
+  d.step(150);
+  assert(!equal(empty,d.screen));
+  d.back();
+  assert(services.cancels==1 && d.named("Update"));
+  job={};
+  d.step(30);
+  assert(d.named("Wi-Fi"));
+  open();
+  job={Stage::Failed,0,0,0,"CHECK FAILED","CHECK INTERNET"};
+  d.step(500);
+  const auto error=d.screen;
+  d.tap();
+  assert(services.checks==3 && !equal(error,d.screen));
+  job={Stage::Current};
+  d.step(250);
+  d.hold();
+  assert(services.installs==1);
+  d.tap();
+  assert(services.checks==4);
+  job={Stage::Available,ota::build+1,1546240};
+  d.step(125);
+  services.info.usbHost=false;
+  link=Wifi::JoinError;
+  d.hold();
+  assert(services.installs==1 && equal(offline,d.screen));
+  d.back();
+  services.info.usbHost=true;
+  link=Wifi::Connected;
+  open();
+  job={Stage::Available,ota::build+1,1546240};
+  d.step(125);
+  d.hold();
+  assert(services.installs==2);
+  job.stage=Stage::Verifying;
+  d.back();
+  assert(services.cancels==2);
+  job={};
+  d.step(30);
+  open();
+  job.stage=Stage::Restarting;
+  d.back();
+  assert(services.cancels==2 && d.named("Update"));
+  job={};
+  d.back(); d.back();
+  link=Wifi::Off;
+  services.info.usbHost=false;
   assert(d.named("Menu"));
 }
 
@@ -469,6 +590,26 @@ static void checkStorageAndSound(Device& d,SimulatedServices& services) {
   info.soundFault=false;
   d.back();
   assert(d.named("Settings"));
+  d.pick(3,9);
+  assert(d.named("Font") && pixel::face()==pixel::Face::Gabarito);
+  d.key(90,63);
+  assert(pixel::face()==pixel::Face::Gaegu && fakeNvs::flash.at("font")[0]==1);
+  const int savedWrites=fakeNvs::writes;
+  d.tap();
+  assert(fakeNvs::writes==savedWrites);
+  fakeNvs::failWrite=true;
+  d.key(90,96);
+  assert(pixel::face()==pixel::Face::Pixel && fakeNvs::flash.at("font")[0]==1);
+  const auto unsaved=d.screen;
+  fakeNvs::failWrite=false;
+  d.tap();
+  assert(fakeNvs::flash.at("font")[0]==2 && !equal(unsaved,d.screen));
+  pixel::setFace(pixel::Face::Gaegu);
+  FontPanel{}.load();
+  assert(pixel::face()==pixel::Face::Pixel);
+  d.key(90,30);
+  assert(pixel::face()==pixel::Face::Gabarito);
+  d.back(); assert(d.named("Settings"));
   d.back();
   assert(d.named("Menu"));
   d.pick(4,5); // Direct shortcut from any paused app.
@@ -490,7 +631,7 @@ static void checkResets() {
   auto& data=fakeNvs::flash;
   const auto original=data;
   data.clear();
-  data["light"]={2}; data["music"]={1}; data["volume"]={3};
+  data["font"]={1}; data["light"]={2}; data["music"]={1}; data["volume"]={3};
   const auto settings=data;
   for (auto key:{"hunter1","orbit1","swarm1","maze1","flight1","gino1","ridge1","mesa1","harbor1","racing1"})
     data[key]={1};
@@ -546,11 +687,57 @@ int main(int argc,char** argv) {
                         {show,"SCREEN","NEXT",Launcher::Icon::Show}};
   constexpr unsigned appCount=sizeof apps / sizeof apps[0];
   Device d(apps,services,&scores);
+  auto showUpdate=[&] {
+    using Stage=ota::Stage;
+    auto capture=[&] { fwrite(d.screen.pixels,1,sizeof d.screen.pixels,stdout); };
+    services.info.wifi=MenuServices::Wifi::Connected;
+    d.move(119,102);
+    capture();
+    d.tap(); capture();
+    services.job={Stage::Available,ota::build+1,1546240};
+    services.job.notes={{"UPDATE OVER WI-FI", "SAVE 3 NETWORKS", "CHOOSE GABARITO OR", "GAEGU IN SETTINGS"}};
+    d.step(250); capture();
+    d.hold();
+    for (int i=0;i<=4;++i) {
+      services.job.received=services.job.bytes*i/4;
+      d.step(180);
+      capture();
+    }
+    services.job.stage=Stage::Verifying;
+    d.step(125); capture();
+    services.job.stage=Stage::Restarting;
+    d.step(125); capture();
+  };
+  if (argc==2 && !strcmp(argv[1],"--font")) {
+    services.info.batteryMv=3952;
+    auto capture=[&] { fwrite(d.screen.pixels,1,sizeof d.screen.pixels,stdout); };
+    d.hold(); d.pick(3,5); d.pick(8,9); d.point(3,9); capture();
+    d.tap();
+    assert(d.named("Font"));
+    for (int i=0;i<3;++i) {
+      d.key(97,30+33*i); capture();
+      keychain::Screen sample;
+      sample.clear();
+      menu::bold(sample,8,3,"FONT");
+      menu::battery(sample,services.info);
+      pixel::center(sample,21,"READY",2);
+      pixel::center(sample,47,"FLOW",3);
+      pixel::center(sample,78,"82%",4);
+      pixel::center(sample,114,i==0?"GABARITO":i==1?"GAEGU":"PIXEL");
+      fwrite(sample.pixels,1,sizeof sample.pixels,stdout);
+    }
+    return 0;
+  }
+  if (argc==2 && !strcmp(argv[1],"--update")) {
+    services.info.batteryMv=3952;
+    d.hold(); d.pick(2,5); showUpdate();
+    return 0;
+  }
   if (argc==2 && !strcmp(argv[1],"--keyboard")) {
     auto capture=[&] { fwrite(d.screen.pixels,1,sizeof d.screen.pixels,stdout); };
     services.info.batteryMv=3952;
     d.hold(); d.pick(2,5);
-    d.point(1,4); capture();
+    d.point(1,menu::wifiCount); capture();
     d.tap();
     d.key(14,116); // Capital K.
     d.move(96,80); capture();
@@ -626,8 +813,11 @@ int main(int argc,char** argv) {
     d.tap(); d.point(2,7); capture();
     d.tap(); d.point(1,4); capture();
     d.back(); d.back(); d.point(2,5); capture();
-    d.tap(); d.point(0,4); capture();
-    d.back(); d.point(3,5); capture();
+    d.tap(); d.point(0,menu::wifiCount); capture();
+    showUpdate();
+    services.job={};
+    services.info.wifi=MenuServices::Wifi::Off;
+    d.back(); d.back(); d.point(3,5); capture();
     d.tap();
     d.f.accelX=.537f; d.f.accelY=.291f; d.f.accelZ=.771f;
     d.f.gyroReady=true; d.f.gyroX=45.f; d.f.gyroY=-62.f; d.f.gyroZ=23.f;
@@ -688,6 +878,7 @@ int main(int argc,char** argv) {
   d.back(); d.back();
   assert(d.named("Menu"));
   checkWifi(d,services);
+  if (ota::supported) checkUpdates(d,services);
   checkStorageAndSound(d,services);
   d.pick(3,5);
   assert(d.named("Settings"));
@@ -709,8 +900,8 @@ int main(int argc,char** argv) {
   assert(d.named("FLOW"));
   d.hold();
   d.pick(2,5);
-  d.pick(0,4);
+  d.pick(0,menu::wifiCount);
   d.step(120001);
   assert(d.named("FLOW"));
-  puts("Launcher passed: aim, play angles, latching, navigation, Wi-Fi, records, sensors, storage and sound");
+  puts("Launcher passed: aim, play angles, latching, navigation, Wi-Fi, update confirmation, cancellation, records, sensors, storage and sound");
 }

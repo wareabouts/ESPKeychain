@@ -613,7 +613,7 @@ class Swarm final : public keychain::Game {
       const char* tip=k>=0?items[k].tip:i==0?"HEAL TO FULL":i==1?"BLAST ALL FOES":"+1000 POINTS";
       pixel::text(s,23,y+17,tip,1,!chosen);
     }
-    pixel::center(s,116,"TILT + TAP TO PICK");
+    pixel::text(s,10,116,"TILT + TAP TO PICK");
   }
 
   static void button(Screen& s,const char* label) {
@@ -653,11 +653,11 @@ class Swarm final : public keychain::Game {
       }
     }
     if(room>unlocked) {
-      center(s,102,room==1?"SURVIVE 1:00":"SURVIVE 2:00");
-      center(s,115,room==1?"IN GROVE":"IN RUINS");
+      pixel::text(s,10,102,room==1?"SURVIVE 1:00":"SURVIVE 2:00");
+      pixel::text(s,10,115,room==1?"IN GROVE":"IN RUINS");
     } else {
-      center(s,102,"TILT UP OR DOWN");
-      center(s,115,"TAP TO START");
+      pixel::text(s,10,102,"TILT UP OR DOWN");
+      pixel::text(s,10,115,"TAP TO START");
     }
   }
 
@@ -665,11 +665,11 @@ class Swarm final : public keychain::Game {
     if(view==View::Title) return stages(s);
     if(view==View::SaveError) {
       pixel::center(s,10,"PROGRESS",2);
-      pixel::center(s,35,unlocked?"UNLOCK NOT SAVED":"STAGES NOT LOADED");
-      pixel::center(s,54,"TAP TO RETRY");
-      pixel::center(s,79,"OR DOUBLE TAP");
-      pixel::center(s,92,"TO PLAY USING");
-      pixel::center(s,105,"CURRENT UNLOCKS");
+      pixel::text(s,10,35,unlocked?"UNLOCK NOT SAVED":"STAGES NOT LOADED");
+      pixel::text(s,10,54,"TAP TO RETRY");
+      pixel::text(s,10,79,"OR DOUBLE TAP");
+      pixel::text(s,10,92,"TO PLAY USING");
+      pixel::text(s,10,105,"CURRENT UNLOCKS");
       return;
     }
     const bool paused=view==View::Paused;
@@ -686,8 +686,8 @@ class Swarm final : public keychain::Game {
     snprintf(buf,sizeof buf,"%d PTS",points);
     pixel::center(s,82,buf,points>999999?1:2);
     if(paused) {
-      pixel::center(s,103,"TAP TO RESUME");
-      pixel::center(s,116,"2X TO END RUN");
+      pixel::text(s,10,103,"TAP TO RESUME");
+      pixel::text(s,10,116,"2X TO END RUN");
     } else button(s,unsaved?"TAP TO RETRY SAVE":"TAP FOR STAGES");
   }
 

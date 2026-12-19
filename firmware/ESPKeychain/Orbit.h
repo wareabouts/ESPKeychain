@@ -221,9 +221,9 @@ class Orbit final : public keychain::Game {
         s.plot(x,45);
         s.plot(x+2,60);
       }
-      center(s,69,"TILT LEFT OR RIGHT");
-      center(s,81,"TAP TO FIRE");
-      center(s,93,"STOP ALL 8 WAVES");
+      pixel::text(s,9,69,"TILT LEFT OR RIGHT");
+      pixel::text(s,9,81,"TAP TO FIRE");
+      pixel::text(s,9,93,"STOP ALL 8 WAVES");
     } else {
       snprintf(label,sizeof label,"%d PTS",points);
       center(s,32,label,2);

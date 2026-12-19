@@ -248,8 +248,8 @@ class Racing final : public keychain::Game {
       fill(s,5,40,118,47,false);
       fill(s,7,42,114,17);
       center(s,44,"PAUSED",2,false);
-      center(s,64,"TAP TO RESUME");
-      center(s,76,"DOUBLE FOR COURSES");
+      pixel::text(s,10,64,"TAP TO RESUME");
+      pixel::text(s,10,76,"DOUBLE FOR COURSES");
     } else if(view==View::Countdown || time<560) {
       char word[2]={char('1'+(countdown?countdown-1:0)/1000),0};
       const int w=countdown?25:42;
@@ -320,8 +320,8 @@ class Racing final : public keychain::Game {
       snprintf(label,sizeof label,"%02u:%02u.%02u",unsigned(ms/60000),unsigned(ms/1000%60),unsigned(ms/10%100));
       center(s,57,label,2);
       split(s,25,74);
-      center(s,90,"SET YOUR ANGLE");
-      center(s,100,"DOUBLE FOR COURSES");
+      pixel::text(s,10,90,"SET YOUR ANGLE");
+      pixel::text(s,10,100,"DOUBLE FOR COURSES");
       fill(s,16,109,96,15);
       center(s,113,"TAP TO RETRY",1,false);
       confetti(s);

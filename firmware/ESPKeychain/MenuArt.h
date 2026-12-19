@@ -16,11 +16,11 @@ using keychain::Screen;
 using Status = MenuServices::Status;
 using Wifi = MenuServices::Wifi;
 enum class Icon { App, Flow, Maze, Pen, Jelly, Target, Ship, Car, Apps, Cup, Signal, Gear, Qr, Info, Stop,
-                  Tilt, Accel, Gyro, Oled, Battery, Chip, Radios, Storage, Swarm, Plane, Runner, Show, Reset, Sound };
+                  Tilt, Accel, Gyro, Oled, Battery, Chip, Radios, Storage, Swarm, Plane, Runner, Show, Reset, Update, Font, Sound };
 enum class Page { Home, Apps, Best, Boards, Wifi, Settings };
 
 inline void center(Screen& s, int y, const char* word, int size=1, bool ink=true) {
-  text(s, (128-(int(strlen(word))*6-1)*size)/2, y, word, size, ink);
+  pixel::center(s,y,word,size,ink);
 }
 
 inline void bold(Screen& s, int x, int y, const char* word, bool ink=true) {
@@ -108,9 +108,10 @@ inline void header(Screen& s, const Status& info) {
 }
 
 constexpr unsigned gyroProbe = 2, storageProbe = 7, probeCount = 8, boardPages = 4;
+constexpr unsigned updateTile = 4, wifiCount = updateTile+1;
 // Sound is a control, so skip it when tapping NEXT through diagnostics.
 constexpr unsigned soundPage = probeCount, progressPage = soundPage+1,
-                   scoresPage = progressPage+1, settingsCount = scoresPage+1;
+                   scoresPage = progressPage+1, fontPage = scoresPage+1, settingsCount = fontPage+1;
 
 // Hit testing and painting must agree on every tile.
 constexpr unsigned countFor(Page page, unsigned appCount, bool hasScores) {
@@ -118,7 +119,7 @@ constexpr unsigned countFor(Page page, unsigned appCount, bool hasScores) {
     case Page::Home: return hasScores ? 5 : 4;
     case Page::Apps: return appCount;
     case Page::Best: return 7;
-    case Page::Wifi: return 4;
+    case Page::Wifi: return wifiCount;
     case Page::Boards: return boardPages;
     case Page::Settings: return settingsCount;
   }
@@ -155,6 +156,8 @@ inline void icon(Screen& s, Icon which, int x, int y, bool ink) {
     {0x0000,0x00f0,0x01f8,0x0ff8,0x0314,0x0df8,0x03e2,0x077e,0x0b80,0x07e0,0x1c70,0x0038,0x0000}, // Runner
     {0x0000,0x0ffe,0x1001,0x1841,0x14e1,0x11f1,0x10e5,0x1043,0x1001,0x0ffe,0x00e0,0x03f8,0x0000}, // Show
     {0x0000,0x01f0,0x0e1c,0x0c06,0x0f02,0x0003,0x0003,0x1803,0x0c06,0x060c,0x03f8,0x0000,0x0000}, // Reset
+    {0x00e0,0x00e0,0x00e0,0x00e0,0x0ffe,0x07fc,0x03f8,0x11f1,0x10e1,0x1041,0x1001,0x1fff,0x0ffe}, // Update
+    {0x0000,0x0038,0x0038,0x006c,0x006c,0x00c6,0x00fe,0x00fe,0x1d83,0x1583,0x1d83,0x0000,0x0000}, // Font
     {0x0044,0x00c2,0x01d2,0x03c9,0x1fc9,0x1fc9,0x1fc9,0x1fc9,0x1fc9,0x03c9,0x01d2,0x00c2,0x0044}, // Sound
   };
   static_assert(sizeof rows / sizeof rows[0] == unsigned(Icon::Sound));
@@ -262,8 +265,10 @@ inline const char* wifiAction(Wifi state, unsigned selected, bool available) {
   if (state==Wifi::JoinError && selected==1) return "RETRY JOIN";
   const bool hosting=state==Wifi::Ready;
   const bool client=state==Wifi::Connected || state==Wifi::Connecting;
+  if (selected==updateTile) return !ota::supported ? "USB ONLY" : hosting ? "STOP FIRST" :
+      state==Wifi::Connected ? "CHECK NOW" : "NEED WI-FI";
   if (selected==0) return hosting ? "QR CODE" : client ? "STOP FIRST" : "START AP";
-  if (selected==1) return hosting ? "STOP FIRST" : client ? "STATUS" : "ENTER NAME";
+  if (selected==1) return hosting ? "STOP FIRST" : client ? "STATUS" : "JOIN WI-FI";
   if (selected==2) return hosting ? "KEY + IP" : client ? "STATUS" : "OFFLINE";
   return hosting || client ? "DISCONNECT" : "OFFLINE";
 }
@@ -292,15 +297,17 @@ void tiles(Screen& s,Page page,Grid grid,const Aim& aim,const Status& info,
     {Icon::Maze,"01-04"},{Icon::Maze,"05-08"},{Icon::Maze,"09-12"},{Icon::Maze,"13-16"}
   };
   static constexpr Choice wifi[]={
-    {Icon::Qr,"HOST"},{Icon::Signal,"JOIN"},{Icon::Info,"DETAILS"},{Icon::Stop,"STOP"}
+    {Icon::Qr,"HOST"},{Icon::Signal,"JOIN"},{Icon::Info,"DETAILS"},{Icon::Stop,"STOP"},
+    {Icon::Update,"UPDATE"}
   };
   static constexpr Choice settings[]={
     {Icon::Tilt,"TILT"},{Icon::Accel,"ACCEL"},{Icon::Gyro,"GYRO"},
     {Icon::Oled,"OLED"},{Icon::Battery,"POWER"},{Icon::Chip,"SYSTEM"},
     {Icon::Radios,"RADIOS"},{Icon::Storage,"SPACE"},{Icon::Sound,"SOUND"},
-    {Icon::Reset,"RUNS"},{Icon::Reset,"SCORES"}
+    {Icon::Reset,"RUNS"},{Icon::Reset,"SCORES"},{Icon::Font,"FONT"}
   };
   static_assert(sizeof settings/sizeof settings[0]==settingsCount);
+  static_assert(sizeof wifi/sizeof wifi[0]==wifiCount);
   static_assert(sizeof boards/sizeof boards[0]==boardPages);
   const Choice* items=nullptr;
   const char* title="MENU";
@@ -347,6 +354,11 @@ void tiles(Screen& s,Page page,Grid grid,const Aim& aim,const Status& info,
     const int cx=box.x+box.w/2, cy=box.y+box.h/2;
     const bool active=i==hot, ink=!active || pressed;
     card(s,box,active,pressed);
+    if (page==Page::Wifi && item==updateTile) {
+      icon(s,Icon::Update,12,cy,ink);
+      text(s,23,cy-3,"FIRMWARE UPDATE",1,ink);
+      continue;
+    }
     const bool shortcut=page==Page::Home && item==grid.count-1;
     if (page==Page::Best && box.h<26) {
       icon(s,items[item].icon,cx-25,cy,ink);
@@ -472,8 +484,8 @@ inline void pattern(Screen& s) {
 // strip is a separate bipolar Z gauge. Values use native GY-521 axes.
 inline void axes(Screen& s, const keychain::Frame& f, bool gyro) {
   if (gyro && !f.gyroReady) {
-    center(s,58,"GYRO WAKING");
-    center(s,76,"TURN TO TEST");
+    pixel::text(s,6,58,"GYRO WAKING");
+    pixel::text(s,6,76,"TURN TO TEST");
     return;
   }
   const float v[] = {gyro ? f.gyroX : f.accelX, gyro ? f.gyroY : f.accelY,
@@ -520,8 +532,8 @@ inline void storage(Screen& s, const Status& info) {
     metric(s,78,"FREE",value);
   } else {
     metric(s,36,"FIRMWARE","N/A");
-    center(s,55,"CHECK APP PARTITION");
-    center(s,71,"AUTO RETRY 1S");
+    pixel::text(s,6,55,"CHECK APP PARTITION");
+    pixel::text(s,6,71,"AUTO RETRY 1S");
   }
   fill(s,3,90,122,1);
   if (info.nvsTotal) {
@@ -622,20 +634,20 @@ inline void diagnostics(Screen& s, unsigned probe, const keychain::Frame& f, con
     case 4:
       if (info.batteryMv) {
         snprintf(value,sizeof value,"%u MV",info.batteryMv);
-        center(s,42,value,2);
+        pixel::text(s,6,42,value,2);
         snprintf(value,sizeof value,"ESTIMATE %d%%",Battery::percent(info.batteryMv));
-        center(s,68,value);
-        center(s,84,info.usbHost?"USB HOST LINK":"NO USB DATA LINK");
-        center(s,98,"RED LED FOR CHARGE");
+        pixel::text(s,6,68,value);
+        pixel::text(s,6,84,info.usbHost?"USB HOST LINK":"NO USB DATA LINK");
+        pixel::text(s,6,98,"RED LED FOR CHARGE");
       } else {
 #if KEYCHAIN_BATTERY_DIVIDER
-        center(s,42,"NO READING",2);
-        center(s,68,"CHECK D0 DIVIDER");
-        center(s,86,"AUTO RETRY 5S");
+        pixel::text(s,6,42,"NO READING",2);
+        pixel::text(s,6,68,"CHECK D0 DIVIDER");
+        pixel::text(s,6,86,"AUTO RETRY 5S");
 #else
-        center(s,42,"DISABLED",2);
-        center(s,68,"D0 DIVIDER REQUIRED");
-        center(s,86,"SEE POWERCONFIG.H");
+        pixel::text(s,6,42,"DISABLED",2);
+        pixel::text(s,6,68,"D0 DIVIDER REQUIRED");
+        pixel::text(s,6,86,"SEE POWERCONFIG.H");
 #endif
       }
       break;

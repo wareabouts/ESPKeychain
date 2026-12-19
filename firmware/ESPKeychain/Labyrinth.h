@@ -297,7 +297,7 @@ class Labyrinth final : public keychain::Game {
   }
 
   static void center(Screen& s, int y, const char* label, int size=1, bool ink=true) {
-    pixel::text(s, (128 - (int(strlen(label))*6-1)*size)/2, y, label, size, ink);
+    pixel::center(s,y,label,size,ink);
   }
 
   void card(Screen& s) const {
@@ -308,9 +308,9 @@ class Labyrinth final : public keychain::Game {
     center(s, 43, intro ? "LABYRINTH" : clear ? "CLEAR!" : "ALL CLEAR", 2, false);
     if (intro) {
       cup(s, 19, 71);
-      pixel::text(s, 36, 68, "TILT TO CUP");
-      center(s, 80, "TAP FOR SLOW");
-      center(s, 90, "DOUBLE TAP RETRY");
+      pixel::text(s, 31, 68, "TILT TO CUP");
+      pixel::text(s, 31, 80, "TAP FOR SLOW");
+      pixel::text(s, 31, 90, "DOUBLE TO RETRY");
     } else {
       char time[22];
       snprintf(time,sizeof time,"%u.%03u S",attemptMs/1000,attemptMs%1000);

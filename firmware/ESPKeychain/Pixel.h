@@ -1,9 +1,15 @@
 #pragma once
 #include "Keychain.h"
+#include "FontBitmaps.h"
 
 // Small opaque strokes, with the same page layout as the OLED.
 namespace pixel {
 using keychain::Screen;
+
+enum class Face : uint8_t { Gabarito, Gaegu, Pixel };
+inline Face selectedFace = Face::Gabarito;
+inline Face face() { return selectedFace; }
+inline void setFace(Face f) { selectedFace = f <= Face::Pixel ? f : Face::Gabarito; }
 
 inline void dot(Screen& s, int x, int y, bool ink = true) {
   if (unsigned(x) >= 128 || unsigned(y) >= 128) return;
@@ -20,7 +26,7 @@ inline void fill(Screen& s, int x, int y, int w, int h, bool ink = true) {
 }
 
 // Five columns, least significant bit at the top.
-inline void text(Screen& s, int x, int y, const char* str, int scale = 1, bool ink = true) {
+inline void pixelText(Screen& s, int x, int y, const char* str, int scale, bool ink) {
   static constexpr char alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.:/-+!<>% ";
   static constexpr uint8_t font[][5] = {
     {126,9,9,9,126}, {127,73,73,73,54}, {62,65,65,65,34}, {127,65,65,34,28},
@@ -47,7 +53,56 @@ inline void text(Screen& s, int x, int y, const char* str, int scale = 1, bool i
           fill(s, x+i*scale, y+j*scale, scale, scale, ink);
   }
 }
+// A glyph's columns have the same bit order as the panel. At 14, 21
+// and 28 pixels tall each column takes exactly 'scale' bytes of flash.
+inline void drawText(Screen& s, int x, int y, const char* word, int scale, bool ink, bool centered,
+                     Face style = face()) {
+  const int length = int(strlen(word));
+  if (!length || scale <= 0) return;
+  const int budget = (length * 6 - 1) * scale;
+  if (scale < 2 || scale > 4 || style >= Face::Pixel) {
+    pixelText(s, centered ? (128-budget)/2 : x, y, word, scale, ink);
+    return;
+  }
+  const auto& font = fonts::sizes[unsigned(style)][scale-2];
+  auto columns = [&](char c) -> const uint16_t* {
+    const char* p = strchr(fonts::letters, c);
+    return p ? font.offsets + (p - fonts::letters) : nullptr;
+  };
+  int width = 0;
+  for (const char* p = word; *p; ++p) {
+    const auto* gl = columns(*p);
+    width += gl ? gl[1]-gl[0] : 2*scale;
+  }
+  // Respect the existing 5x7 layout, even for wide names like WWW.
+  // Tighten tracking before resampling any strokes.
+  int gap = scale;
+  while (gap > 1 && width + gap*(length-1) > budget) --gap;
+  const int space = gap*(length-1);
+  const int target = width + space > budget ? budget-space : width;
+  if (centered) x = (128 - target - space)/2;
+  int used = 0, drawn = 0;
+  for (const char* p = word; *p; ++p) {
+    const auto* gl = columns(*p);
+    const int src = gl ? gl[1]-gl[0] : 2*scale;
+    used += src;
+    const int dst = (used*target + width/2)/width - drawn;
+    if (gl) {
+      for (int i = 0; i < dst; ++i) {
+        const auto* data = font.columns + (gl[0] + (2*i+1)*src/(2*dst))*scale;
+        for (int j = 0; j < scale*7; ++j)
+          if (data[j >> 3] & (1 << (j & 7))) dot(s, x+i, y+j, ink);
+      }
+    }
+    x += dst + gap;
+    drawn += dst;
+  }
+}
+inline void text(Screen& s, int x, int y, const char* word, int scale=1, bool ink=true) {
+  if (scale == 1) pixelText(s, x, y, word, 1, ink);
+  else drawText(s, x, y, word, scale, ink, false);
+}
 inline void center(Screen& s, int y, const char* word, int scale=1, bool ink=true) {
-  text(s, (128-(int(strlen(word))*6-1)*scale)/2, y, word, scale, ink);
+  drawText(s, 0, y, word, scale, ink, true);
 }
 }  // namespace pixel

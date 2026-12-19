@@ -2,6 +2,8 @@
 #include "Scores.h"
 #include "PlayAngle.h"
 #include "JoinScreen.h"
+#include "UpdatePanel.h"
+#include "FontPanel.h"
 
 // The sketch owns the app list and each game's state. Menu navigation and
 // recording scores pause the app's clock, including the button's tap window.
@@ -35,10 +37,12 @@ class Launcher final : public keychain::Game {
   }
 
   const char* name() const override {
+    if (view==View::Update) return "Update";
     if (view==View::Reset) return "Reset";
     if (view==View::Center) return "Center";
     if (view==View::Light) return "Brightness";
     if (view==View::Sound) return "Sound";
+    if (view==View::Font) return "Font";
     if (view==View::Play) return apps[active].title;
     if (view==View::Entry || view==View::Browse) return "Scores";
     switch (page) {
@@ -53,6 +57,7 @@ class Launcher final : public keychain::Game {
   }
 
   void begin() override {
+    fontPanel.load();
     angle=menuAngle={};
     join.clear();
     active = selected = 0;
@@ -98,6 +103,16 @@ class Launcher final : public keychain::Game {
       (view==View::Entry ? angle : menuAngle).apply(f);
       if (f.held || f.released || f.redraw || f.singleTap) lastAction=f.nowMs;
       const uint32_t timeout = view==View::Tiles ? 30000u : 120000u;
+      if (view==View::Update) {
+        const auto action=updater.update(*services,f,screen,lastAction);
+        if (action==UpdatePanel::Action::Back) return openGrid(Page::Wifi,f,screen);
+        if (action==UpdatePanel::Action::Join) {
+          view=View::Join;
+          join.begin(false);
+          return paint(f,screen);
+        }
+        if (f.nowMs-lastAction<timeout) return;
+      }
       // Never time out in the middle of signing a score or retrying a save.
       if (view!=View::Entry && f.nowMs-lastAction>=timeout) {
         if (view==View::Join) join.clear();
@@ -123,7 +138,7 @@ class Launcher final : public keychain::Game {
         if (page==Page::Boards) return openGrid(Page::Best,f,screen);
         if (page!=Page::Home) return openGrid(Page::Home,f,screen);
         resume(f,screen);
-      } else if (view==View::Tiles || view==View::Sound || view==View::Light || view==View::Join) {
+      } else if (view==View::Tiles || view==View::Font || view==View::Sound || view==View::Light || view==View::Join) {
         if (!f.singleTap) return point(f,screen);
         pending=false;
         if (view!=View::Tiles || page!=Page::Apps) return select(f,screen);
@@ -158,7 +173,7 @@ class Launcher final : public keychain::Game {
   }
 
  private:
-  enum class View { Play, Center, Tiles, Light, Join, QR, Credentials, Test, Sound, Reset, Browse, Entry };
+  enum class View { Play, Center, Tiles, Light, Join, Update, QR, Credentials, Test, Sound, Font, Reset, Browse, Entry };
   using Page = menu::Page;
   using Wifi = MenuServices::Wifi;
   using Status = MenuServices::Status;
@@ -177,6 +192,8 @@ class Launcher final : public keychain::Game {
   Status status() const { return services ? services->status() : Status{}; }
   menu::Aim aim;
   JoinScreen join;
+  UpdatePanel updater;
+  FontPanel fontPanel;
   PlayAngle angle, menuAngle;
   bool centeringMenu=false;
   PlayAngle::Vector centerPress;
@@ -259,9 +276,9 @@ class Launcher final : public keychain::Game {
     const bool failed=resetState==ResetState::Retry;
     menu::icon(screen,records ? Icon::Cup : Icon::Reset,64,12,true);
     menu::center(screen,25,records ? "SCORES" : "RUNS",2);
-    menu::center(screen,48,done ? "RESET COMPLETE" : failed ? "RESET INCOMPLETE" : "ERASE FOR ALL GAMES?");
-    menu::center(screen,61,records ? "POINTS AND TIMES" : "RUNS AND UNLOCKS");
-    menu::center(screen,74,records ? "KEEP GAME PROGRESS" : "KEEP HIGH SCORES");
+    pixel::text(screen,5,48,done ? "RESET COMPLETE" : failed ? "RESET INCOMPLETE" : "ERASE FOR ALL GAMES?");
+    pixel::text(screen,5,61,records ? "POINTS AND TIMES" : "RUNS AND UNLOCKS");
+    pixel::text(screen,5,74,records ? "KEEP GAME PROGRESS" : "KEEP HIGH SCORES");
     if (!done) {
       pixel::fill(screen,9,89,110,15);
       menu::center(screen,93,failed ? "HOLD TO RETRY" : "HOLD TO ERASE",1,false);
@@ -322,6 +339,10 @@ class Launcher final : public keychain::Game {
 
   void selectWifi(const Frame& f, Screen& screen) {
     if (!services) return;
+    if (selected==menu::updateTile) {
+      view=View::Update;
+      return updater.begin(*services,screen,f.nowMs);
+    }
     const auto state=status().wifi;
     const bool host=state==Wifi::Ready;
     const bool client=state==Wifi::Connecting || state==Wifi::Connected;
@@ -344,6 +365,10 @@ class Launcher final : public keychain::Game {
     if (view==View::Light) {
       if (aim.y>=89) { view=View::Test; selected=3; }
       else if (services) services->setBrightness(menu::barIndex(aim,5));
+      return paint(f,screen);
+    }
+    if (view==View::Font) {
+      fontPanel.apply(aim);
       return paint(f,screen);
     }
     if (view==View::Sound) {
@@ -394,7 +419,8 @@ class Launcher final : public keychain::Game {
           resetState=ResetState::Ask;
           break;
         }
-        view=selected==menu::soundPage ? View::Sound : selected==3 ? View::Light : View::Test;
+        if (selected==menu::fontPage) view=View::Font;
+        else view=selected==menu::soundPage ? View::Sound : selected==3 ? View::Light : View::Test;
         break;
       case Page::Wifi: return selectWifi(f,screen);
     }
@@ -432,6 +458,7 @@ class Launcher final : public keychain::Game {
       return menu::tiles(screen,page,layout(),aim,info,apps,scores!=nullptr,services!=nullptr,pending);
     if (view==View::Join) return join.draw(screen,aim,pending,info);
     if (view==View::Light) return menu::lightPanel(screen,info,aim,pending);
+    if (view==View::Font) return fontPanel.draw(screen,info,aim,pending);
     if (view==View::Sound) return menu::soundPanel(screen,info,services!=nullptr,aim,pending);
     menu::header(screen,info);
     if (view==View::Test) menu::diagnostics(screen,selected,f,info);

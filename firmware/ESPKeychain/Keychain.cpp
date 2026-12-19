@@ -5,11 +5,20 @@
 #include "Sound.h"
 #include "DisplayPrefs.h"
 #include "UsbHost.h"
+#include "Update.h"
 #include <Arduino.h>
 #include <Wire.h>
 #include "driver/gpio.h"
 #include "driver/rtc_io.h"
 #include "esp_sleep.h"
+#ifdef ARDUINO
+#include "TrialBoot.h"
+
+// Arduino normally accepts the image before setup(), before either I2C
+// peripheral has been reached. Defer this decision to the first real frame.
+extern "C" bool verifyRollbackLater() { return true; }
+static ota::TrialBoot trial;
+#endif
 
 #if !defined(CONFIG_IDF_TARGET_ESP32C6)
 #error Select the XIAO_ESP32C6 board for this sketch.
@@ -344,6 +353,9 @@ void renderFrame(const Battery* battery) {
     if (badge) overlay.restore(screen);
     if (sent != Result::Ok) return deviceFault(sent);
     screen.dirty = false;
+#ifdef ARDUINO
+    if (screen.panelOn && powered()) trial.frameShown(millis());
+#endif
   }
 }
 }  // namespace
@@ -366,6 +378,9 @@ void start(Game& selected, void (*diagnostic)()) {
   frame = {};
   frame.wokeFromSlide = esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_EXT1;
   Serial.begin(115200);  // Never wait for USB enumeration.
+#ifdef ARDUINO
+  trial.begin(millis());
+#endif
   const bool inputOK = rtc_gpio_deinit(slide) == ESP_OK;
   // D1 is strictly an input. Pole B connects the rail to 3V3 in ON and
   // discharges it through 1 kΩ in OFF. Never pull the idle rail high.
@@ -384,10 +399,22 @@ void tick(Battery* battery) {
   delay(1);  // Yield without a blocking game loop or a wait for the host.
   speaker.poll();
   const uint32_t now = millis();
+#ifdef ARDUINO
+  trial.poll(now);
+  const bool updating=ota::status().busy();
+#else
+  constexpr bool updating=false;
+#endif
   // A monitor opened after USB enumeration can miss startup errors. Answer
   // on demand without starting a transfer, waking modules or restarting play.
   const int command = state != State::Settling && Serial.available() ? Serial.read() : -1;
   if (command == '?') {
+    char version[32];
+    snprintf(version,sizeof version,"Firmware build %lu",(unsigned long)ota::build);
+    Serial.println(version);
+#ifdef ARDUINO
+    trial.status();
+#endif
     if (state == State::Fatal || state == State::Retry) Serial.println(faultMessage);
     else if (powered()) {
       if (state == State::Pause) Serial.print("Low battery pause | Slide OFF and charge");
@@ -406,7 +433,8 @@ void tick(Battery* battery) {
       }
     }
   }
-  if (command >= 0 && runDiagnostic && state == State::Playing && busStarted && powered() &&
+  if (updating) matched=0;
+  if (!updating && command >= 0 && runDiagnostic && state == State::Playing && busStarted && powered() &&
       !(battery && battery->paused)) {
     static constexpr char request[] = "BENCH!";
     matched = command == request[matched] ? matched+1 : 0;
@@ -446,7 +474,10 @@ void tick(Battery* battery) {
   }
   if (state == State::Settling) {
     if (now - stableSince < settleMs) return;
-    if (!on) return sleepNow();
+    if (!on) {
+      if (updating) return;  // Allow the transfer to close before deep sleep.
+      return sleepNow();
+    }
     pinMode(D8, INPUT_PULLUP);
     pinMode(LED_BUILTIN, OUTPUT);
     rawButton = frame.held = digitalRead(D8) == LOW;

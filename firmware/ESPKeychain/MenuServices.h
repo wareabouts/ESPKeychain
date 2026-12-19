@@ -1,5 +1,6 @@
 #pragma once
 #include "Keychain.h"
+#include "Update.h"
 
 // Values in a snapshot must stay valid until the next service call. Reading a
 // snapshot never enables a radio. A battery voltage of zero means unavailable.
@@ -26,6 +27,10 @@ struct MenuServices {
   virtual Status status() const = 0;
   virtual void setWifi(bool on) = 0;
   virtual void joinWifi(const char*, const char*) {}
+  virtual ota::Status updateStatus() const { return {}; }
+  virtual void checkUpdate() {}
+  virtual void installUpdate() {}
+  virtual void cancelUpdate() {}
   virtual void setVolume(unsigned) {}
   virtual void setBrightness(unsigned) {}
   virtual void setMusic(bool) {}

@@ -516,8 +516,8 @@ class Gino final : public keychain::Game {
         fill(s,61+side*43,63,7,1);
         fill(s,63+side*47,68,4,1);
       }
-      center(s,84,"TILT TO RUN");
-      center(s,96,"TAP JUMP / 2X SPARK");
+      pixel::text(s,7,84,"TILT TO RUN");
+      pixel::text(s,7,96,"TAP JUMP / 2X SPARK");
     } else {
       char label[24];
       const bool lost=view==View::Lost;

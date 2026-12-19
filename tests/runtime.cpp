@@ -22,6 +22,7 @@ void testSketch() {
   Serial.incoming = '?';
   loop();
   assert(Serial.log.find("OLED and motion active") != std::string::npos);
+  assert(Serial.log.find("Firmware build ") != std::string::npos);
   const int first = Wire.dataBytes;
   assert(Wire.tiltReads == 1);
   for (int i = 0; i < 80; ++i) loop();
@@ -124,6 +125,10 @@ void testSketch() {
   tap(); tap();
   status("Menu");
   pick(2,5);
+  status("Wi-Fi");
+  pick(menu::updateTile,menu::wifiCount);
+  status("Update"); // Offline. No network checks or writes.
+  tap(); tap();
   status("Wi-Fi");
   tap(); tap();
   status("Menu");

@@ -584,9 +584,9 @@ class Dogfight final : public keychain::Game {
         }
       }
       plane(s,cam,cam.up*6.2f-cam.nose*1.8f,Basis(-.42f,.16f,-.46f),true);
-      pixel::center(s,72,"TILT TO TURN");
-      pixel::center(s,82,"PULL BACK TO CLIMB");
-      pixel::center(s,92,"TAP TO FIRE");
+      pixel::text(s,9,72,"TILT TO TURN");
+      pixel::text(s,9,82,"PULL BACK TO CLIMB");
+      pixel::text(s,9,92,"TAP TO FIRE");
     } else {
       char text[24];
       pixel::center(s,33,"SHOT DOWN");

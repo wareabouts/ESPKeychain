@@ -283,20 +283,20 @@ class Hunter final : public keychain::Game {
       fill(s,0,57,128,48,false);
       bullseye(s,{60,42});
       sight(s,{64,40});
-      center(s,61,"TILT TO AIM");
-      center(s,73,"TAP TO FIRE");
-      center(s,85,"CENTER 40 / RIM 8");
-      center(s,95,"3 ROUNDS X 20S");
+      pixel::text(s,11,61,"TILT TO AIM");
+      pixel::text(s,11,73,"TAP TO FIRE");
+      pixel::text(s,11,85,"CENTER 40 / RIM 8");
+      pixel::text(s,11,95,"3 ROUNDS X 20S");
     } else {
       char label[24];
       snprintf(label,sizeof label,"%d PTS",points);
       center(s,32,label,2);
       snprintf(label,sizeof label,"HITS  %2d / 32",hits);
-      center(s,56,label);
+      pixel::text(s,11,56,label);
       snprintf(label,sizeof label,"BULLSEYES  %2d",centers);
-      center(s,70,label);
+      pixel::text(s,11,70,label);
       snprintf(label,sizeof label,"SHOTS  %u",unsigned(shots));
-      center(s,84,label);
+      pixel::text(s,11,84,label);
     }
     fill(s,16,106,96,15,false);
     fill(s,18,108,92,11);

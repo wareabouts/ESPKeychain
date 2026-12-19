@@ -25,9 +25,9 @@ inline int nvs_get_stats(const char* partition,nvs_stats_t* stats) {
   return fakeNvs::statsFail ? -1 : ESP_OK;
 }
 inline int nvs_open(const char* name, int mode,nvs_handle_t* h) {
-  assert(!strcmp(name,"arcade") || !strcmp(name,"progress"));
+  assert(!strcmp(name,"arcade") || !strcmp(name,"progress") || !strcmp(name,"wifiSaved"));
   fakeNvs::erased.clear();
-  fakeNvs::prefix=!strcmp(name,"progress") ? "progress/" : "";
+  fakeNvs::prefix=!strcmp(name,"progress") ? "progress/" : !strcmp(name,"wifiSaved") ? "wifiSaved/" : "";
   if (fakeNvs::failOpen) return -1;
   *h=mode;
   return ESP_OK;

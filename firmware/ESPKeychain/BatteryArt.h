@@ -45,7 +45,7 @@ inline void reminder(Screen& s, const Battery& b) {
     center(s,57,"CHECK D0 DIVIDER");
   }
   fill(s,10,73,108,1);
-  center(s,84,ready ? "TAP TO" : "SLIDE OFF",2);
-  center(s,105,ready ? "RESUME" : "AND CHARGE",2);
+  pixel::text(s,5,84,ready ? "TAP TO" : "SLIDE OFF",2);
+  pixel::text(s,5,105,ready ? "RESUME" : "AND CHARGE",2);
 }
 } // namespace batteryArt

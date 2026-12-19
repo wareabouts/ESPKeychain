@@ -91,7 +91,7 @@ If you get stuck, wait for **TAP TO TOW** and tap once. You'll restart upright a
 
 **Best** keeps the top five positive scores in Hunter, Orbit, Swarm, Dogfight and Gino, the five quickest three-lap times on each Racing course and the fastest successful attempt on each Labyrinth board. In Racing, tap to cycle through courses. Older times appear under Classic if present. For Labyrinth, choose a group of four boards. A failed write keeps the entry on screen for another attempt.
 
-To start over, open **Settings → More**. **Runs** restarts the games that keep scores and clears Swarm stage unlocks. Your records stay intact. **Scores** clears the leaderboards and leaves your runs and unlocks alone. On either prompt, tap to cancel or start a fresh hold to confirm. Both options keep sound and brightness settings. If you see **Reset incomplete**, hold again to retry.
+To start over, open **Settings → More**. **Runs** restarts the games that keep scores and clears Swarm stage unlocks. Your records stay intact. **Scores** clears the leaderboards and leaves your runs and unlocks alone. On either prompt, tap to cancel or start a fresh hold to confirm. Both keep your font, brightness, sound and saved networks. If you see **Reset incomplete**, hold again to retry.
 
 ### Battery, storage and sound
 
@@ -104,6 +104,12 @@ Open **Settings → OLED** for five brightness levels. Aim at a bar and tap to s
 Tap the **volume and music strip** on the main menu or open **Settings → More → Sound**. Tap the crossed speaker to mute, or choose a rising bar for **Low**, **Med** or **High**. Tap **Test** to hear the current level. Volume starts muted. Music starts enabled and plays once you raise the volume. Tap **Music** for effects only. Both settings survive a restart.
 
 Try flipping a settled pile in Flow, listening to the marble speed up in Labyrinth or squashing Jelly into a wall. Hunter, Orbit and Swarm play chiptunes during a round. Racing skips music so you can follow one smooth engine tone. It wavers on gravel or in a skid and dips on impact. [Trace the optional piezo in 3D](https://wareabouts.github.io/ESPKeychain/Wiring.html#sound).
+
+### Choose a font
+
+Open **Settings → More → Font**. Each row previews its own lettering. Aim and tap to apply **Gabarito** (the default), **Gaegu** or **Pixel**. A check mark shows your selection. Double-tap to go back. Larger headings, numbers and update progress use your choice. Small labels keep their crisp 5 × 7 pixels.
+
+![Font selection and sample headings and numbers](firmware/Font-preview.png)
 
 ### Connections
 
@@ -119,7 +125,21 @@ From **Wi-Fi**, pick **Host** to make a local network or **Join** to connect the
 
 ![Typing a sample network name and masked password with the tilt keyboard](firmware/Keyboard-preview.png)
 
-After connecting, tap to return to Wi-Fi. The connection stays active while you play. The form clears on success or exit. The Wi-Fi driver keeps credentials in RAM only. If the link drops, choose **Join** and enter the details again.
+**Save or skip.** After a successful connection, tap **Save** to remember the network, or **Skip** for this session only. The keychain remembers up to three networks. If all three slots are full, choose which entry to replace and confirm. **Wi-Fi → Stop** switches the radio off without losing saved names. It stays off after a restart until you ask to connect.
+
+**Reconnect.** Open **Wi-Fi → Join** and tap a saved name, or choose **+ New Network**. If a password changes, choose **Edit** after the failed attempt and save the correction. To remove a network, tap the **X** beside its name and confirm **Forget**.
+
+![Choosing and forgetting a simulated Wi-Fi network](firmware/Saved-preview.png)
+
+**Before sharing the device**, use a guest network or choose Skip. Saved names and passwords live in unencrypted flash on the keychain. Someone with physical access could recover them, even after deletion. Forget removes the entry from the list. Keep flash dumps and backups private. The sketch, firmware releases and screenshots use no data from your device.
+
+### Wireless updates
+
+After the [first USB installation](#build-the-oled-version), open **Wi-Fi → Join** on an internet-connected network, then tap **Update**. The release channel is for the square OLED with the switched voltage divider and D7 piezo. Review the build number, size and signed notes on **Update Ready**. Hold to install or double-tap to cancel. Leave the slide ON through restart. An update ends active games and keeps saved scores, Swarm unlocks and settings. It replaces the whole app collection, including any games you added locally.
+
+![Checking GitHub and confirming a wireless update in the simulator](firmware/Update-preview.png)
+
+[Update, recover or publish firmware](docs/updates.md)
 
 ## Make something
 

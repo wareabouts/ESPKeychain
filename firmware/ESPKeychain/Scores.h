@@ -146,10 +146,10 @@ class Scores {
     }
     if (state==State::ReadError || state==State::WriteError) {
       pixel::center(s,9,racing() ? course() : "SCORES",2);
-      pixel::center(s,37,state==State::ReadError ? "FLASH READ FAILED" : "SAVE FAILED");
+      pixel::text(s,10,37,state==State::ReadError ? "FLASH READ FAILED" : "SAVE FAILED");
       if (state==State::WriteError) pixel::center(s,55,name,2);
-      pixel::center(s,81,"TAP TO RETRY");
-      pixel::center(s,95,"DOUBLE TO CANCEL");
+      pixel::text(s,10,81,"TAP TO RETRY");
+      pixel::text(s,10,95,"DOUBLE TO CANCEL");
       return;
     }
     const bool saved = state==State::Saved;

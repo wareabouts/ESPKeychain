@@ -2,6 +2,8 @@
 *.glb binary
 *.png binary
 *.zip binary
+*.bin binary
+updates/*.txt text eol=lf
 *.3mf binary
 *.stl binary
 *.csv text eol=lf

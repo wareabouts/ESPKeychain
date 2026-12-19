@@ -106,7 +106,7 @@ Verify actual polarity using a voltmeter. Keep the plug through testing. For a h
 
 ### Keep your records when updating
 
-Keep [partitions.csv](../firmware/ESPKeychain/partitions.csv) in the sketch folder. It gives the games a shared 1,920 KiB firmware slot and reserves a second slot of the same size. Updates still use USB. For the first upgrade from the original 4 MiB Arduino layout, upload the full sketch with **Erase All Flash Before Sketch Upload** disabled. This keeps the score and settings area in place. Back up any custom SPIFFS files first, since that area moves and shrinks. The standard games save in NVS.
+Keep [partitions.csv](../firmware/ESPKeychain/partitions.csv) in the sketch folder. It gives the games a shared 1,920 KiB firmware slot and reserves a second slot of the same size for [wireless updates](updates.md). Install the updater once over USB. For the first upgrade from the original 4 MiB Arduino layout, upload the full sketch with **Erase All Flash Before Sketch Upload** disabled. This keeps the score and settings area in place. Back up any custom SPIFFS files first, since that area moves and shrinks. The standard games save in NVS.
 
 After restarting, **Settings → Space** should show 1,920 KiB in total. If it still shows 1,280 KiB, check for the CSV beside the sketch and repeat the full upload. For an IDE size warning, see [the CLI size setting](apps.md#flash-layout).
 
@@ -146,7 +146,7 @@ Choose **Settings → Power** to compare the battery reading with a meter. See t
 
 **Wi-Fi won’t connect?** Choose **Stop** before switching between Host and Join. For [Join](../README.md#connections), check that the router offers 2.4 GHz and WPA2 or WPA3 Personal. The keychain waits up to 20 seconds for an IP address. If you see **Join failed**, tap to edit the password or double-tap from Password to check the network name. Check case and spaces. Both fields stay available for corrections until you leave the form or connect.
 
-**No IP or lost link?** Verify that another device can get an address from the same router. Check that DHCP is enabled, move closer and try again. **Wi-Fi → Details** shows the IP after a successful connection. Wi-Fi credentials stay in RAM. After a disconnect, enter them again. For a missing hotspot, choose **Host** to show a fresh QR code after the ten-minute idle timeout.
+**No IP or lost link?** Verify that another device can get an address from the same router. Check that DHCP is enabled, move closer and try again. **Wi-Fi → Details** shows the IP after a successful connection. For a stored network, use **Stop → Join** and select its name. Tap **Retry** after moving closer, or **Edit** for a changed password. A skipped network requires retyping the details. For a missing hotspot, choose **Host** to show a fresh QR code after the ten-minute idle timeout.
 
 **Blank during play?** With the slide ON, press D8 to recall a [low-battery message](battery.md#when-the-battery-runs-low). If prompted, slide OFF and charge.
 

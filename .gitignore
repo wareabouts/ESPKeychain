@@ -6,6 +6,14 @@ design/print.html
 __pycache__/
 *.pyc
 *.log
+*.p256
+*.pem
+*.key
+*.bin
+!updates/switched-*.bin
+updates/legacy.txt
+*.nvs
+device-dumps/
 .DS_Store
 .vscode/
 .idea/

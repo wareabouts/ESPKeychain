@@ -54,7 +54,7 @@ def make_preview(frames, filename, interval):
 
 
 with tempfile.TemporaryDirectory() as tmp:
-    cases = ['runtime', 'sand', 'labyrinth', 'console', 'sound', 'ink', 'hotspot', 'keyboard', 'launcher', 'jelly', 'arcade', 'race_particles', 'race_physics', 'racing', 'drive_audio', 'scores', 'swarm', 'dogfight', 'gino', 'screen']
+    cases = ['runtime', 'sand', 'labyrinth', 'console', 'sound', 'ink', 'hotspot', 'keyboard', 'launcher', 'jelly', 'arcade', 'race_particles', 'race_physics', 'racing', 'drive_audio', 'scores', 'swarm', 'dogfight', 'gino', 'screen', 'trial_boot', 'ota', 'saved', 'fonts']
     for name in cases:
         exe = Path(tmp) / name
         sources = [TESTS / (name + '.cpp')]
@@ -64,11 +64,13 @@ with tempfile.TemporaryDirectory() as tmp:
             sources.append(SKETCH / 'Hotspot.cpp')
         compiler = [os.environ.get('CXX', 'c++'), '-std=c++17', '-O2', '-Wall', '-Wextra',
                     '-Werror', '-I', TESTS, '-I', SKETCH, '-x', 'c++']
-        if name in ('runtime', 'console'):
+        if '--check-legacy' in sys.argv and name in ('runtime', 'console', 'trial_boot', 'ota'):
             # Exercise the original, active-low D1 wiring alongside the current
             # active-high switch. Check both legacy ADC options in isolation.
             variants = [['-DKEYCHAIN_LEGACY_WIRING=1']]
-            if name == 'console':
+            if name == 'ota':
+                variants.append(['-DKEYCHAIN_BATTERY_DIVIDER=0'])
+            if name in ('console','ota'):
                 variants.append(['-DKEYCHAIN_LEGACY_WIRING=1', '-DKEYCHAIN_BATTERY_DIVIDER=1'])
             for flags in variants:
                 subprocess.run([*compiler, *flags, *sources, '-o', exe], check=True)
@@ -80,12 +82,16 @@ with tempfile.TemporaryDirectory() as tmp:
                 make_preview(subprocess.check_output([exe]), 'Games.png', 1050)
                 make_preview(subprocess.check_output([exe, '--keyboard']), 'Keyboard-preview.png', 1050)
                 make_preview(subprocess.check_output([exe, '--sound']), 'Sound-controls.png', 1050)
+                make_preview(subprocess.check_output([exe, '--update']), 'Update-preview.png', 1250)
+                make_preview(subprocess.check_output([exe, '--font']), 'Font-preview.png', 1250)
                 frames = subprocess.check_output([exe, '--battery'])
                 assert len(frames) == 3 * 2048
                 for i, state in enumerate(('Low', 'Pause', 'Resume')):
                     make_preview(frames[i*2048:(i+1)*2048], f'Battery-{state}.png', 0)
             continue
         subprocess.run([exe], check=True)
+        if name == 'saved' and '--preview' in sys.argv[1:]:
+            make_preview(subprocess.check_output([exe, '--frames']), 'Saved-preview.png', 1250)
         if name == 'sand' and '--preview' in sys.argv[1:]:
             make_preview(subprocess.check_output([exe, '--frames']), 'Sand-preview.png', 48)
             make_preview(subprocess.check_output([exe, '--panel']), 'Flow-controls.png', 1250)
