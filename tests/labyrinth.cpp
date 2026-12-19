@@ -129,10 +129,10 @@ static void solve(bool slow, bool boards) {
     char label[6];
     snprintf(label,sizeof label,"%02d/16",i+1);
     Screen expected;
-    pixel::fill(expected,0,0,33,11);
-    pixel::text(expected,2,2,label,1,false);
+    pixel::fill(expected,0,0,38,11);
+    pixel::text(expected,8,2,label,1,false);
     for (int y=0; y<11; ++y)
-      for (int x=0; x<33; ++x) assert(lit(expected,x,y) == lit(sim.screen,x,y));
+      for (int x=0; x<39; ++x) assert(lit(expected,x,y) == lit(sim.screen,x,y));
     if (boards) fwrite(sim.screen.pixels, 1, sizeof sim.screen.pixels, stdout);
     // Forks has an alternate path. Take the lower route on the second run.
     static constexpr Point lower[] = {
@@ -160,6 +160,12 @@ static void solve(bool slow, bool boards) {
     sim.tick(0,0,0);
     sim.f.redraw = false;
     assert(!memcmp(sim.screen.pixels,win.pixels,sizeof win.pixels));
+    if (slow && i<15) {
+      sim.f.scoreClosed=true;
+      sim.tick(0,0,0);
+      sim.f.scoreClosed=false;
+      assert(!card(sim.screen) && marble(sim.screen,starts[i+1].x,starts[i+1].y));
+    }
     for (int j=0; j<60; ++j) sim.tick();
     assert(!sim.game.takeScore().value);
   }

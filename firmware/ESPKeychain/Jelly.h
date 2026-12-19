@@ -1,222 +1,125 @@
 #pragma once
 #include "Pixel.h"
-#include <math.h>
+#include "Bezel.h"
 
-// A soft membrane with a pressure term and 24 independently colliding points.
-// Everything advances in fixed 8 ms steps. Shape forces sum to zero so the
-// drop can float freely, even in the middle of a big oscillation.
+// Cohesive gel. Material points keep their mass, position and momentum
+// throughout play. A neck can thin, tear and heal anywhere in the drop.
 class Jelly final : public keychain::Game {
   using Screen = keychain::Screen;
-  struct Vec {
-    float x,y;
-    Vec operator+(Vec b) const { return {x+b.x,y+b.y}; }
-    Vec operator-(Vec b) const { return {x-b.x,y-b.y}; }
-    Vec operator*(float k) const { return {x*k,y*k}; }
-  };
-  static constexpr unsigned n=24;
-  static constexpr Vec rest[n] = {
-    {21.00f,0.00f},{20.28f,5.44f},{18.19f,10.50f},{14.85f,14.85f},
-    {10.50f,18.19f},{5.44f,20.28f},{0.00f,21.00f},{-5.44f,20.28f},
-    {-10.50f,18.19f},{-14.85f,14.85f},{-18.19f,10.50f},{-20.28f,5.44f},
-    {-21.00f,0.00f},{-20.28f,-5.44f},{-18.19f,-10.50f},{-14.85f,-14.85f},
-    {-10.50f,-18.19f},{-5.44f,-20.28f},{0.00f,-21.00f},{5.44f,-20.28f},
-    {10.50f,-18.19f},{14.85f,-14.85f},{18.19f,-10.50f},{20.28f,-5.44f}
-  };
-  static float clip(float t,float bound) { return t<-bound ? -bound : t>bound ? bound : t; }
-  static float pull(float g) {
-    return g>-.04f && g<.04f ? 0.f : clip(g,1.f)*.092f;
+  static constexpr int count=37, unit=128, stepMs=8;
+  struct Point { int x,y,vx,vy; };
+  Point p[count];
+  unsigned debt=0;
+  int impactDelay=0, changeDelay=0, groups=1, measured=1, settled=0;
+  int root[count];
+
+  static int clamp(int x,int r) { return x<-r ? -r : x>r ? r : x; }
+  static int force(float g) {
+    return g>-.04f && g<.04f ? 0 : clamp(int(g*12)+(g<0 ? -1 : 1),12);
   }
 
-  // Measure the speed of the entire drop into the wall. Ripples on the
-  // edge of a resting membrane should neither chatter nor start a split.
-  struct Impact {
-    float speed=0;
-    Vec inward{};
-    void hit(float& x,float& v,float motion,Vec axis) {
-      if (x>=0 && x<=127) return;
-      const float sign=x<0 ? 1.f : -1.f;
-      if (-sign*motion>speed) {
-        speed=-sign*motion;
-        inward=axis*sign;
-      }
-      x=x<0 ? 0 : 127;
-      if (v*sign<0) v*=-.24f;
+  int group(int i) {
+    while (i!=root[i]) {
+      root[i]=root[root[i]];
+      i=root[i];
     }
-  };
+    return i;
+  }
 
-  struct Drop {
-    Vec p[n], velocity[n];
-    Vec center, drift;
-    float scale;
-
-    void measure() {
-      Vec sum{},speed{};
-      for (unsigned i=0;i<n;++i) {
-        sum=sum+p[i];
-        speed=speed+velocity[i];
-      }
-      center=sum*(1.f/n);
-      drift=speed*(1.f/n);
-    }
-
-    // Stretch along the chosen axis and flatten across it by the inverse
-    // amount. Move the whole shape inside the walls without clipping it.
-    void place(Vec pos,Vec speed,float size,Vec axis,float stretch) {
-      scale=size;
-      float w=0,h=0;
-      for (unsigned i=0;i<n;++i) {
-        const float along=rest[i].x*axis.x+rest[i].y*axis.y;
-        p[i]=(rest[i]+axis*(along*(stretch*stretch-1)))*(size/stretch);
-        if (p[i].x>w) w=p[i].x;
-        if (p[i].y>h) h=p[i].y;
-        velocity[i]=speed;
-      }
-      center={63.5f+clip(pos.x-63.5f,63.5f-w),63.5f+clip(pos.y-63.5f,63.5f-h)};
-      drift=speed;
-      for (auto& point:p) point=point+center;
-    }
-
-    void step(Vec gravity,Impact& impact) {
-      float area=0;
-      for (unsigned i=0;i<n;++i) {
-        const Vec a=p[i], b=p[(i+1)%n];
-        area+=a.x*b.y-b.x*a.y;
-      }
-      // Twice the area of the relaxed 24-gon. Pressure preserves volume
-      // while the weaker radial springs let the rim spread along a wall.
-      const float pressure=clip(1-area/(2739.34f*scale*scale),.65f)*.115f;
-      const Vec push=drift*.986f + gravity;
-      for (unsigned i=0;i<n;++i) {
-        const Vec offset=rest[i]*scale;
-        const Vec shape=offset-(p[i]-center);
-        const Vec prev=p[(i+n-1)%n], next=p[(i+1)%n];
-        const Vec bend=prev+next-p[i]*2.f+offset*.06815f;
-        const Vec normal={next.y-prev.y,prev.x-next.x};
-        velocity[i]=push+(velocity[i]-drift)*.94f+shape*.013f+bend*.16f+(normal+offset*.48f)*pressure;
-      }
-      for (unsigned i=0;i<n;++i) {
-        auto& v=velocity[i];
-        p[i]=p[i]+v;
-        impact.hit(p[i].x,v.x,push.x,{1,0});
-        impact.hit(p[i].y,v.y,push.y,{0,1});
-      }
-      measure();
-    }
-
-    void bounce() {
-      const Vec kick={(64-center.x)*.047f,center.y>48 ? -2.55f : 2.55f};
-      for (unsigned i=0;i<n;++i)
-        velocity[i]=velocity[i]*.25f+kick+Vec{rest[i].x*.054f,-rest[i].y*.054f}*scale;
-      measure();
-    }
-  } a,b;
-
-  // Contact and rendering share the same scanlines so a tall, squashed
-  // drop can touch its twin at the tip even when their centers are far apart.
-  struct Outline {
-    uint8_t left[128],right[128]{};
-    int top=127,bottom=0;
-    explicit Outline(const Drop& d) {
-      memset(left,128,sizeof left);
-      for (unsigned i=0; i<n; ++i) {
-        Vec u=d.p[i], v=d.p[(i+1)%n];
-        if (u.y>v.y) { const auto t=u; u=v; v=t; }
-        const int start=int(u.y+.5f), end=int(v.y+.5f);
-        if (start<top) top=start;
-        if (end>bottom) bottom=end;
-        const float slope=(v.x-u.x)/(end==start ? 1 : end-start);
-        for (int j=start;j<=end;++j) {
-          const int x=int(u.x+slope*(j-start)+.5f);
-          if (x<left[j]) left[j]=x;
-          if (x>right[j]) right[j]=x;
+  // Each pair has a repulsive core, a short elastic attraction and a
+  // velocity-dependent damping term. Apply equal, opposite impulses.
+  struct Cluster { int x,y,vx,vy,size; };
+  int springs(Cluster* clusters) {
+    int fx[count]{},fy[count]{};
+    int connected=count;
+    for (int i=0;i<count;++i) {
+      const auto& a=p[i];
+      root[i]=i;
+      for (int j=0;j<i;++j) {
+        const auto& b=p[j];
+        int dx=b.x-a.x, dy=b.y-a.y;
+        const int d=(dx*dx+dy*dy)/(unit*unit);
+        if (d>=176) continue;
+        if (!dx && !dy) dx=unit;
+        if (d<144) {
+          const int u=group(i),v=group(j);
+          if (u!=v) { root[u]=v; --connected; }
         }
+        const int spring=d<49 ? (d-49)*6 : (d-49)*(176-d)/512;
+        const int damping=d<75 ? 9 : 9*(176-d)/101;
+        const int x=(dx*spring+(b.vx-a.vx)*damping)/1024;
+        const int y=(dy*spring+(b.vy-a.vy)*damping)/1024;
+        fx[i]+=x; fx[j]-=x;
+        fy[i]+=y; fy[j]-=y;
       }
     }
-
-    bool touches(const Outline& other) const {
-      if (bottom+1<other.top || top>other.bottom+1) return false;
-      for (int y=top;y<=bottom;++y)
-        for (int j=y-1;j<=y+1;++j)
-          if (j>=other.top && j<=other.bottom &&
-              right[y]+1>=other.left[j] && left[y]<=other.right[j]+1) return true;
-      return false;
+    // Approximate surface tension by pulling each connected part toward
+    // its own center of mass. Disconnected fragments coast independently.
+    for (int i=0;i<count;++i) {
+      root[i]=group(i);
+      auto& c=clusters[root[i]];
+      c.x+=p[i].x; c.y+=p[i].y;
+      c.vx+=p[i].vx; c.vy+=p[i].vy;
+      ++c.size;
     }
-
-    void draw(Screen& s) const {
-      for (int y=top;y<=bottom;++y) {
-        const int l=left[y], r=right[y];
-        pixel::fill(s,l,y,r-l+1,1);
-        // A stippled rim and curved reflection follow the surface.
-        for (int x=l+2;x<=r-2;++x)
-          if (((x^y)&1) && (r-x<5 || bottom-y<5) && y<bottom-1) pixel::dot(s,x,y,false);
-        if (y>top+3 && y<top+10 && r-l>15) pixel::fill(s,l+4,y,2,1,false);
-      }
+    for (int i=0;i<count;++i) {
+      const auto& c=clusters[root[i]];
+      p[i].vx+=fx[i]+(c.x/c.size-p[i].x)/96;
+      p[i].vy+=fy[i]+(c.y/c.size-p[i].y)/96;
     }
-  };
-
-  unsigned debt=0, quiet=0;
-  bool divided=false;
-  Impact compression;
-
-  void split(Impact impact) {
-    const Vec normal=impact.inward, tangent={-normal.y,normal.x};
-    Vec pos=a.center;
-    if (normal.x) pos.y=63.5f+clip(pos.y-63.5f,27.f);
-    else pos.x=63.5f+clip(pos.x-63.5f,27.f);
-    const Vec speed=tangent*(a.drift.x*tangent.x+a.drift.y*tangent.y)+normal*(impact.speed*.23f);
-    const Vec kick=tangent*(impact.speed*.53f);
-    // Radius divided by sqrt(2) gives each new membrane half the area.
-    a.place(pos-tangent*18.f,speed-kick,.707107f,tangent,1.13f);
-    b.place(pos+tangent*18.f,speed+kick,.707107f,tangent,1.13f);
-    divided=true;
+    return connected;
   }
 
-  void merge() {
-    const Vec axis=b.center-a.center;
-    const float length=sqrtf(axis.x*axis.x+axis.y*axis.y);
-    a.place((a.center+b.center)*.5f,(a.drift+b.drift)*.5f,1.f,
-            length>0 ? axis*(1.f/length) : Vec{1,0},1.36f);
-    divided=false;
+  static int wall(int& x,int& v,int drift) {
+    constexpr int margin=3*unit, end=127*unit-margin;
+    x+=v;
+    if (x>=margin && x<=end) return 0;
+    x=x<margin ? margin : end;
+    v=-v/10;
+    return x==margin ? -drift : drift;
   }
 
-  void step(Vec gravity,const keychain::Frame& f) {
+  void step(int ax,int ay,const keychain::Frame& f) {
     using keychain::Cue;
-    if (quiet) quiet-=8;
-    Impact impact;
-    a.step(gravity,impact);
-    if (divided) {
-      b.step(gravity,impact);
-      const Vec gap=b.center-a.center;
-      if (gap.x*gap.x+gap.y*gap.y<64*64 && Outline(a).touches(Outline(b))) {
-        merge();
-        f.play(Cue::Merge);
-        quiet=240;
-        return;
-      }
-    } else {
-      // A hard slam can break the membrane when the center has pressed
-      // inside half the resting radius. A glancing blow just rebounds.
-      if (impact.speed>2.65f && impact.speed>compression.speed) compression=impact;
-      if (compression.speed) {
-        const Vec normal=compression.inward;
-        const float distance=63.5f+(a.center.x-63.5f)*normal.x+(a.center.y-63.5f)*normal.y;
-        if (distance<=10.5f) {
-          split(compression);
-          compression={};
-          f.play(Cue::Split);
-          quiet=200;
-          return;
-        }
-        if (a.drift.x*normal.x+a.drift.y*normal.y>=0) compression={};
-        else return;
-      }
+    Cluster clusters[count]{};
+    const int pieces=springs(clusters);
+    int hit=0;
+    for (int i=0;i<count;++i) {
+      auto& a=p[i];
+      const auto& c=clusters[root[i]];
+      a.vx=clamp(a.vx*63/64+ax,5*unit);
+      a.vy=clamp(a.vy*63/64+ay,5*unit);
+      const int x=wall(a.x,a.vx,c.vx/c.size), y=wall(a.y,a.vy,c.vy/c.size);
+      bezel::keepInside(a.x,a.y,unit,3);
+      if (x>hit) hit=x;
+      if (y>hit) hit=y;
     }
-    if (!quiet && impact.speed>.6f) {
-      f.play(impact.speed<1.35f ? Cue::Soft : Cue::Squish);
-      quiet=240;
+    if (impactDelay>0) impactDelay-=stepMs;
+    if (changeDelay>0) changeDelay-=stepMs;
+    // Only sound sustained separations. A stretching filament can briefly
+    // slip outside the interaction radius and spring right back.
+    if (measured!=pieces) { measured=pieces; settled=0; }
+    else if (settled<4) ++settled;
+    if (pieces!=groups && changeDelay<=0 && settled==4) {
+      f.play(pieces>groups ? Cue::Split : Cue::Merge);
+      groups=pieces;
+      changeDelay=160;
+      impactDelay=200;
+    } else if (hit>unit*2/3 && impactDelay<=0) {
+      f.play(hit<unit*3/2 ? Cue::Soft : Cue::Squish);
+      impactDelay=240;
     }
   }
 
+  void bounce() {
+    for (auto& a:p) {
+      a.vx=a.vx/4+(64*unit-a.x)/22;
+      a.vy=a.vy/4+(a.y>48*unit ? -320 : 320);
+    }
+  }
+
+  // Rasterize a smooth density contour one scanline at a time. The same
+  // surface covers every connected lobe and pinches apart as it stretches.
   void render(Screen& s) const {
     s.clear();
     for (int j=0;j<25;++j) {
@@ -227,33 +130,61 @@ class Jelly final : public keychain::Game {
         pixel::fill(s,x,y-1,1,3);
       }
     }
-    Outline(a).draw(s);
-    if (divided) Outline(b).draw(s);
+    int previous[128]{}, row[128];
+    for (int y=0;y<128;++y) {
+      memset(row,0,sizeof row);
+      for (auto& a:p) {
+        const int dy=(a.y-y*unit)/16;
+        if (dy<=-80 || dy>=80) continue;
+        const int x=a.x/unit;
+        for (int j=x-10;j<=x+10;++j) {
+          if (unsigned(j)>=128) continue;
+          const int dx=(a.x-j*unit)/16;
+          const int density=(6400-dy*dy-dx*dx)/32;
+          if (density>0) row[j]+=density*density;
+        }
+      }
+      const int inset=bezel::inset(y);
+      for (int x=inset;x<128-inset;++x) {
+        if (row[x]>=18000) {
+          const int shade=previous[x]-row[x]+(x ? row[x-1]-row[x] : 0);
+          const bool rim=row[x]>25500 && row[x]<68000;
+          const bool glint=shade<-14500 && row[x]>44800 && row[x]<57000;
+          pixel::dot(s,x,y,!glint && !(rim && shade>5200 && ((x+y)&1)));
+        }
+      }
+      memcpy(previous,row,sizeof row);
+    }
   }
 
  public:
   void begin() override {
-    a.place({64,64},{},1.f,{1,0},1.f);
-    compression={};
-    debt=quiet=0;
-    divided=false;
+    // Hexagonal packing, with subpixel offsets so a perfectly straight
+    // impact doesn't force a symmetrical response from the whole lattice.
+    int i=0;
+    for (int row=-3;row<=3;++row)
+      for (int col=-3;col<=3;++col) {
+        if (col+row<-3 || col+row>3) continue;
+        p[i]={64*unit+col*832+row*416+(i*53%91)-45,64*unit+row*720+(i*43%87)-43,0,0};
+        ++i;
+      }
+    debt=impactDelay=changeDelay=settled=0;
+    groups=measured=1;
   }
 
   void update(const keychain::Frame& f,Screen& s) override {
     if (f.doubleTap) begin();
     if (f.singleTap) {
-      compression={};
-      a.bounce();
-      if (divided) b.bounce();
+      bounce();
       f.play(keychain::Cue::Bounce);
-      quiet=160;
+      impactDelay=160;
     }
     debt+=f.deltaMs>80 ? 80 : f.deltaMs;
     if (debt<16 && !f.redraw && !f.singleTap && !f.doubleTap) return;
-    const Vec gravity={pull(f.gravityX),pull(f.gravityY)};
-    while (debt>=8) {
-      step(gravity,f);
-      debt-=8;
+    const int ax=force(f.gravityX), ay=force(f.gravityY);
+    while (debt>=stepMs) {
+      step(ax,ay,f);
+      debt-=stepMs;
     }
     render(s);
   }

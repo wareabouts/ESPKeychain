@@ -8,12 +8,12 @@
 // count as an empty leaderboard. The Arduino core owns NVS initialization.
 class Scores {
  public:
-  enum class Table { None, Hunter, Orbit, Maze, Racing };
-  enum class State { Browse, Delay, Initials, Saved, ReadError, WriteError };
+  enum class Table { None, Hunter, Orbit, Maze, Racing, Swarm };
+  enum class State { Browse, Delay, Initials, Confirm, Saved, ReadError, WriteError };
   struct Record { uint32_t value; char name[4]; };
   static_assert(sizeof(Record)==8);
   static constexpr unsigned depth = 5, levels = 16;
-  static constexpr unsigned firstMaze = 2, racingPage = firstMaze+levels/4;
+  static constexpr unsigned swarmPage = 2, firstMaze = 3, racingPage = firstMaze+levels/4;
   static constexpr unsigned classicPage = racingPage+raceTracks::count;
   using Screen = keychain::Screen;
   using Frame = keychain::Frame;
@@ -36,17 +36,17 @@ class Scores {
         (game==Table::Racing && score.category>=raceTracks::count)) return false;
     pending = score;
     page = game==Table::Maze ? firstMaze+score.category/4 :
-           game==Table::Racing ? racingPage+score.category : game==Table::Orbit ? 1 : 0;
+           game==Table::Racing ? racingPage+score.category : game==Table::Swarm ? swarmPage : game==Table::Orbit ? 1 : 0;
     started = now;
     letters = 0;
-    locked = false;
+    locked = tentative = confirmTap = false;
     strcpy(name,"---");
     return load();
   }
 
   // The game clock is paused in the overlay, including its end-screen delay.
   Result update(const Frame& f, Screen& s) {
-    if (f.longPress) return Result::Menu;
+    if (f.longPress) return pending.value ? Result::Continue : Result::Menu;
     if (state==State::Delay) {
       // Let the game finish drawing its result. Let the final shot's pending
       // tap expire before accepting any initials.
@@ -56,23 +56,43 @@ class Scores {
       draw(s);
       return Result::Stay;
     }
-    if (state==State::Initials) {
+    if (state==State::Initials || state==State::Confirm) {
       if (f.doubleTap) {
-        locked=false;
-        if (!letters) return Result::Menu;
+        // Undo the speculative first half of the gesture before interpreting Back.
+        locked=confirmTap=false;
+        if (tentative) name[--letters]='-';
+        tentative=false;
+        if (!letters) return Result::Continue;
         name[--letters]='-';
-      } else if (f.singleTap) {
-        const char picked=Keyboard::initial(aim);
-        if (locked && picked) {
-          name[letters++]=picked;
-          if (letters==3) save();
+        state=State::Initials;
+        aim.follow(f,true);
+      } else {
+        if (f.singleTap) {
+          tentative=false;
+          if (confirmTap) {
+            confirmTap=false;
+            save();
+            draw(s);
+            return Result::Stay;
+          }
         }
-        locked=false;
-      } else if (f.pressed || f.tapReleased) {
-        locked=true;  // Freeze the letter visible before the button moved.
-      } else if ((locked || !aim.follow(f)) && !f.redraw) return Result::Stay;
+        if (state==State::Confirm) {
+          // A delayed single for letter three is never confirmation.
+          if (f.tapReleased) confirmTap=true;
+          if (!f.redraw) return Result::Stay;
+        } else if (f.tapReleased) {
+          // Commit on release so the cursor is free on the next sample.
+          locked=false;
+          if (const char picked=Keyboard::initial(aim)) {
+            tentative=true;
+            name[letters++]=picked;
+            if (letters==3) state=State::Confirm;
+          }
+        } else if (f.pressed) locked=true;
+        else if ((locked || !aim.follow(f)) && !f.redraw) return Result::Stay;
+      }
     } else {
-      if (f.doubleTap) return Result::Menu;
+      if (f.doubleTap) return pending.value ? Result::Continue : Result::Menu;
       if (f.singleTap) {
         if (state==State::Saved) return Result::Continue;
         if (state==State::WriteError) save();
@@ -81,7 +101,7 @@ class Scores {
           if (state==State::Browse) {
             if (maze()) page=firstMaze+(page-firstMaze+1)%(levels/4);
             else if (racing()) page=page==classicPage ? racingPage : page+1;
-            else page=1-page;
+            else page=(page+1)%firstMaze;
           }
           if (!load()) return Result::Continue;
           if (state==State::Delay) { state=State::Initials; aim.follow(f,true); }
@@ -95,6 +115,17 @@ class Scores {
   void draw(Screen& s) const {
     s.clear();
     if (state==State::Initials) return keyboard(s);
+    if (state==State::Confirm) {
+      char value[24];
+      format(value,sizeof value,pending.value);
+      pixel::center(s,12,"CHECK INITIALS");
+      pixel::center(s,34,name,4);
+      pixel::center(s,70,value);
+      pixel::fill(s,12,87,104,16);
+      menu::center(s,91,"TAP TO SAVE",1,false);
+      pixel::center(s,111,"DOUBLE TO EDIT");
+      return;
+    }
     if (state==State::ReadError || state==State::WriteError) {
       pixel::center(s,9,racing() ? course() : "SCORES",2);
       pixel::center(s,37,state==State::ReadError ? "FLASH READ FAILED" : "SAVE FAILED");
@@ -105,15 +136,15 @@ class Scores {
     }
     const bool saved = state==State::Saved;
     pixel::fill(s,0,0,128,15);
-    pixel::text(s,4,4,maze() ? "LABYRINTH" : racing() ? "RACING" : page ? "ORBIT" : "HUNTER",1,false);
+    pixel::text(s,8,4,maze() ? "LABYRINTH" : racing() ? "RACING" : page==swarmPage ? "SWARM" : page ? "ORBIT" : "HUNTER",1,false);
     if (racing()) pixel::text(s,46,4,course(),1,false);
     char line[24];
-    if (saved) pixel::text(s,93,4,"SAVED",1,false);
+    if (saved) pixel::text(s,92,4,"SAVED",1,false);
     else if (page!=classicPage) {
       const unsigned first=maze() ? firstMaze : racing() ? racingPage : 0;
       const unsigned count=maze() ? levels/4 : racing() ? raceTracks::count : firstMaze;
       snprintf(line,sizeof line,"%u/%u",page-first+1,count);
-      pixel::text(s,106,4,line,1,false);
+      pixel::text(s,102,4,line,1,false);
     }
     pixel::center(s,20,maze() ? "BOARD   BEST TIME" : racing() ? "RANK    RACE TIME" : "RANK     POINTS");
     for (unsigned i=0; i<(maze() ? 4 : depth); ++i) {
@@ -137,7 +168,7 @@ class Scores {
   uint32_t started = 0;
   unsigned page=0, rank=0, letters=0;
   menu::Aim aim;
-  bool locked=false;
+  bool locked=false, tentative=false, confirmTap=false;
   char name[4] = "---";
   bool maze() const { return page>=firstMaze && page<racingPage; }
   bool racing() const { return page>=racingPage; }
@@ -149,7 +180,7 @@ class Scores {
     static_assert(sizeof tracks/sizeof *tracks==raceTracks::count);
     if (page==classicPage) return "racing1";
     if (racing()) return tracks[page-racingPage];
-    return maze() ? "maze1" : page ? "orbit1" : "hunter1";
+    return maze() ? "maze1" : page==swarmPage ? "swarm1" : page ? "orbit1" : "hunter1";
   }
   bool beats(uint32_t value, uint32_t previous) const {
     return value && (!previous || (racing() ? value<previous : value>previous));
@@ -229,8 +260,8 @@ class Scores {
     pixel::text(s,42,21,name,2);
     pixel::fill(s,41+int(letters)*12,38,11,2);
     pixel::fill(s,1,113,126,1);
-    pixel::text(s,4,118,Keyboard::initial(aim) ? "TAP LETTER" : "AIM AT KEY");
-    pixel::text(s,82,118,letters ? "2X UNDO" : "2X EXIT");
+    pixel::text(s,8,118,Keyboard::initial(aim) ? "TAP LETTER" : "AIM AT KEY");
+    pixel::text(s,79,118,letters ? "2X UNDO" : "2X SKIP");
     Keyboard::drawInitials(s,aim,locked);
   }
 };

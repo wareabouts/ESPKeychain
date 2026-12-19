@@ -64,6 +64,7 @@ struct Run {
       for (int i=0;i<12;++i) step(16);
       assert(tap()==Result::Stay);
     }
+    if (scores.state==State::Confirm) assert(tap()==Result::Stay);
   }
 };
 
@@ -90,7 +91,27 @@ void checkKeys() {
   }
   Run r;
   assert(r.offer(Table::Orbit,70));
-  assert(r.back()==Result::Menu && !fakeNvs::flash.count("orbit1"));
+  assert(r.back()==Result::Continue && !fakeNvs::flash.count("orbit1"));
+}
+
+void checkReview() {
+  fakeNvs::flash.clear();
+  Run r;
+  r.tilt('A');
+  assert(r.offer(Table::Swarm,720));
+  r.f.tapReleased=true;
+  r.step(30);
+  const auto before=s;
+  r.tilt('P');
+  r.step(40);
+  assert(memcmp(before.pixels,s.pixels,sizeof s.pixels)); // No 320 ms freeze.
+  r.f.singleTap=true; r.step(300);
+  r.initials("B");
+  r.tilt('C'); r.step(500); r.tap();
+  assert(r.scores.state==State::Confirm && fakeNvs::flash.empty());
+  assert(r.back()==Result::Stay && r.scores.state==State::Initials);
+  r.initials("D");
+  assert(!strcmp(saved("swarm1").name,"ABD"));
 }
 
 void checkFlash() {
@@ -149,7 +170,7 @@ void checkFlash() {
   assert(!strcmp(saved("orbit1").name,"TRY"));
   fakeNvs::flash["orbit1"].resize(7);
   assert(r.offer(Table::Orbit,990));
-  assert(r.scores.state==State::ReadError && r.back()==Result::Menu);
+  assert(r.scores.state==State::ReadError && r.back()==Result::Continue);
   assert(fakeNvs::flash["orbit1"].size()==7);
 }
 
@@ -199,7 +220,7 @@ void checkLauncher() {
     int updates=0;
     void update(const Frame& in,Screen&) override {
       if (++updates==1) reportScore(400);
-      else assert(in.redraw && !in.deltaMs && !in.singleTap && !in.tapReleased);
+      else assert(in.scoreClosed && in.redraw && !in.deltaMs && !in.singleTap && !in.tapReleased);
     }
   } app;
   Scores scores;
@@ -217,7 +238,7 @@ void checkLauncher() {
   f.gravityX=-.455f; f.gravityY=.12f; // A on the second row.
   tick(950);
   assert(!strcmp(launcher.name(),"Scores"));
-  for (unsigned j=0;j<4;++j) {
+  for (unsigned j=0;j<5;++j) {
     f.tapReleased=true;
     tick(40);
     f.singleTap=true;
@@ -225,11 +246,19 @@ void checkLauncher() {
   }
   assert(!strcmp(launcher.name(),"SHOOT") && app.updates==2);
   assert(!strcmp(saved("hunter1").name,"AAA"));
+  app.updates=0;
+  launcher.begin();
+  tick(0); tick(950);
+  f.tapReleased=true; tick(40);
+  f.tapReleased=f.doubleTap=true; tick(40);
+  assert(!strcmp(launcher.name(),"SHOOT") && app.updates==2);
+  assert(!saved("hunter1",1).value);
 }
 
 int main(int argc,char**) {
   if (argc==1) {
     checkKeys();
+    checkReview();
     checkFlash();
     checkCourses();
     checkLauncher();
@@ -247,4 +276,5 @@ int main(int argc,char**) {
     r.tap();
     capture(c=='K'?12:4);
   }
+  r.tap(); capture(12);
 }

@@ -28,7 +28,7 @@ class Speaker {
   // A single voice. Skip beats covered by an effect and rejoin on the
   // next beat instead of racing through the missed notes.
   void sequence() {
-    if (song==Song::Silent || !music || !level || error) return;
+    if (song==Song::Silent || song==Song::Circuit || !music || !level || error) return;
     const bool gallery=song==Song::Gallery;
     const unsigned beat=gallery ? 152 : 126;
     const uint32_t step=(millis()-downbeat)/beat;
@@ -87,7 +87,20 @@ class Speaker {
 
   void texture(uint32_t now) {
     if (now-pulseAt<pulseMs) return;
-    const auto p=burst ? motor.burst(noise,now-attack) : motor.next(now);
+    // Racing keeps the motor running continuously. Give the tune short
+    // slots between engine pulses, yielding to contact and effect sounds.
+    auto p=burst ? motor.burst(noise,now-attack) : motor.next(now);
+    if (!burst && song==Song::Circuit && music && !motor.contact()) {
+      static constexpr uint16_t lead[]={
+        659,0,988,0,784,0,880,988, 587,0,880,0,740,0,784,880,
+        523,0,784,0,659,0,784,988, 587,0,740,880,0,740,587,0,
+        659,0,988,0,1175,0,988,784, 587,0,880,0,988,880,740,0,
+        523,0,784,0,988,0,880,784, 740,0,587,740,880,0,988,0
+      };
+      const auto elapsed=now-downbeat;
+      const unsigned hz=lead[(elapsed/120)%64];
+      if (hz && elapsed%120<80 && elapsed%24<9) p={hz,28,10};
+    }
     if (!p.ms) return release();
     pulseAt=now;
     pulseMs=p.ms;

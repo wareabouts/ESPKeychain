@@ -2,7 +2,7 @@
 
 **What can you make with 128 × 128 pixels, one button and gravity?**
 
-A pocket-sized game platform built around a Seeed Studio XIAO ESP32-C6. Tilt it to pour sand or water, roll a marble, draw, squish a drop of jelly, line up a bullseye, pilot a starfighter or take a hairpin at speed. Add your own app with a C++ class and one entry in the launcher.
+A pocket-sized game platform built around a Seeed Studio XIAO ESP32-C6. Tilt it to pour sand or water, roll a marble, draw, squish a drop of jelly, line up a bullseye, pilot a starfighter, take a hairpin at speed or survive a swarm. Add your own app with a C++ class and one entry in the launcher.
 
 [**Try Ink in your browser**](https://wareabouts.github.io/ESPKeychain/) · [**Make an app**](docs/apps.md) · [**Explore the wiring**](https://wareabouts.github.io/ESPKeychain/Wiring.html) · [**Download the sketch**](https://wareabouts.github.io/ESPKeychain/firmware/ESPKeychain.zip)
 
@@ -14,36 +14,45 @@ A pocket-sized game platform built around a Seeed Studio XIAO ESP32-C6. Tilt it 
 | **Jelly** | **Hunter** | **Orbit** |
 | ![A squishy drop bouncing off walls](firmware/Jelly-preview.png) | ![Three timed shooting galleries](firmware/Hunter-preview.png) | ![A spaceship dodging enemies](firmware/Orbit-preview.png) |
 
-*Previews captured from the firmware with simulated tilt and menu data.*
+| **Racing** | **Swarm** | **Flow controls** |
+|:---:|:---:|:---:|
+| ![A race on Ridge](firmware/Racing-preview.png) | ![Lantern keeper fighting a horde](firmware/Swarm-preview.png) | ![Particle and material settings](firmware/Flow-controls.png) |
+
+*Firmware frames with simulated tilt, menu data and a 3 mm corner radius.*
 
 ## Play
 
-Slide ON to start **Flow** with 1,024 grains of sand. **Hold the button for 0.7 seconds**, then release. **Tilt to aim the crosshairs and tap a tile.** As in Hunter, the farther you tilt, the farther the sight moves. On first boot, level the keychain to center the sight. A press locks the highlighted tile or key. Give each tap 320 ms to register, or double-tap to go back.
+Slide ON to start **Flow** with 1,024 grains. **Hold the button for 0.7 seconds**, release and hold the screen still at a comfortable angle. When the bar fills, tilt to aim and tap to open a tile. Double-tap to go back.
 
-On the main menu, **Apps** and **Best** are on top, **Wi-Fi** and **Settings** below, with sound controls across the bottom. To race, tap **Apps** in the upper left, then **Racing** in the lower right. The other tiles are Flow, Maze and Ink across the top, Jelly and Hunter in the middle, and Orbit beside Racing.
+On the main menu, **Apps** and **Best** are on top, **Wi-Fi** and **Settings** below, with sound controls across the bottom. Apps fill each row from the left. Find **Racing** at bottom left and **Swarm** beside it. The empty corner is yours to fill.
 
-**Choose your play angle.** After you select any app, hold the screen still in a comfortable position, even upright. The bar fills in about a second. You can also tap to set the angle or double-tap to cancel. This becomes the center for the game, menus and initials keyboard. To change it, select the app again.
+**Choose your play angle.** After selecting an app, hold it still for about a second. Even upright works. Tap to set neutral manually or double-tap to cancel. Your game and the initials keyboard share this angle. The main menu centers separately each time you open it, so you can adjust sound or brightness without changing your steering.
 
 | Screen | Tap | Double-tap |
 |---|---|---|
-| Flow | Scatter the sand or launch a jet of water | Melt the pile into water or freeze it back into grains |
+| Flow | Open material controls | Melt the pile into water or freeze it back into grains |
 | Labyrinth | Toggle precision steering, skip the intro or advance after a win | Restart the current board |
 | Ink | Lift or lower the pen | Clear the drawing |
 | Jelly | Bounce away from the wall | Recenter the drop |
 | Hunter | Start, fire at the crosshairs or retry | Two shots during play |
 | Orbit | Start, fire, enter the next wave or retry | Two shots during play |
 | Racing | Start, pause, resume, tow when prompted or retry | Return to course selection |
+| Swarm | Start, pulse, pick an upgrade or advance | Two taps, subject to pulse recharge |
 | Menu tiles | Select the highlighted tile | Go up one level or resume play from the main menu |
 | Scoreboard | Next table in the group | Back to the game or board choices |
 | Diagnostic | Next instrument | Back to Settings |
 | OLED | Choose brightness or open the test pattern | Back to Settings |
 | Sound | Choose volume, toggle music or test the piezo | Back to the previous menu |
 
-All seven apps keep their place while you switch apps. Slide OFF puts the XIAO to sleep and disconnects the battery divider, screen and sensor. Wake or reset starts fresh. USB charging stays available.
+All eight apps keep their place while you switch apps. Slide OFF puts the XIAO to sleep and disconnects the battery divider, screen and sensor. Wake or reset starts fresh. USB charging stays available.
 
-In **Flow**, tip the pool against a wall to hear the splash, then double-tap mid-wave to turn the water back into grains. In **Jelly**, fling the drop across the whole screen. A hard landing can split it in two. Tilt both pieces toward the same corner to join them again.
+**[Swarm](firmware/ESPKeychain/Swarm.h)** puts you in charge of a lantern keeper. Tilt to weave through enemies. Your lantern fires automatically. Tap when the pulse is ready to blast nearby foes and clear incoming shots. Gather gems to level up, then tilt up, center or down and tap to take one of three upgrades. Stack 14 kinds of gear, from orbiting blades to lightning. Defeat the Stag in the Grove, the Wraith in the Ruins and the Queen in the Hive. Your gear travels with you.
 
-**[Labyrinth](firmware/Labyrinth-boards.png)** has 16 courses. Roll past the plain holes into the checkered cup. The clock starts when the ball is released and resets on each attempt. In **Hunter**, take on 32 moving targets across Ridge, Tide and Moon. Each stage lasts 20 seconds. Targets shatter on impact. A hit scores 10, 20 or 30 by stage, with 10 extra for the center. In **Orbit**, tilt left and right through eight waves. Watch for diving enemies and finish quickly for bonus points. Both shooters fire on each short release.
+**Flow** has separate settings for sand and water. Tap to pause, then aim and tap a bar to change particle count, friction or viscosity. Choose **Scatter** or **Splash** to stir things up. Choose **Resume** or double-tap to return. Double-tap during play to switch materials. Each material remembers its settings until sleep or reset.
+
+**Jelly** simulates 37 points that attract and repel one another. Try slamming the drop into a wall at an angle, then coax the pieces back together. **Ink** lifts or lowers the pen as soon as you release the button.
+
+**[Labyrinth](firmware/Labyrinth-boards.png)** has 16 courses. Roll past the plain holes into the checkered cup. The clock starts when the ball is released and resets on each attempt. In **Hunter**, take on 32 moving targets across Ridge, Tide and Moon. Each stage lasts 20 seconds. Tilt to shift perspective. A hit scores 40 at dead center and loses four points per pixel out to eight points at the rim in every scene. In **Orbit**, tilt left and right through eight waves. Watch for diving enemies and finish quickly for bonus points. The screen shakes and tears briefly when you lose a life. Both shooters fire on each short release.
 
 **[Racing](firmware/ESPKeychain/Racing.h)** runs in 3D on the XIAO. Nudge sideways to move one card. From **Ridge**, tilt right briefly for **Harbor** or hold right for half a second for **Mesa**. A steep tilt jumps to that end. The arrow fills as you hold, and the selection stays put when you straighten up.
 
@@ -57,13 +66,13 @@ If you get stuck, wait for **TAP TO TOW** and tap once. You'll restart upright a
 
 ### Leave your initials
 
-| Racing | Enter a record | Aim at a tile |
+| Set the volume | Enter a record | Aim at a tile |
 |:---:|:---:|:---:|
-| ![Driving with a live minimap and gas and brake bars](firmware/Racing-preview.png) | ![Crosshairs typing initials on a QWERTY keyboard](firmware/Scores-preview.png) | ![Crosshairs selecting apps, records, Wi-Fi and diagnostics](firmware/Games.png) |
+| ![Music toggle and volume bars](firmware/Sound-controls.png) | ![Crosshairs typing initials on a QWERTY keyboard](firmware/Scores-preview.png) | ![Crosshairs selecting apps, records, Wi-Fi and diagnostics](firmware/Games.png) |
 
-**Aim at a letter and tap.** The initials keyboard enlarges the highlighted letter and locks it on press. Pause briefly between letters. Double-tap to undo, or double-tap with no letters to return to Apps. The third confirmed letter saves the record. Tap to return to the game.
+**Aim at a letter and tap.** The keyboard takes the highlighted letter on release and frees the cursor immediately. Double-tap to undo. After the third letter, tap to save or double-tap to edit. With no letters entered, double-tap to skip the record and continue playing. Labyrinth advances to the next board. Tap after saving to continue.
 
-**Best** keeps the top five positive scores for each shooter, the five quickest three-lap times on each Racing course and the fastest successful attempt on each Labyrinth board. Tilt to choose a game. In Racing, tap to cycle through courses. Older times appear under Classic if present. For Labyrinth, choose a group of four boards. Names and records are stored locally in flash and survive sleep and reset. Erasing all flash removes them. A failed write keeps the entry on screen for another attempt.
+**Best** keeps the top five positive scores in Hunter, Orbit and Swarm, the five quickest three-lap times on each Racing course and the fastest successful attempt on each Labyrinth board. Tilt to choose a game. In Racing, tap to cycle through courses. Older times appear under Classic if present. For Labyrinth, choose a group of four boards. Names and records are stored locally in flash and survive sleep and reset. Erasing all flash removes them. A failed write keeps the entry on screen for another attempt.
 
 ### Battery, storage and sound
 
@@ -75,7 +84,7 @@ Open **Settings → OLED** for five brightness levels. Aim at a bar and tap to s
 
 Tap the **volume and music strip** on the main menu or open **Settings → Sound**. Tap the crossed speaker to mute, or choose a rising bar for **Low**, **Med** or **High**. Tap **Test** to hear the current level. Volume starts muted. Music starts enabled and plays once you raise the volume. Tap **Music** for effects only. Both settings survive a restart.
 
-All seven apps have effects. Try flipping a settled pile in Flow, listening to the marble speed up in Labyrinth or squashing Jelly into a wall. Hunter and Orbit play original chiptunes during a round. Shots and hits take priority over the melody. [Trace the optional piezo in 3D](https://wareabouts.github.io/ESPKeychain/Wiring.html#sound).
+All eight apps have effects. Try flipping a settled pile in Flow, listening to the marble speed up in Labyrinth or squashing Jelly into a wall. Hunter, Orbit, Swarm and Racing play chiptunes during a round. In Racing, short notes share the piezo with engine pulses and yield to collisions. [Trace the optional piezo in 3D](https://wareabouts.github.io/ESPKeychain/Wiring.html#sound).
 
 ### Connections
 

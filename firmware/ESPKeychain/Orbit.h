@@ -155,13 +155,18 @@ class Orbit final : public keychain::Game {
   }
 
   void step(int aim) {
+    // Let the final hit finish shaking the playfield before the result card.
+    if (!lives) {
+      if (--shield<=78) finish(false);
+      return;
+    }
     ++tick;
     if (shield) --shield;
     if (sparks) --sparks;
     shipX += clamp(aim-shipX,-5,5);
     attack();
     advanceLasers();
-    if (!lives) return finish(false);
+    if (!lives) return;
     if (cleared == (1<<fleetSize)-1) {
       bonus = seconds()*10;
       points += bonus;
@@ -204,7 +209,7 @@ class Orbit final : public keychain::Game {
     using namespace pixel;
     const bool title = view==View::Title, clear = view==View::Clear;
     char label[24];
-    fill(s,2,2,124,21);
+    fill(s,10,2,108,21);
     center(s,6,title ? "ORBIT" : clear ? "ALL CLEAR" : won ? "VICTORY!" :
            !lives ? "GAME OVER" : "BREACH!",2,false);
     if (title) {
@@ -233,22 +238,48 @@ class Orbit final : public keychain::Game {
     center(s,112,title ? "TAP TO PLAY" : clear ? "TAP NEXT WAVE" : "TAP TO RETRY",1,false);
   }
 
+  void impact(Screen& s) const {
+    // Kick the whole playfield sideways, then let a few rows tear as the
+    // shake settles. The score, timer and remaining lives stay readable.
+    static constexpr int kick[]={4,4,-4,-4,3,3,-2,-2,2,2,-1,-1,0,0,0,0,0};
+    const int age=95-shield;
+    if (age>=17) return;
+    for (int page=2;page<16;++page) {
+      int dx=kick[age];
+      if ((page+age*3)%5==0) dx+=(page&1 ? -1 : 1)*(9-age/2);
+      uint8_t* row=s.pixels+page*128;
+      if (dx>0) {
+        memmove(row+dx,row,128-dx);
+        memset(row,0,dx);
+      } else if (dx<0) {
+        memmove(row,row-dx,128+dx);
+        memset(row+128+dx,0,-dx);
+      }
+    }
+    for (int side=-1;side<=1;side+=2) {
+      const int x=shipX+side*(6+age);
+      pixel::fill(s,x-2,pilotY-age,5,2);
+      s.plot(x,pilotY+age/2);
+      s.plot(shipX+side*age/2,pilotY-age-6);
+    }
+  }
+
   void draw(Screen& s) const {
     using namespace pixel;
     s.clear();
     if (view != View::Play) return card(s);
     stars(s);
-    fill(s,0,0,28,11);
+    fill(s,12,0,19,11);
     char label[24];
-    snprintf(label,sizeof label,"W%d/8",wave);
-    text(s,2,2,label,1,false);
+    snprintf(label,sizeof label,"W%d",wave);
+    text(s,16,2,label,1,false);
     snprintf(label,sizeof label,"%04d",points);
-    text(s,38,2,label);
+    text(s,35,2,label);
     snprintf(label,sizeof label,"%02dS",seconds());
-    if (seconds()<=5) fill(s,69,0,23,11);
-    text(s,72,2,label,1,seconds()>5);
+    if (seconds()<=5) fill(s,61,0,21,11);
+    text(s,63,2,label,1,seconds()>5);
     static constexpr uint16_t heart[] = {0x0d8,0x1fc,0x1fc,0x0f8,0x070,0x020};
-    for (int i=0; i<lives; ++i) sprite(s,101+11*i,5,heart,6);
+    for (int i=0; i<lives; ++i) sprite(s,88+10*i,5,heart,6);
     fill(s,0,13,128,1);
     for (int x=2; x<128; x+=5) s.plot(x,105);
     for (int i=0; i<fleetSize; ++i) {
@@ -273,11 +304,8 @@ class Orbit final : public keychain::Game {
         s.plot(blast.x+r*d*2/3,blast.y+r*2/3);
       }
     }
-    pilot(s,shipX,pilotY,(tick/5)%2);
-    if (shield && (shield/6)%2) {
-      text(s,shipX-11,pilotY-3,"<");
-      text(s,shipX+7,pilotY-3,">");
-    }
+    if (lives || shield>90) pilot(s,shipX,pilotY,!shield && (tick/5)%2);
+    if (shield) impact(s);
   }
 
  public:
@@ -307,9 +335,9 @@ class Orbit final : public keychain::Game {
       return;
     }
     // Fire on each short release, even if the next tap follows immediately.
-    const bool fired = f.tapReleased && shoot();
+    const bool fired = lives && f.tapReleased && shoot();
     const int priorLives = lives, priorKills = kills;
-    const int aim = clamp(64+int(f.gravityX*132),7,120);
+    const int aim = clamp(64+int(f.gravityX*132),9,118);
     debt += int(f.deltaMs < 160 ? f.deltaMs : 160);
     if (debt<tickMs && !f.redraw && !f.tapReleased) return;
     while (debt >= tickMs && view==View::Play) {

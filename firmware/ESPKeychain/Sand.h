@@ -1,18 +1,21 @@
 #pragma once
 #include "Keychain.h"
 #include "Liquid.h"
+#include "FlowPanel.h"
 
 // Each grain occupies one 2x2 OLED cell. Positions and velocities are stored
 // in 1/256-cell units. A fixed 8 ms step keeps motion independent of I2C speed.
 class Sand final : public keychain::Game {
   Liquid water;
+  FlowPanel panel;
   bool liquid = false;
   static constexpr int side = 64, unit = 256, limit = side * unit - 1;
-  static constexpr int count = 1024, stepMs = 8;
+  static constexpr int capacity = 1024, stepMs = 8;
+  int count=capacity;
   struct Grain { uint16_t x, y; int16_t vx, vy; };
-  Grain grains[count];
+  Grain grains[capacity];
   bool filled[side * side];
-  uint16_t nextGrain[count];
+  uint16_t nextGrain[capacity];
   uint32_t seed = 0x6952a731;
   int debt = 0, carry = 0;
   int quietMs = 0;
@@ -25,8 +28,9 @@ class Sand final : public keychain::Game {
     return seed;
   }
 
+ public:
   void scatter() {
-    memset(filled, 0, sizeof filled);
+    flow::clear(filled);
     // An odd stride visits every cell once. Pick a new subset of a centered
     // disk on each toss, without a retry loop or overlapping spawns.
     int cell = nextRandom() % (side * side);
@@ -49,6 +53,7 @@ class Sand final : public keychain::Game {
     repaint = true;
   }
 
+ private:
   static int acceleration(float g) {
     const float magnitude = g < 0 ? -g : g;
     if (magnitude <= 0.045f) return 0;
@@ -198,14 +203,18 @@ class Sand final : public keychain::Game {
 
   int simulate(int ax, int ay) {
     int moved = 0;
-    const unsigned start = nextRandom() % count;
-    const Step step{ax, ay, ax ? 63 : 54, ay ? 63 : 54};
+    int k = nextRandom() % count;
+    static constexpr int damping[]={64,63,59,53};
+    const int drag=damping[panel.resistance(false)];
+    const Step step{ax, ay, ax ? drag : 54, ay ? drag : 54};
     const int mx = ax < 0 ? -ax : ax, my = ay < 0 ? -ay : ay;
     const int major = mx > my ? mx : my, minor = mx > my ? my : mx;
     if (major < 9) {
       carry = 0;
-      for (unsigned i = 0; i < count; ++i)
-        moved += move(grains[(start+i) % count], step);
+      for (int i = 0; i < count; ++i) {
+        moved += move(grains[k], step);
+        if (++k==count) k=0;
+      }
       return moved;
     }
 
@@ -219,12 +228,12 @@ class Sand final : public keychain::Game {
     // Grains closer to the lowered corner go first. This gives neighbors
     // room to move into the cells they vacate in the same 8 ms step.
     uint16_t head[side*2] = {};
-    for (unsigned i = 0; i < count; ++i) {
-      const unsigned k = (start+i) % count;
+    for (int i = 0; i < count; ++i) {
       const int x = grains[k].x/unit, y = grains[k].y/unit;
       const int order = (ax > 0 ? side-1-x : x) + (ay > 0 ? side-1-y : y);
       nextGrain[k] = head[order];
       head[order] = k+1;
+      if (++k==count) k=0;
     }
     for (int i = 0; i < side*2; ++i)
       for (int n = head[i]; n; n = nextGrain[n-1])
@@ -234,22 +243,37 @@ class Sand final : public keychain::Game {
 
  public:
   const char* name() const override { return "FLOW"; }
-  void begin() override { liquid = false; scatter(); }
+  void begin() override { liquid=false; panel={}; count=capacity; scatter(); }
 
-  void update(const keychain::Frame& f, keychain::Screen& screen) override {
+  void update(const keychain::Frame& input,keychain::Screen& screen) override {
+    const auto action=panel.update(input,screen,liquid);
+    if (action==FlowPanel::Paused) return;
+    auto f=input;
+    if (action!=FlowPanel::Playing) {
+      f.singleTap=action==FlowPanel::Toss;
+      f.doubleTap=false;
+      f.redraw=true;
+      f.deltaMs=0;
+      panel.restoreTilt(f);
+      if (liquid) water.resize(48*panel.amount(true));
+      else {
+        const int target=256*panel.amount(false);
+        if (target!=count) { count=target; f.singleTap=true; }
+      }
+    }
     if (f.doubleTap) {
       liquid = !liquid;
       if (liquid) {
-        water.melt(grains);
+        water.melt(grains,count,48*panel.amount(true));
         f.play(keychain::Cue::Slosh);
       } else {
-        water.freeze(grains,filled);
+        water.freeze(grains,filled,count);
         debt = carry = quietMs = 0;
         repaint = true;
         f.play(keychain::Cue::Scatter);
       }
     }
-    if (liquid) return water.update(f,screen);
+    if (liquid) return water.update(f,screen,panel.resistance(true));
     if (f.singleTap) {
       scatter();
       f.play(keychain::Cue::Scatter);
@@ -271,7 +295,8 @@ class Sand final : public keychain::Game {
     screen.clear();
     // Two bits per column. A 2x2 cell is always inside one OLED page.
     static constexpr uint8_t texture[][2] = {{3,2}, {1,3}, {3,1}, {3,3}, {3,3}};
-    for (const auto& grain : grains) {
+    for (int i=0;i<count;++i) {
+      const auto& grain=grains[i];
       const unsigned x = grain.x/unit, y = grain.y/unit;
       const unsigned shift = (y & 3)*2;
       // Texture follows the cell, so swapping two grains in a packed area

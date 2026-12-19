@@ -1,5 +1,6 @@
 #pragma once
 #include "Pixel.h"
+#include "Bezel.h"
 #include <stdio.h>
 
 // Roll to the checkered cup. Tap for finer control, double-tap to retry.
@@ -188,6 +189,7 @@ class Labyrinth final : public keychain::Game {
     y += vy;
     if (x < 6*unit || x > 121*unit) stop(x, vx, clamp(x, 6*unit, 121*unit));
     if (y < 19*unit || y > 121*unit) stop(y, vy, clamp(y, 19*unit, 121*unit));
+    bezel::keepInside(x,y,unit,4);
     const Board& board = boards[level];
     for (Wall rail : board.walls) {
       if (!rail.left) break;
@@ -288,10 +290,10 @@ class Labyrinth final : public keychain::Game {
     cup(s, board.goal.x, board.goal.y);
     const char id[] = {char('0'+(level+1)/10), char('0'+(level+1)%10), '/',
                        char('0'+levels/10), char('0'+levels%10), 0};
-    pixel::fill(s, 0, 0, 33, 11);
-    pixel::text(s, 2, 2, id, 1, false);
-    pixel::text(s, 36, 2, board.name);
-    pixel::text(s, 107, 2, "X");
+    pixel::fill(s, 0, 0, 38, 11);
+    pixel::text(s, 8, 2, id, 1, false);
+    pixel::text(s, 40, 2, board.name);
+    pixel::text(s, 102, 2, "X");
   }
 
   static void center(Screen& s, int y, const char* label, int size=1, bool ink=true) {
@@ -328,22 +330,22 @@ class Labyrinth final : public keychain::Game {
     memcpy(screen.pixels, backdrop.pixels, sizeof screen.pixels);
     screen.dirty = true;
     char count[] = {char('0'+falls/10), char('0'+falls%10), 0};
-    pixel::text(screen, 116, 2, count);
+    pixel::text(screen, 109, 2, count);
     if (slow) {
-      pixel::fill(screen, 73, 0, 29, 11);
-      pixel::text(screen, 76, 2, "SLOW", 1, false);
+      pixel::fill(screen, 76, 0, 25, 11);
+      pixel::text(screen, 77, 2, "SLOW", 1, false);
     }
     const int px = pixelAt(x), py = pixelAt(y);
     if (phase == Phase::Falling) {
       ball(screen, px, py, 4-int(elapsed/64));
-      pixel::fill(screen, 34, 0, 38, 11, false);
-      pixel::text(screen, 36, 2, "FELL!");
+      pixel::fill(screen, 39, 0, 37, 11, false);
+      pixel::text(screen, 39, 2, "FELL!");
     } else if (phase != Phase::Clear && phase != Phase::Complete) {
       ball(screen, px, py, 4);
       if (phase == Phase::Ready) {
         const int offset = 10-int(elapsed/90);
-        pixel::text(screen, px-offset-4, py-3, ">");
-        pixel::text(screen, px+offset, py-3, "<");
+        pixel::text(screen, clamp(px-offset-4,3,118), py-3, ">");
+        pixel::text(screen, clamp(px+offset,4,118), py-3, "<");
       }
     }
     if (phase == Phase::Intro || phase == Phase::Clear || phase == Phase::Complete) card(screen);
@@ -377,7 +379,7 @@ class Labyrinth final : public keychain::Game {
         enter(Phase::Ready);
       }
     } else if (phase == Phase::Clear) {
-      if (elapsed >= 1350 || f.singleTap) {
+      if (elapsed >= 1350 || f.singleTap || f.scoreClosed) {
         ++level;
         buildBoard();
         place(boards[level].start, Phase::Ready);

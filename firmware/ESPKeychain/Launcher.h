@@ -52,7 +52,7 @@ class Launcher final : public keychain::Game {
   }
 
   void begin() override {
-    angle={};
+    angle=menuAngle={};
     join.clear();
     active = selected = 0;
     view = View::Play;
@@ -72,23 +72,29 @@ class Launcher final : public keychain::Game {
       f.held = f.pressed = f.released = f.tapReleased = false;
       f.singleTap = f.doubleTap = f.longPress = false;
     }
+    if (view==View::Play && f.longPress) {
+      screen.panelOn=true;
+      ignoreUntilUp=f.held;
+      return beginCenter(true,frame,screen);
+    }
     if (view==View::Center) {
       if (f.doubleTap || f.longPress) {
-        angle.apply(f);
-        return openGrid(Page::Apps,f,screen);
+        if (!centeringMenu) {
+          menuAngle.apply(f);
+          return openGrid(Page::Apps,f,screen);
+        }
+      } else {
+        if (ignoreUntilUp || !center(f,screen)) return;
+        if (centeringMenu) {
+          menuAngle.apply(f);
+          return openGrid(Page::Home,f,screen);
+        }
+        active=nextApp;
       }
-      if (!center(f,screen)) return;
-      active=nextApp;
       resume(f,screen);
     }
-    if (view==View::Play && apps[active].game.centerOnPress()) {
-      if (f.pressed) centerPress=PlayAngle::Vector(f);
-      if (f.singleTap) angle.set(centerPress);
-    }
-    angle.apply(f,view==View::Play && !f.longPress && apps[active].icon==Icon::Car);
-    if (view==View::Play) {
-      if (f.longPress) return openGrid(Page::Home,f,screen);
-    } else {
+    if (view!=View::Play) {
+      (view==View::Entry ? angle : menuAngle).apply(f);
       if (f.held || f.released || f.redraw || f.singleTap) lastAction=f.nowMs;
       const uint32_t timeout = view==View::Tiles ? 30000u : 120000u;
       // Never time out in the middle of signing a score or retrying a save.
@@ -99,11 +105,11 @@ class Launcher final : public keychain::Game {
         const auto result=scores->update(f,screen);
         if (result==Scores::Result::Stay) return;
         if (result==Scores::Result::Menu) {
-          if (view==View::Entry) return openGrid(Page::Apps,f,screen);
           const auto board=scores->currentPage();
           return openGrid(board>=Scores::firstMaze && board<Scores::racingPage ?
                            Page::Boards : Page::Best,f,screen);
         }
+        f.scoreClosed=view==View::Entry;
         resume(f,screen);
       } else if (f.doubleTap) {
         pending=false;
@@ -121,15 +127,20 @@ class Launcher final : public keychain::Game {
         if (choice==count) return select(f,screen);
         if (choice>count) return;
         nextApp=choice;
-        view=View::Center;
-        centerPress={};
-        centering.begin(frame.nowMs);
-        center(frame,screen);
-        return;
+        return beginCenter(false,frame,screen);
       } else return detail(f,screen);
     }
 
     auto& app = apps[active];
+    // A resumed app gets its own reference, even on the first frame back.
+    f.gravityX=frame.gravityX;
+    f.gravityY=frame.gravityY;
+    f.relativeTilt=false;
+    if (app.game.centerOnPress()) {
+      if (f.pressed) centerPress=PlayAngle::Vector(f);
+      if (f.singleTap) angle.set(centerPress);
+    }
+    angle.apply(f,app.icon==Icon::Car);
     app.elapsed += f.deltaMs;
     f.nowMs = app.elapsed;
     app.game.update(f, screen);
@@ -161,25 +172,39 @@ class Launcher final : public keychain::Game {
   Status status() const { return services ? services->status() : Status{}; }
   menu::Aim aim;
   JoinScreen join;
-  PlayAngle angle;
+  PlayAngle angle, menuAngle;
+  bool centeringMenu=false;
   PlayAngle::Vector centerPress;
   Centering centering;
   unsigned nextApp=0;
 
+  void beginCenter(bool home, const Frame& f, Screen& screen) {
+    view=View::Center;
+    centeringMenu=home;
+    centerPress={};
+    pending=false;
+    centering.begin(f.nowMs);
+    // The selecting gesture belongs to the old screen.
+    auto prompt=f;
+    prompt.pressed=prompt.singleTap=false;
+    center(prompt,screen);
+  }
+
   bool center(const Frame& f, Screen& screen) {
+    auto& reference=centeringMenu ? menuAngle : angle;
     if (f.pressed) { centerPress=PlayAngle::Vector(f); pending=true; }
     if (f.singleTap) {
       pending=false;
-      if (angle.set(centerPress)) return true;
+      if (reference.set(centerPress)) return true;
     }
-    if (!pending && !f.held && centering.sample(f,angle)) return true;
+    if (!pending && !f.held && centering.sample(f,reference)) return true;
     const int step=centering.samples ? int((f.nowMs-centering.since)/16) : 0;
     if (step==centering.progress && !f.redraw) return false;
     centering.progress=step;
     screen.clear();
     pixel::fill(screen,0,0,128,15);
-    menu::center(screen,4,apps[nextApp].title,1,false);
-    menu::icon(screen,apps[nextApp].icon,64,30,true);
+    menu::center(screen,4,centeringMenu ? "MENU" : apps[nextApp].title,1,false);
+    menu::icon(screen,centeringMenu ? Icon::Apps : apps[nextApp].icon,64,30,true);
     menu::center(screen,46,"HOLD STILL",2);
     menu::center(screen,69,"AT YOUR PLAY ANGLE");
     menu::frame(screen,13,87,102,10);
@@ -301,7 +326,7 @@ class Launcher final : public keychain::Game {
         [[fallthrough]];
       case Page::Boards:
         scores->browse(page==Page::Boards ? selected+Scores::firstMaze :
-                       selected==3 ? Scores::racingPage : selected);
+                       selected==3 ? Scores::racingPage : selected==4 ? Scores::swarmPage : selected);
         view=View::Browse;
         return scores->draw(screen);
       case Page::Settings:

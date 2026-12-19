@@ -8,6 +8,7 @@
 #include "Hunter.h"
 #include "Orbit.h"
 #include "Racing.h"
+#include "Swarm.h"
 #include "Launcher.h"
 #include "Console.h"
 #include "Benchmark.h"
@@ -20,18 +21,20 @@ Jelly jelly;
 Hunter hunter;
 Orbit orbit;
 Racing racing;
+Swarm swarm;
 Console services;
 Scores records;
 
 // The first entry starts on boot. Add your app here. See docs/apps.md.
 Launcher::App apps[] = {
-  {sand, "FLOW", "STIR", Launcher::Icon::Flow},
+  {sand, "FLOW", "TUNE", Launcher::Icon::Flow},
   {maze, "LABYRINTH", "PRECISION", Launcher::Icon::Maze, Scores::Table::Maze},
   {ink, "INK", "PEN", Launcher::Icon::Pen},
   {jelly, "JELLY", "BOUNCE", Launcher::Icon::Jelly},
   {hunter, "HUNTER", "FIRE", Launcher::Icon::Target, Scores::Table::Hunter},
   {orbit, "ORBIT", "FIRE", Launcher::Icon::Ship, Scores::Table::Orbit},
   {racing, "RACING", "PAUSE", Launcher::Icon::Car, Scores::Table::Racing},
+  {swarm, "SWARM", "PULSE", Launcher::Icon::Swarm, Scores::Table::Swarm},
 };
 Launcher game(apps, &services, &records);
 

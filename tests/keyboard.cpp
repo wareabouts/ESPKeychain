@@ -102,7 +102,7 @@ static void checkFields(bool password) {
   assert(!equal(initial,changed));
   k.draw(changed,6,63,false,field,"CHECK YOUR ENTRY");
   assert(!equal(initial,changed));
-  k.press(100,106,field);
+  k.press(97,106,field);
   k.draw(changed,6,63,false,field,nullptr);
   assert(!equal(initial,changed));
 }

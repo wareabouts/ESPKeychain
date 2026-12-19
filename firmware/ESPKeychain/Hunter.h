@@ -1,6 +1,7 @@
 #pragma once
 #include "Pixel.h"
 #include <stdio.h>
+#include <math.h>
 
 // A one-minute shooting gallery. The same 32 flights repeat on each run,
 // so comparisons between players use identical targets and time limits.
@@ -67,11 +68,9 @@ class Hunter final : public keychain::Game {
       if (r2 > 64) continue;
       ++hits;
       cleared |= 1u << i;
-      bonus = 10*(stage+1);
-      if (r2 <= 9) {
-        ++centers;
-        bonus += 10;
-      }
+      // Four points off per pixel from the center in every scene.
+      bonus = 40-int(sqrtf(float(16*r2))+.5f);
+      if (r2 <= 9) ++centers;
       points += bonus;
       burst = burstMs;
       pop = p;
@@ -130,85 +129,164 @@ class Hunter final : public keychain::Game {
     }
   }
 
-  // Update the small background details at 12.5 Hz. Leave most pages
-  // static so the reticle and targets get the available OLED bandwidth.
-  static void landscape(Screen& s, int scene, int ms=0) {
-    const int frame = ms/80;
-    if (scene == 0) {
-      disk(s,100,39,11,true);
-      for (int j=40; j<51; j+=3) pixel::fill(s,89,j,23,1,false);
-      // A formation of birds glides over the ridgeline.
-      for (int bird=0; bird<3; ++bird) {
-        const int x = (frame+45)%160-28-bird*11;
-        const int y = 25+arc(frame*3+bird*20)/5+bird*3;
-        const int wing = arc(frame*24+bird*64)/8;
-        s.plot(x,y);
-        for (int side=-1;side<=1;side+=2) {
-          s.plot(x+side,y+wing/2);
-          s.plot(x+2*side,y+wing);
-        }
-      }
-      for (int i=0; i<128; ++i) {
-        const int h = 124 - (i%48>24 ? 48-i%48 : i%48)*3/4;
-        s.plot(i,h);
-        if (h < 112) pixel::fill(s,i,h,1,112-h-((i/3)&1));
-        s.plot(i,121+arc(i*5)/3);
-      }
-    } else if (scene == 1) {
-      for (int i=0; i<128; ++i) {
-        s.plot(i,116+arc(i*8-frame*7)/6);
-        if ((i+frame/2)%13 < 8) s.plot(i,123+arc(i*8+frame*5+80)/6);
-      }
-      pixel::fill(s,17,95,5,20);
-      pixel::fill(s,15,99,9,2);
-      pixel::fill(s,16,93,7,2);
-      pixel::fill(s,18,95,3,4,false);
-      for (int i=0; i<4; ++i) pixel::fill(s,16+i,92-i,7-2*i,1);
-      const int beam=arc(frame*6);
-      for (int i=0; i<14; ++i) {
-        s.plot(24+i,96+i*(beam-7)/32);
-        s.plot(24+i,97+i*(beam+7)/32);
-      }
-    } else {
-      for (int i=0; i<38; ++i) {
-        const int x=(i*31)%127, y=18+(i*i*3)%95;
-        s.plot(x,y);
-        if ((frame+i*13)%47 < 3) {
-          pixel::fill(s,x-1,y,3,1);
-          pixel::fill(s,x,y-1,1,3);
-        }
-      }
-      const int meteor=(frame+3)%57;
-      if (meteor<36) {
-        const int x=127-meteor*4, y=18+meteor;
-        pixel::fill(s,x,y,2,2);
-        for (int i=2; i<12; i+=3) s.plot(x+i,y-i/4);
-      }
-      disk(s,62,36,6,true);
-      for (int i=-12; i<=12; ++i) {
-        pixel::dot(s,62+i,36-i/3,false);
-        s.plot(62+i,37-i/3);
-      }
-      for (int i=0; i<128; ++i) {
-        const int y = 112+(i-64)*(i-64)/300;
-        s.plot(i,y);
-        if (i%3 == 0) s.plot(i, y+2+(i*7)%11);
+  // A translated pinhole camera. Every landmark, from the trail below
+  // the player to the distant sun, shares the same eye and focal length.
+  struct Camera {
+    Point aim;
+    Point project(int x,int y,int z) const {
+      return {64+(96*x-44*(aim.x-64))/z,66+(96*(38-y)-26*(aim.y-70))/z};
+    }
+  };
+
+  static void edge(Screen& s,Point a,Point b) {
+    const int dx=a.x>b.x ? a.x-b.x : b.x-a.x;
+    const int dy=a.y>b.y ? a.y-b.y : b.y-a.y;
+    int error=dx-dy;
+    while (true) {
+      s.plot(a.x,a.y);
+      if (a.x==b.x && a.y==b.y) break;
+      const int d=2*error;
+      if (d>-dy) { error-=dy; a.x+=a.x<b.x ? 1 : -1; }
+      if (d< dx) { error+=dx; a.y+=a.y<b.y ? 1 : -1; }
+    }
+  }
+
+  static void ridge(Screen& s,Camera cam,int frame) {
+    const Point sun=cam.project(300,300,800);
+    disk(s,sun.x,sun.y,11,true);
+    for (int j=1; j<12; j+=3) pixel::fill(s,sun.x-11,sun.y+j,23,1,false);
+    for (int bird=0; bird<3; ++bird) {
+      const Point p=cam.project(5*((frame+59)%160-100-bird*10),234+arc(frame*3+bird*20)-bird*16,470);
+      const int wing=arc(frame*24+bird*64)/8;
+      s.plot(p.x,p.y);
+      for (int side=-1;side<=1;side+=2) {
+        s.plot(p.x+side,p.y+wing/2);
+        s.plot(p.x+2*side,p.y+wing);
       }
     }
+    // A folded ridge, a winding path and two rows of pines at different depths.
+    Point prev=cam.project(-250,0,280);
+    for (int i=0;i<6;++i) {
+      const Point snow=cam.project(i*84-210,50+(i*23)%41,280+(i%3)*35);
+      const Point foot=cam.project(i*84-166,0,280);
+      edge(s,prev,snow);
+      edge(s,snow,foot);
+      for (int j=1;j<=4;++j) edge(s,{snow.x-j,snow.y+2*j},{snow.x+j,snow.y+2*j});
+      prev=foot;
+    }
+    for (int side=-1;side<=1;side+=2) {
+      prev=cam.project(8*side,0,280);
+      for (int z=272;z>=40;z-=8) {
+        const Point next=cam.project(8*side+arc(z*2)/2,0,z);
+        edge(s,prev,next);
+        prev=next;
+      }
+      for (int i=0;i<5;++i) {
+        const int z=206-i*34+(side>0 ? 16 : 0);
+        const int x=side*(28+(i*16)%37);
+        const Point base=cam.project(x,0,z), tip=cam.project(x,26,z);
+        const int h=base.y-tip.y;
+        for (int j=0;j<h-2;++j) {
+          const int w=(j-j/(h/3)*2)/3;
+          pixel::fill(s,tip.x-w,tip.y+j,2*w+1,1);
+        }
+        pixel::fill(s,base.x,base.y-2,1,3);
+      }
+    }
+  }
+
+  static void tide(Screen& s,Camera cam,int frame) {
+    // Successive rows of waves move towards the camera.
+    for (int row=0;row<10;++row) {
+      const int z=256-row*22-frame%22;
+      for (int col=-7; col<=7; ++col) {
+        const int x=col*24+arc(frame*4+row*103)/3;
+        Point p=cam.project(x,arc(frame*8+col*40+z)/5,z);
+        if (p.y>128 || p.x<-30 || p.x>128) continue;
+        pixel::fill(s,p.x,p.y,960/z,1);
+      }
+    }
+    const Point base=cam.project(-70,0,160), light=cam.project(-70,52,160);
+    for (int y=light.y+5;y<=base.y;++y) {
+      const int w=3+(y-light.y)/10;
+      pixel::fill(s,base.x-w,y,2*w+1,1);
+      if (((y-light.y)/6)%2==0) pixel::fill(s,base.x-w+1,y,2*w-1,1,false);
+    }
+    pixel::fill(s,base.x-6,light.y+3,13,2);
+    pixel::fill(s,base.x-3,light.y-3,7,6);
+    pixel::fill(s,base.x-2,light.y-2,5,5,false);
+    for (int i=0;i<5;++i) pixel::fill(s,base.x-4+i,light.y-3-i,9-2*i,1);
+    const int sweep=frame*4;
+    for (int side=-1;side<=1;side+=2)
+      edge(s,light,cam.project(-70+arc(sweep)*5,52+side*7,160+arc(sweep+64)*3));
+    // Pier pilings and receding rails in the foreground.
+    for (int x=22;x<=46;x+=24) {
+      for (int z=118;z>=58;z-=20) {
+        const Point cap=cam.project(x,11,z), foot=cam.project(x,0,z);
+        pixel::fill(s,cap.x-120/z,cap.y,1+240/z,foot.y-cap.y+1);
+        if (z!=118) edge(s,cap,cam.project(x,11,z+20));
+      }
+    }
+  }
+
+  static void moon(Screen& s,Camera cam,int frame) {
+    for (int i=0;i<34;++i) {
+      const Point p=cam.project((i*307)%1270-635,16+i*i*3%480,970);
+      s.plot(p.x,p.y);
+      if ((frame+i*13)%47 < 3) {
+        pixel::fill(s,p.x-1,p.y,3,1);
+        pixel::fill(s,p.x,p.y-1,1,3);
+      }
+    }
+    const int meteor=(frame+3)%57;
+    if (meteor<36) {
+      const int x=127-meteor*4, y=18+meteor;
+      pixel::fill(s,x,y,2,2);
+      for (int i=2; i<12; i+=3) s.plot(x+i,y-i/4);
+    }
+    const Point planet=cam.project(-132,215,610);
+    disk(s,planet.x,planet.y,9,true);
+    for (int i=-17; i<=17; ++i) {
+      pixel::dot(s,planet.x+i,planet.y-i/3,false);
+      s.plot(planet.x+i,planet.y+1-i/3);
+    }
+    const Point horizon=cam.project(0,0,295);
+    for (int i=0;i<128;++i) s.plot(i,horizon.y+(i-horizon.x)*(i-horizon.x)/480);
+    // Circular craters become ellipses as they recede into the distance.
+    static constexpr int craters[][3]={{-55,197,18},{76,164,22},{6,124,11},{-30,89,16},{35,61,16}};
+    for (auto& c:craters) {
+      Point prev=cam.project(c[0]+c[2],0,c[1]);
+      for (int a=16;a<=256;a+=16) {
+        const Point p=cam.project(c[0]+c[2]*arc(a+64)/16,0,c[1]+c[2]*arc(a)/16);
+        edge(s,prev,p);
+        if (a<=128) edge(s,{prev.x,prev.y+1},{p.x,p.y+1});
+        prev=p;
+      }
+    }
+  }
+
+  void landscape(Screen& s) const {
+    const Camera camera{aim};
+    const int frame=elapsed/80;
+    if (!stage) ridge(s,camera,frame);
+    else if (stage==1) tide(s,camera,frame);
+    else moon(s,camera,frame);
   }
 
   void card(Screen& s) const {
     using namespace pixel;
     const bool title = view == View::Title;
-    fill(s,2,2,124,21);
+    fill(s,10,2,108,21);
     center(s,6,title ? "HUNTER" : "TIME UP!",2,false);
     if (title) {
-      landscape(s,0);
+      landscape(s);
+      fill(s,0,57,128,48,false);
       bullseye(s,{60,42});
       sight(s,{64,40});
       center(s,61,"TILT TO AIM");
       center(s,73,"TAP TO FIRE");
-      center(s,87,"3 ROUNDS X 20S");
+      center(s,85,"CENTER 40 / RIM 8");
+      center(s,95,"3 ROUNDS X 20S");
     } else {
       char label[24];
       snprintf(label,sizeof label,"%d PTS",points);
@@ -229,18 +307,19 @@ class Hunter final : public keychain::Game {
     using namespace pixel;
     s.clear();
     if (view != View::Range) return card(s);
-    landscape(s,stage,elapsed);
+    landscape(s);
+    fill(s,0,0,128,15,false);
     if (burst) fragments(s);
     const Stage& scene = stages[stage];
-    fill(s,0,0,48,11);
-    text(s,3,2,scene.title,1,false);
+    fill(s,10,0,48,11);
+    text(s,13,2,scene.title,1,false);
     char label[24];
-    snprintf(label,sizeof label,"%03d PTS",points);
-    text(s,55,2,label);
+    snprintf(label,sizeof label,"%04d",points);
+    text(s,64,2,label);
     const int time = (stageMs-elapsed+999)/1000;
     snprintf(label,sizeof label,"%02dS",time);
-    if (time <= 5) fill(s,104,0,24,11);
-    text(s,107,2,label,1,time>5);
+    if (time <= 5) fill(s,94,0,24,11);
+    text(s,97,2,label,1,time>5);
     fill(s,0,13,128-(elapsed*128/stageMs),1);
     for (int i=0; i<scene.targets; ++i) {
       Point p;
@@ -322,8 +401,8 @@ class Hunter final : public keychain::Game {
       if (!dt || !delta) return from;
       return from+(delta*dt+(delta<0 ? -24 : 24))/(24+dt);
     };
-    aim.x = follow(aim.x, clamp(64+int(f.gravityX*125),10,117));
-    aim.y = follow(aim.y, clamp(70+int(f.gravityY*125),24,117));
+    aim.x = follow(aim.x, clamp(int(64.5f+f.gravityX*125),10,117));
+    aim.y = follow(aim.y, clamp(int(70.5f+f.gravityY*125),25,117));
     draw(s);
   }
 };

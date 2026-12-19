@@ -61,13 +61,14 @@ static void driving() {
   m.gravel=0;
   m.pedal=-1;
   const auto brakes=listen(m);
-  assert(brakes.high>220 && brakes.energy>asphalt.energy);
+  assert(brakes.high>120 && brakes.high<245 && brakes.energy>asphalt.energy);
   m.speed=0;
   assert(!listen(m).high); // No squealing at rest.
   m.speed=25;
   m.pedal=0;
   m.skid=1;
-  assert(listen(m).high>220);
+  const auto skid=listen(m);
+  assert(skid.high>120 && skid.high<245 && skid.peak<=60);
   m.skid=0;
   m.rail=true;
   m.crash=1;
@@ -126,6 +127,23 @@ int main() {
   board.now=UINT32_MAX-600;
   speaker.begin();
   driving();
+  Motor cruise{};
+  cruise.active=true;
+  speaker.drive(cruise);
+  speaker.track(Song::Circuit);
+  Trace tune;
+  for (int i=0;i<40;++i) {
+    tune.sample(3);
+    if (!i) assert(pwm.hz==659);
+  }
+  assert(tune.samples>15 && tune.samples<39); // Exhaust between melody pulses.
+  speaker.setMusic(false);
+  Trace muted;
+  muted.sample(1100);
+  assert(muted.samples==367 && muted.previous<230); // Engine remains audible.
+  speaker.stop();
+  speaker.setMusic(true);
+  speaker.stop();
   contact();
   for(Cue cue:{Cue::Blast,Cue::Splash,Cue::Slosh}) {
     board.now=UINT32_MAX-31;

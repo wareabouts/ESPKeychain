@@ -220,7 +220,7 @@ struct Suite {
   bool menuTest() {
     // Benchmark switching without flashing the selected row at the viewer.
     if ((error=devices::setPanel(false))!=Result::Ok) return false;
-    Launcher::App apps[] = {{sand,"FLOW","STIR",Launcher::Icon::Flow},
+    Launcher::App apps[] = {{sand,"FLOW","TUNE",Launcher::Icon::Flow},
                             {maze,"LABYRINTH","PRECISION",Launcher::Icon::Maze}};
     Scores scores;
     Launcher launcher(apps,nullptr,&scores);
@@ -251,8 +251,11 @@ struct Suite {
       return true;
     };
     auto open = [&](bool timed) {
-      return step(Press,32) && step(Hold,holdMs,timed) && step(Release,50)
-          && !strcmp(launcher.name(),"Menu");
+      if (!step(Press,32) || !step(Hold,holdMs,timed) || !step(Release,50)) return false;
+      tiltX=tiltY=0;
+      if (!step(Tilt,500) || !step(Tilt,320) || strcmp(launcher.name(),"Menu")) return false;
+      tiltX=-.35f; tiltY=-.33f;
+      return step(Tilt,130);
     };
     auto tap = [&] { return step(Press,40) && step(Tap,50); };
     if (!step(Tilt,0)) return false;
@@ -263,7 +266,7 @@ struct Suite {
       if (!open(true) || !tap() || !step(Press,80) || !step(Back,50,true)
           || strcmp(launcher.name(),"FLOW")) return false;
     }
-    report("menu","Open and resume Sand");
+    report("menu","Center prompt and resume Flow");
     if (!open(false) || !tap() || !step(Confirm,321) || strcmp(launcher.name(),"Apps")) return false;
     count=0;
     for(int i=0;i<32;++i) {
@@ -339,7 +342,7 @@ struct Suite {
         } else if (mode==Gentle) {
           f.gravityX=.34f*sinf(elapsed*.0045f);
         } else if(mode==Pour) {
-          f.singleTap=(last==start || elapsed/680!=(last-start)/680);
+          if(last==start || elapsed/680!=(last-start)/680) sand.scatter();
         }
         f.nowMs=millis();
         f.deltaMs=f.nowMs-last;

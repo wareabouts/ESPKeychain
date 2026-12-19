@@ -60,6 +60,8 @@ class DriveSound {
     }
   }
 
+  bool contact() const { return crash || rub; }
+
   Pulse next(uint32_t now) {
     // Follow shifts smoothly, independent of frame rate. Keep the motor
     // turning under an impact so the pitch is right when it returns.
@@ -84,9 +86,9 @@ class DriveSound {
     if(rub && now-scrapeAt>=90)rub=0;
     if(rub && random(100)<25+rub/2)
       return {(metal?1170u:410u)+random(1700),20+rub,2};
-    if(squeal && random(100)<squeal*4/5) {
+    if(squeal && random(100)<squeal/2) {
       const unsigned wobble=((now>>2)&31);
-      return {1270+speed*28+5*(wobble<16?wobble:31-wobble)+random(180),17+squeal,4};
+      return {825+speed*16+4*(wobble<16?wobble:31-wobble)+random(100),10+squeal/2,4};
     }
     // More wheel speed gives more frequent tread noise. The loaded
     // fraction of the tyres on gravel adds irregular, louder strikes.

@@ -9,7 +9,7 @@ class Keyboard {
   using Screen = keychain::Screen;
   enum : char { none, shiftKey, pageKey, deleteKey, submitKey };
   static constexpr int top=38, rowHeight=17, controls=top+4*rowHeight;
-  static constexpr int edges[]={0,26,49,83,101,128};
+  static constexpr int edges[]={0,26,49,81,98,128};
   static constexpr char actions[]={shiftKey,pageKey,' ',deleteKey,submitKey};
   bool secret=false, upper=false, symbols=false;
 
@@ -78,7 +78,7 @@ class Keyboard {
 
   void field(Screen& s,char k,bool down,const char* value,const char* error) const {
     const unsigned n=strlen(value), limit=secret ? 63 : 32;
-    pixel::text(s,2,2,secret ? "PASSWORD" : "WI-FI NAME");
+    pixel::text(s,8,2,secret ? "PASSWORD" : "WI-FI NAME");
     char count[12];
     snprintf(count,sizeof count,"%u/%u",n,limit);
     pixel::text(s,100-6*int(strlen(count)),2,count);
@@ -191,7 +191,7 @@ class Keyboard {
       const int x0=edges[i], x1=edges[i+1];
       const bool lit=selected==actions[i] && !pressed;
       cap(s,x0,controls+1,x1-x0-(x1<128),20,lit);
-      control(s,(x0+x1)/2,controls+10,actions[i],!lit);
+      control(s,(x0+x1)/2,controls+9,actions[i],!lit);
     }
     menu::crosshair(s,x,y,pressed);
   }

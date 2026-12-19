@@ -1,10 +1,26 @@
 #pragma once
 #include "Keychain.h"
 
+// Both materials use the same 2 px cells at the rounded case opening.
+namespace flow {
+inline int inset(int y) {
+  static constexpr int edge[8]={8,4,3,2,1,1,1,1};
+  const int row=y<32 ? y : 63-y;
+  return row<8 ? edge[row] : 0;
+}
+inline void clear(bool (&filled)[4096]) {
+  memset(filled,0,sizeof filled);
+  // Mark the hidden cells as solid once, outside the hot grain loop.
+  for (int y=0;y<64;++y)
+    for (int x=0;x<inset(y);++x)
+      filled[y*64+x]=filled[y*64+63-x]=true;
+}
+}
+
 // Position-based liquid. Each moving parcel pushes against its neighbours.
 // The display shows a smooth surface where their density fields overlap.
 class Liquid {
-  static constexpr int count = 192;
+  int count = 192;
   static constexpr int unit = 64;  // 1/64 pixel positions and speeds per step
   static constexpr int stepMs = 12;
   static constexpr int margin = 5*unit/2, limit = 128*unit-margin;
@@ -13,7 +29,7 @@ class Liquid {
     uint16_t density;
     uint8_t next;
   };
-  Parcel water[count];
+  Parcel water[192];
   // Eight-pixel bins with an empty border to simplify neighbour visits.
   uint8_t head[18*18];
   // Sample every other pixel. Padding accepts the entire density kernel
@@ -25,13 +41,25 @@ class Liquid {
   int lastX = 0, lastY = 0, still = 0;
 
   static int clip(int x) { return x<margin ? margin : x>limit ? limit : x; }
+  static void contain(Parcel& p) {
+    p.x=clip(p.x);
+    p.y=clip(p.y);
+    // Slide along the tangent to each corner, allowing for the drop radius.
+    const int right=128*unit-p.x, bottom=128*unit-p.y;
+    const int dx=p.x<right ? p.x : right, dy=p.y<bottom ? p.y : bottom;
+    const int push=(13*unit-dx-dy)/2;
+    if (push>0) {
+      p.x+=p.x<right ? push : -push;
+      p.y+=p.y<bottom ? push : -push;
+    }
+  }
   static int symmetric(int x) { return (x+512-(x<0)) >> 10; }
 
   // A first pass measures local density with a radial kernel. The second
   // pass shares the pressure between each pair, conserving their centre.
   // 340 is the target contribution of neighbours in an eight-pixel radius.
   enum Pass { Measure, Push };
-  template<Pass pass> static void relax(Parcel& a, Parcel& b) {
+  template<Pass pass> static void relax(Parcel& a, Parcel& b,int viscosity) {
     int x=a.x-b.x, y=a.y-b.y;
     if (!x && !y) x=unit;
     const int r2=(x*x+y*y)>>10;  // squared half-pixel distance
@@ -42,6 +70,12 @@ class Liquid {
       a.density+=density; b.density+=density;
       return;
     }
+    // Mix tangential velocities most strongly between close neighbours.
+    // Shifting the two previous positions transfers equal momentum.
+    const int mix=(w*viscosity)>>6;
+    const int vx=symmetric((a.vx-b.vx)*mix), vy=symmetric((a.vy-b.vy)*mix);
+    a.oldX+=vx; b.oldX-=vx;
+    a.oldY+=vy; b.oldY-=vy;
     // Small negative pressure keeps airborne drops together. A stiffer
     // response at short range prevents clumping during a wall impact.
     const int pressure=a.density+b.density-2*340;
@@ -53,7 +87,7 @@ class Liquid {
     a.y+=y; b.y-=y;
   }
 
-  template<Pass pass> void neighbours() {
+  template<Pass pass> void neighbours(int viscosity) {
     memset(head,0,sizeof head);
     for (int n=0;n<count;++n) {
       Parcel& a=water[n];
@@ -61,38 +95,47 @@ class Liquid {
       // Insert after testing, so each pair acts exactly once per pass.
       for (int row=bin-18;row<=bin+18;row+=18)
         for (int j=row-1;j<=row+1;++j)
-          for (int k=head[j];k;k=water[k-1].next) relax<pass>(a,water[k-1]);
+          for (int k=head[j];k;k=water[k-1].next) relax<pass>(a,water[k-1],viscosity);
       a.next=head[bin];
       head[bin]=n+1;
     }
   }
 
-  static int speed(int v) { return v < -260 ? -260 : v > 260 ? 260 : v; }
+  static int speed(int v) { return v < -350 ? -350 : v > 350 ? 350 : v; }
   static int force(float g) {
-    return g<-.035f ? -1+int(g*6) : g>.035f ? 1+int(g*6) : 0;
+    return g<-.035f ? -2+int(g*13) : g>.035f ? 2+int(g*13) : 0;
   }
 
-  void step(const keychain::Frame& f, int ax, int ay) {
+  void step(const keychain::Frame& f, int ax, int ay,unsigned viscosity) {
+    static constexpr int shear[]={2,11,23,35};
+    static constexpr int drag[]={63,62,59,54};
+    const int damping=(!ax && !ay) ? 49 : drag[viscosity];
     int impacts=0;
-    for (auto& p:water) {
+    for (int i=0;i<count;++i) {
+      auto& p=water[i];
       p.density=0;
       p.oldX=p.x;
       p.oldY=p.y;
       // Keep inertia through a change of tilt, including a full inversion.
-      const int vx=(p.vx*63)/64+ax, vy=(p.vy*63)/64+ay;
-      p.x=clip(p.x+vx);
-      p.y=clip(p.y+vy);
+      const int vx=(p.vx*damping)/64+ax, vy=(p.vy*damping)/64+ay;
+      p.x+=vx;
+      p.y+=vy;
+      contain(p);
       if ((p.x!=p.oldX+vx && vx*vx>96*96) ||
           (p.y!=p.oldY+vy && vy*vy>96*96)) ++impacts;
     }
-    neighbours<Measure>();
-    neighbours<Push>();
+    neighbours<Measure>(0);
+    neighbours<Push>(shear[viscosity]);
     int energy=0;
-    for (auto& p:water) {
-      p.x=clip(p.x);
-      p.y=clip(p.y);
+    for (int i=0;i<count;++i) {
+      auto& p=water[i];
+      contain(p);
       p.vx=speed(p.x-p.oldX);
       p.vy=speed(p.y-p.oldY);
+      // Pressure can launch the pool back up on a hard impact. Dissipate
+      // part of that recoil while preserving motion along the wall.
+      if (impacts>=3 && p.vx*ax<0) p.vx=p.vx*3/4;
+      if (impacts>=3 && p.vy*ay<0) p.vy=p.vy*3/4;
       energy+=p.vx*p.vx+p.vy*p.vy;
     }
     // Stop tiny pressure corrections from shivering the resting surface.
@@ -113,13 +156,14 @@ class Liquid {
   void splash(int ax,int ay) {
     if (!ax && !ay) ay=1;
     int x=0,y=0;
-    for (const auto& p:water) { x+=p.x; y+=p.y; }
+    for (int i=0;i<count;++i) { x+=water[i].x; y+=water[i].y; }
     x/=count; y/=count;
     const int mx=(ax<0 ? -ax : ax), my=(ay<0 ? -ay : ay);
     const int norm=mx>my ? mx+my*3/8 : my+mx*3/8;
-    for (auto& p:water) {
+    for (int i=0;i<count;++i) {
+      auto& p=water[i];
       const int side=((p.x-x)*ay-(p.y-y)*ax)/norm;
-      const int lift=390-(side<0 ? -side : side)/3;
+      const int lift=465-(side<0 ? -side : side)/3;
       if (lift<=0) continue;
       p.vx=speed(p.vx/3+(-ax*lift+ay*side/24)/norm);
       p.vy=speed(p.vy/3+(-ay*lift-ax*side/24)/norm);
@@ -130,7 +174,8 @@ class Liquid {
 
   void draw(keychain::Screen& screen) {
     memset(field,0,sizeof field);
-    for (const auto& p:water) {
+    for (int i=0;i<count;++i) {
+      const auto& p=water[i];
       const int x=p.x/(2*unit), y=p.y/(2*unit);
       const int fx=(p.x%128)/8, fy=(p.y%128)/8;
       for (int dy=-2;dy<=3;++dy) {
@@ -149,7 +194,8 @@ class Liquid {
     for (int y=0;y<64;++y) {
       auto* dst=screen.pixels+(y/4)*128;
       const int shift=2*(y%4);
-      for (int x=0;x<64;++x) {
+      const int start=flow::inset(y);
+      for (int x=start;x<64-start;++x) {
         const auto* q=sample(x,y);
         const int a=q[0], b=q[1], c=q[stride], d=q[stride+1];
         if (!(a|b|c|d)) continue;
@@ -162,48 +208,64 @@ class Liquid {
   }
 
  public:
+  void resize(int amount) {
+    if (amount==count) return;
+    if (amount<count) {
+      for (int i=0;i<amount;++i) water[i]=water[i*count/amount];
+    } else {
+      for (int i=count;i<amount;++i) {
+        water[i]=water[i%count];
+        water[i].x+=(i%2 ? 2 : -2)*unit;
+        water[i].y+=(i/count%2 ? 2 : -2)*unit;
+        contain(water[i]);
+      }
+    }
+    count=amount;
+    still=0;
+  }
+
   template<typename Grain>
-  void melt(const Grain (&grains)[1024]) {
+  void melt(const Grain (&grains)[1024],int sandCount,int amount) {
+    count=amount;
     for (int i=0;i<count;++i) {
-      const auto& p=grains[i*1024/count];
+      const auto& p=grains[i*sandCount/count];
       water[i]={int16_t(clip(p.x/2)),int16_t(clip(p.y/2)),0,0,0,0,0,0};
+      contain(water[i]);
     }
     moving=false;
     debt=still=0;
     silence=240;
   }
 
-  // Freeze the most densely filled 1,024 cells of the last visible frame.
+  // Freeze the most densely filled cells of the last visible frame.
   template<typename Grain>
-  void freeze(Grain (&grains)[1024], bool (&filled)[4096]) const {
+  void freeze(Grain (&grains)[1024],bool (&filled)[4096],int target) const {
     uint16_t histogram[256]={};
     for (int y=0;y<64;++y)
-      for (int x=0;x<64;++x) ++histogram[*sample(x,y)];
-    int cut=255, left=1024, n=0;
+      for (int x=flow::inset(y);x<64-flow::inset(y);++x) ++histogram[*sample(x,y)];
+    int cut=255, left=target, n=0;
     while (cut>0 && left>histogram[cut]) left-=histogram[cut--];
     auto add=[&](int x,int y) {
-      if (n==1024 || unsigned(x)>=64 || unsigned(y)>=64 || filled[y*64+x]) return;
+      if (n==target || unsigned(x)>=64 || unsigned(y)>=64 || filled[y*64+x]) return;
       filled[y*64+x]=true;
       grains[n++]={uint16_t(x*256+128),uint16_t(y*256+128),0,0};
     };
-    memset(filled,0,sizeof filled);
+    flow::clear(filled);
     for (int y=0;y<64;++y)
-      for (int x=0;x<64;++x) {
+      for (int x=flow::inset(y);x<64-flow::inset(y);++x) {
         const int density=*sample(x,y);
         if (density>cut || (density && density==cut && left-- > 0)) add(x,y);
       }
-    // A mid-crash pool can briefly occupy fewer than 1,024 cells. Grow
+    // A small or mid-crash pool may occupy too few cells. Grow
     // from its current boundary until every grain has a distinct home.
-    for (int i=0;n<1024 && i<n;++i) {
+    for (int i=0;n<target && i<n;++i) {
       const int x=grains[i].x/256, y=grains[i].y/256;
       add(x-1,y); add(x+1,y); add(x,y-1); add(x,y+1);
     }
   }
 
-  void update(const keychain::Frame& f,keychain::Screen& screen) {
+  void update(const keychain::Frame& f,keychain::Screen& screen,unsigned viscosity) {
     int ax=force(f.gravityX), ay=force(f.gravityY);
-    // A unit of force alone cannot overcome integer drag.
-    if (ax*ax+ay*ay<4) { ax*=2; ay*=2; }
     if (ax!=lastX || ay!=lastY || f.singleTap) still=0;
     lastX=ax;
     lastY=ay;
@@ -219,7 +281,7 @@ class Liquid {
     }
     if (debt<stepMs && !f.doubleTap && !f.redraw) return;
     while (debt>=stepMs) {
-      step(f,ax,ay);
+      step(f,ax,ay,viscosity);
       debt-=stepMs;
       if (still>=16) { debt=0; break; }
     }

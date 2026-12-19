@@ -39,7 +39,9 @@ static void feedback() {
   assert(move(sand,.7f,.7f,160)==1 && last==Cue::Pour);
   assert(move(sand,-.7f,-.7f,1,2) && last==Cue::Slosh && screen.panelOn);
   assert(move(sand,-.7f,-.7f,1,2) && last==Cue::Scatter && screen.panelOn);
-  assert(move(sand,0,1,100,1)==1 && last==Cue::Scatter);
+  assert(!move(sand,0,1,1,1)); // Open Flow settings.
+  move(sand,-.25f,.32f,20);
+  assert(move(sand,-.25f,.32f,1,1)==1 && last==Cue::Scatter);
 
   Jelly jelly;
   jelly.begin();

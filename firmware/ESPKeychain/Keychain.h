@@ -6,7 +6,7 @@ struct Battery;
 namespace keychain {
 
 constexpr uint32_t holdMs = 700;
-enum class Song : uint8_t { Silent, Gallery, Starfield };
+enum class Song : uint8_t { Silent, Gallery, Starfield, Circuit };
 // Games request short effects. The runtime owns the timer and sound pin.
 enum class Cue : uint8_t {
   Tick, Go, Bump, Skid, Finish, Fall, Shoot, Hit, Scatter, Bounce, PenUp, PenDown,
@@ -31,6 +31,7 @@ struct Frame {
   void (*audio)(Cue) = nullptr;  // Absent in the silent benchmark and previews.
   void (*motor)(Motor) = nullptr;
   bool relativeTilt = false;  // Launcher has rotated gravity into the player's rest pose.
+  bool scoreClosed = false;  // Resume a result without replaying the dismiss gesture.
   void play(Cue cue) const { if (audio) audio(cue); }
 };
 

@@ -24,7 +24,7 @@ small:before{content:"";display:inline-block;width:10px;height:10px;background:v
 #shell{position:relative;width:min(78%,325px);padding:7% 7% 9%;background:#15464e;box-shadow:0 8px #092e34,0 11px 0 #14363855,0 19px 25px #27654c42;border-radius:11%;border:1px solid #0a3437;aspect-ratio:1;display:grid;place-items:center}
 #shell:before{content:"";height:5%;width:7%;border-radius:3px 3px 0 0;background:var(--key);box-shadow:inset -4px 0 #cf482e;position:absolute;top:-5%;right:18%}
 #shell:after{content:"";height:11%;width:4%;background:var(--key);box-shadow:0 3px #bf4f32;position:absolute;right:-4%;top:47%;border-radius:0 4px 4px 0}
-canvas{cursor:crosshair;image-rendering:pixelated;display:block;width:100%;height:auto;aspect-ratio:1;touch-action:none;background:#091e22;outline:5px solid #061a21;border-radius:2px}
+canvas{cursor:crosshair;image-rendering:pixelated;display:block;width:100%;height:auto;aspect-ratio:1;touch-action:none;background:#091e22;outline:5px solid #061a21;border-radius:11.72%}
 :focus-visible{outline:3px solid #a83d17;outline-offset:5px}
 .tools{gap:8px;justify-content:center;margin-top:6px}
 button{background:#effaf1;border:1px solid #377564;color:var(--ink);padding:10px 14px;border-radius:6px;cursor:pointer}button:hover{background:white}button:active{transform:translateY(2px)}
@@ -32,7 +32,7 @@ button{background:#effaf1;border:1px solid #377564;color:var(--ink);padding:10px
 .hint,.caption{font-size:.9rem}.hint{color:#1e4d40;max-width:44ch;text-align:center}
 .games{padding-block:58px}.controls{margin:0 0 28px;max-width:66ch}.scores{padding:32px 0 16px;border-top:1px solid var(--line);margin-top:38px}.lineup{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
 article img{width:100%;display:block;aspect-ratio:1;object-fit:contain;background:#0a1e23;border-radius:9px;padding:10%;image-rendering:pixelated;margin-bottom:16px}
-@media(min-width:581px){#racing{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:inherit;align-items:center}#racing img{margin:0}#racing div{grid-column:span 2;max-width:53ch}}
+@media(min-width:581px){:is(#racing,#swarm){grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:inherit;align-items:center}:is(#racing,#swarm) img{margin:0}:is(#racing,#swarm) div{grid-column:span 2;max-width:53ch}}
 article p{margin-top:6px;font-size:.95rem}.build{grid-template-columns:1.1fr 1fr}.build img{width:100%;border-radius:10px}.build figure{margin:0}
 .caption{margin-top:10px;color:var(--muted)}.build .buttons{margin-block:16px 0}
 footer{font-size:.9rem;margin-bottom:24px}
@@ -60,25 +60,26 @@ footer{font-size:.9rem;margin-bottom:24px}
 <noscript>Enable JavaScript for the drawing board or <a href="https://github.com/wareabouts/ESPKeychain/blob/main/firmware/ESPKeychain/Ink.h">read the Ink example</a>.</noscript>
 </div>
 </section>
-<section id="play" class="games"><small>Seven apps on the keychain</small><h2>Tilt to choose.</h2>
-<p class="controls">Hold for 0.7 seconds, then release. Tilt to aim the crosshairs at a tile and tap. Try <strong>Apps</strong> in the upper left, then <strong>Racing</strong> in the lower right. Hold the device still at your preferred angle while the bar fills. Choose an app again to recenter. Double-tap to go back.</p>
+<section id="play" class="games"><small>Eight apps on the keychain</small><h2>Tilt to choose.</h2>
+<p class="controls">Hold for 0.7 seconds, release and hold still while the menu centers. Tilt to aim and tap to choose. Open <strong>Apps</strong> in the upper left, then <strong>Swarm</strong> at bottom center or <strong>Racing</strong> at bottom left. Set a comfortable play angle while the bar fills. Double-tap to go back in menus.</p>
 <div class="lineup">
-<article><img alt="A pile of sand turning to water" src="firmware/Sand-preview.png"><div><h3>01 &nbsp; Flow</h3><p>Pour 1,024 grains from corner to corner. Double-tap to melt the pile into water or turn it back into sand. Tap to scatter grains or splash the pool.</p></div></article>
+<article><img alt="A pile of sand turning to water" src="firmware/Sand-preview.png"><div><h3>01 &nbsp; Flow</h3><p>Pour 1,024 grains from corner to corner. Double-tap to melt the pile into water or turn it back into sand. Tap to adjust particle count, friction or viscosity. Choose Scatter or Splash to mix things up.</p></div></article>
 <article><img alt="Ball rolling around two walls toward the checkered cup" src="firmware/Labyrinth-preview.png"><div><h3>02 &nbsp; Labyrinth</h3><p>Roll to the checkered cup on 16 boards. Listen for quicker ticks as the marble picks up speed and a clack against the rails. Tap for precision steering. Double-tap to retry.</p></div></article>
 <article><img alt="Ink sketching a loop" src="firmware/Ink-preview.png"><div><h3>03 &nbsp; Ink</h3><p>Draw a line with gravity. Tap to lift the pen and tap again to draw. Double-tap for a clean page.</p></div></article>
-<article><img alt="A little jelly drop squashing against the walls" src="firmware/Jelly-preview.png"><div><h3>04 &nbsp; Jelly</h3><p>Fling the drop into a wall to split it. Bring the pieces together to merge. Tap for a bounce or double-tap to bring it back to the center.</p></div></article>
-<article><img alt="Bullseyes in three different landscapes" src="firmware/Hunter-preview.png"><div><h3>05 &nbsp; Hunter</h3><p>One minute, three stages and 32 moving targets. Tilt to aim and tap to fire. Watch the target break apart. Hit the center for a bonus.</p></div></article>
-<article><img alt="Rocket dodging a descending fleet" src="firmware/Orbit-preview.png"><div><h3>06 &nbsp; Orbit</h3><p>Steer left and right. Tap to fire, dodge diving ships and try to survive eight waves on three lives.</p></div></article>
+<article><img alt="A little jelly drop squashing against the walls" src="firmware/Jelly-preview.png"><div><h3>04 &nbsp; Jelly</h3><p>Slam the drop into a wall at an angle. Watch it stretch, split into uneven pieces and flow together again. Tap for a bounce or double-tap to bring it back to the center.</p></div></article>
+<article><img alt="Bullseyes in three different landscapes" src="firmware/Hunter-preview.png"><div><h3>05 &nbsp; Hunter</h3><p>One minute, three stages and 32 moving targets. Tilt to aim and tap to fire. Near scenery shifts faster as you aim. Each hit earns 8 points at the rim and up to 40 at the center.</p></div></article>
+<article><img alt="Rocket dodging a descending fleet" src="firmware/Orbit-preview.png"><div><h3>06 &nbsp; Orbit</h3><p>Steer left and right. Tap to fire, dodge diving ships and try to survive eight waves on three lives. A quick shake and glitch signal each hit.</p></div></article>
 <article id="racing"><img alt="Two runs on Ridge show a skid and a gravel rollover with a tow, followed by a tilt through Harbor to the Mesa starting grid." src="firmware/Racing-preview.png"><div><h3>07 &nbsp; Racing</h3><p>From Ridge, nudge right for Harbor or hold right for Mesa. Straighten up and tap to set neutral. Steer sideways, tilt forward for gas and back to brake. Listen for upshifts, brake squeal and gravel under the tyres.</p><p>If the tail swings out, ease off and steer into the slide. Catch the gravel sideways at speed and you could roll. Tap to tow when prompted. Otherwise, tap to pause or resume. Double-tap for courses.</p></div></article>
+<article id="swarm"><img src="firmware/Swarm-preview.png" alt="A lantern keeper dodges a swarm, collects gems and chooses upgrades"><div><h3>08 &nbsp; Swarm</h3><p>Guide the lantern keeper from the Grove through the Ruins and into the Hive. Tilt to dodge. Your lantern fires on its own. Time a pulse to blast nearby enemies and clear their shots.</p><p>Collect gems to level up. Tilt and tap to pick from three upgrades at a time. Stack lightning, orbiting blades and other gear to survive all three bosses.</p></div></article>
 </div>
 <section class="scores" id="scores"><small>One button / Main menu</small><h2>Take aim.</h2>
 <div class="lineup">
 <article><img src="firmware/Games.png" alt="Crosshairs selecting menu tiles and live motion instruments"><div><h3>Turn up the sound</h3>
-<p>Tap the sound strip, then a rising bar to set the volume. Tap the crossed speaker to mute. Hunter and Orbit have original chiptunes. Toggle <strong>Music</strong> to keep just the effects.</p>
+<p>Tap the sound strip, then a rising bar to set the volume. Tap the crossed speaker to mute. Hunter, Orbit, Swarm and Racing have music. Toggle <strong>Music</strong> to keep just the effects.</p>
 <p>In <strong>Apps</strong>, the left percentage shows storage used. Set brightness under <strong>Settings → OLED</strong>. The right percentage estimates <a href="https://github.com/wareabouts/ESPKeychain/blob/main/docs/battery.md#when-the-battery-runs-low">battery charge</a>. A plug indicates a USB data host. The red LED indicates charging.</p></div></article>
 <article><img src="firmware/Scores-preview.png" alt="QWERTY keyboard selecting I, N and K"><div><h3>Sign with a tilt</h3>
-<p>Aim the crosshairs at a letter, then tap. Double-tap to undo. Your third letter saves the score on the keychain.</p>
-<p>Open <strong>Best</strong> for the top five scores in Hunter and Orbit, your five fastest times on each circuit and each maze record.</p></div></article>
+<p>Aim the crosshairs at a letter, then tap. Double-tap to undo, or skip with an empty name. After the third letter, tap to save or double-tap to edit.</p>
+<p>Open <strong>Best</strong> for the top five scores in Hunter, Orbit and Swarm, your five fastest times on each circuit and each maze record.</p></div></article>
 <article><img src="firmware/Keyboard-preview.png" alt="Tilt keyboard entering an example Wi-Fi name and masked password"><div><h3>Type with the sights</h3>
 <p>Open <strong>Wi-Fi → Join</strong> to type a network name and password. Aim at each key and tap. Use <strong>Host</strong> to create a local hotspot and show a QR code for your phone.</p>
 <p>Choose <strong>Stop</strong> to switch modes. <a href="https://github.com/wareabouts/ESPKeychain#connections">See the connection guide</a>.</p></div></article>
@@ -111,7 +112,14 @@ function render(){
 }
 function move(a,b){
   const clamp=n=>Math.min(125,Math.max(2,Math.round(n)));
-  const dx=clamp(a)-x,dy=clamp(b)-y,steps=Math.max(Math.abs(dx),Math.abs(dy),1);
+  let tx=clamp(a),ty=clamp(b);
+  // Keep the five-pixel nib inside the case, just as Ink does.
+  let left=Math.min(tx,127-tx)-2,top=Math.min(ty,127-ty)-2;
+  while(left<15 && top<15 && (15-left)**2+(15-top)**2>225){
+    if(left<top){left++;tx+=tx<64?1:-1}
+    else {top++;ty+=ty<64?1:-1}
+  }
+  const dx=tx-x,dy=ty-y,steps=Math.max(Math.abs(dx),Math.abs(dy),1);
   if(down)for(let i=0;i<=steps;i++)pixels.add(Math.round(x+i*dx/steps)+128*Math.round(y+i*dy/steps));
   x+=dx;y+=dy;
 }

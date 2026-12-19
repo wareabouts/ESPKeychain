@@ -16,7 +16,7 @@ using keychain::Screen;
 using Status = MenuServices::Status;
 using Wifi = MenuServices::Wifi;
 enum class Icon { App, Flow, Maze, Pen, Jelly, Target, Ship, Car, Apps, Cup, Signal, Gear, Qr, Info, Stop,
-                  Tilt, Accel, Gyro, Oled, Battery, Chip, Radios, Storage, Sound };
+                  Tilt, Accel, Gyro, Oled, Battery, Chip, Radios, Storage, Swarm, Sound };
 enum class Page { Home, Apps, Best, Boards, Wifi, Settings };
 
 inline void center(Screen& s, int y, const char* word, int size=1, bool ink=true) {
@@ -41,7 +41,7 @@ inline void frame(Screen& s, int x, int y, int w, int h) {
 inline void gestures(Screen& s, const char* tap, const char* hold) {
   fill(s,1,112,126,1);
   if (tap) {
-    const int x=hold ? 1 : 16;
+    const int x=hold ? 8 : 16;
     fill(s,x,119,5,5);
     text(s,x+7,118,tap);
   }
@@ -51,7 +51,7 @@ inline void gestures(Screen& s, const char* tap, const char* hold) {
     fill(s,mid,119,12,5);
     text(s,mid+14,118,hold);
   }
-  const int back=hold ? 91 : tap ? 75 : 45;
+  const int back=hold ? 84 : tap ? 75 : 45;
   fill(s,back,119,5,5);
   fill(s,back+6,119,5,5);
   text(s,back+13,118,"BACK");
@@ -82,7 +82,7 @@ inline void battery(Screen& s, const Status& info) {
     const int pct = Battery::percent(info.batteryMv);
     char value[12];
     snprintf(value,sizeof value,"%d%%",pct);
-    text(s,128-6*int(strlen(value)),3,value);
+    text(s,122-6*int(strlen(value)),3,value);
     if (!info.usbHost) fill(s,82,3,(pct*11+99)/100,7);
   } else {
     // Unknown voltage gets a dash and an explicit N/A, never an empty gauge.
@@ -102,8 +102,8 @@ inline void centerAt(Screen& s,int x,int y,const char* label,bool ink) {
 }
 
 inline void header(Screen& s, const Status& info) {
-  bold(s,1,3,"KEYCHAIN");
-  radio(s,63,2,onAir(info.wifi),1);
+  bold(s,8,3,"KEYCHAIN");
+  radio(s,65,2,onAir(info.wifi),1);
   battery(s,info);
 }
 
@@ -116,7 +116,7 @@ constexpr unsigned countFor(Page page, unsigned appCount, bool hasScores) {
   switch (page) {
     case Page::Home: return hasScores ? 5 : 4;
     case Page::Apps: return appCount;
-    case Page::Best: return 4;
+    case Page::Best: return 5;
     case Page::Wifi: return 4;
     case Page::Boards: return boardPages;
     case Page::Settings: return settingsCount;
@@ -149,6 +149,7 @@ inline void icon(Screen& s, Icon which, int x, int y, bool ink) {
     {0x0248,0x0248,0x07fc,0x1c07,0x05f4,0x05f4,0x1df7,0x05f4,0x05f4,0x1c07,0x07fc,0x0248,0x0248}, // Chip
     {0x0208,0x0404,0x0912,0x0a0a,0x1249,0x12e9,0x1249,0x0a4a,0x0952,0x04e4,0x02a8,0x01b0,0x0110}, // Radios
     {0x00fc,0x01aa,0x03aa,0x07aa,0x0ffe,0x0ffe,0x0c06,0x0c06,0x0df6,0x0c06,0x0c06,0x0ffe,0x07fc}, // Storage
+    {0x1041,0x0882,0x01f0,0x07fc,0x0ffe,0x0bfa,0x1df7,0x0ffe,0x0f1e,0x05d4,0x0822,0x0140,0x1001}, // Swarm
     {0x0044,0x00c2,0x01d2,0x03c9,0x1fc9,0x1fc9,0x1fc9,0x1fc9,0x1fc9,0x03c9,0x01d2,0x00c2,0x0044}, // Sound
   };
   static_assert(sizeof rows / sizeof rows[0] == unsigned(Icon::Sound));
@@ -172,7 +173,7 @@ inline const char* volumeName(unsigned level) {
 }
 
 // Menu cards share their hit boxes with the layout. Larger app registries
-// get an eighth app plus a More tile on each page. Center the two shorter rows on the seven-game screen.
+// get an eighth app plus a More tile on each page. Fill app rows left to right.
 struct Rect { int x,y,w,h; };
 struct Grid {
   unsigned count, page;
@@ -189,6 +190,7 @@ struct Grid {
   unsigned rows() const { return size()<=2 ? 1 : size()<=4 ? 2 : 3; }
   unsigned columns(unsigned row) const {
     if (size()==5) return row<2 ? 2 : 1;
+    if (size()>=7) return row<2 ? 3 : size()-6;
     return size()/rows()+(row<size()%rows());
   }
   int top(unsigned row) const {
@@ -198,17 +200,17 @@ struct Grid {
   Rect rect(unsigned i) const {
     unsigned row=0;
     while (i>=columns(row)) { i-=columns(row); ++row; }
-    if (size()==7)
-      return {2+int(i)*42+(row ? 21 : 0),top(row)+1,40,30};
+    if (size()>=7)
+      return {2+int(i)*42,top(row)+1,40,30};
     const int n=int(columns(row)), x=int(i)*128/n;
     return {x+1,top(row)+1,(int(i)+1)*128/n-x-2,top(row+1)-top(row)-2};
   }
   unsigned pick(const Aim& aim) const {
     unsigned row=0, i=0;
     while (row+1<rows() && aim.y>=top(row+1)) i+=columns(row++);
-    if (size()==7) {
-      if (row && (aim.x<22 || aim.x>=106)) return size();
-      return i+unsigned(bound((aim.x-(row ? 22 : 1))/42,0,2));
+    if (size()>=7) {
+      const unsigned col=unsigned(bound((aim.x-1)/42,0,2));
+      return col<columns(row) ? i+col : size();
     }
     return i+(unsigned(aim.x+1)*columns(row)-1)/128;
   }
@@ -257,11 +259,11 @@ inline const char* wifiAction(Wifi state, unsigned selected, bool available) {
 
 inline void gridFooter(Screen& s,const char* label) {
   fill(s,1,113,126,1);
-  fill(s,1,119,5,5);
-  text(s,9,118,label);
-  fill(s,91,119,5,5);
-  fill(s,97,119,5,5);
-  text(s,104,118,"BACK");
+  fill(s,8,119,5,5);
+  text(s,15,118,label);
+  fill(s,84,119,5,5);
+  fill(s,90,119,5,5);
+  text(s,97,118,"BACK");
 }
 
 template<class App>
@@ -272,7 +274,7 @@ void tiles(Screen& s,Page page,Grid grid,const Aim& aim,const Status& info,
     {Icon::Gear,"SETTINGS"},{Icon::Sound,"SOUND"}
   };
   static constexpr Choice best[]={
-    {Icon::Target,"HUNTER"},{Icon::Ship,"ORBIT"},{Icon::Maze,"LABYRINTH"},{Icon::Car,"RACING"}
+    {Icon::Target,"HUNTER"},{Icon::Ship,"ORBIT"},{Icon::Maze,"LABYRINTH"},{Icon::Car,"RACING"},{Icon::Swarm,"SWARM"}
   };
   static constexpr Choice boards[]={
     {Icon::Maze,"01-04"},{Icon::Maze,"05-08"},{Icon::Maze,"09-12"},{Icon::Maze,"13-16"}
@@ -312,14 +314,14 @@ void tiles(Screen& s,Page page,Grid grid,const Aim& aim,const Status& info,
       break;
   }
   if (page==Page::Apps && used>=0) {
-    text(s,1,1,title);
+    text(s,8,2,title);
     char usage[12];
     snprintf(usage,sizeof usage,"%d%%",used);
-    text(s,53-6*int(strlen(usage)),1,usage);
-    fill(s,1,10,51*used/100,1);
-    for(int i=1;i<=51;i+=5) dot(s,i,10);
-  } else bold(s,1,3,title);
-  if (onAir(info.wifi)) radio(s,62,2,true,1);
+    text(s,59-6*int(strlen(usage)),2,usage);
+    fill(s,8,11,51*used/100,1);
+    for(int i=8;i<=58;i+=5) dot(s,i,11);
+  } else bold(s,8,3,title);
+  if (onAir(info.wifi)) radio(s,65,2,true,1);
   battery(s,info);
 
   for (unsigned i=0; i<grid.size(); ++i) {
@@ -329,6 +331,11 @@ void tiles(Screen& s,Page page,Grid grid,const Aim& aim,const Status& info,
     const bool active=i==hot, ink=!active || pressed;
     card(s,box,active,pressed);
     const bool shortcut=page==Page::Home && item==grid.count-1;
+    if (page==Page::Best && box.h<26) {
+      icon(s,items[item].icon,cx-25,cy,ink);
+      centerAt(s,cx+6,cy-3,items[item].name,ink);
+      continue;
+    }
     if (shortcut && box.w>80) {
       char line[24];
       snprintf(line,sizeof line,"VOL %s MUSIC %s",volumeName(info.volume),info.music ? "ON" : "OFF");
@@ -362,7 +369,7 @@ void tiles(Screen& s,Page page,Grid grid,const Aim& aim,const Status& info,
     centerAt(s,cx,cy+5,name,ink);
     if (!active) continue;
     if (page==Page::Apps) {
-      if (strlen(c.name)>8) snprintf(note,sizeof note,"%.13s",c.name);
+      if (strlen(c.name)>6) snprintf(note,sizeof note,"%.11s",c.name);
       else snprintf(note,sizeof note,"PLAY %.8s",c.name);
       action=note;
     } else if (c.icon==Icon::Sound) {
@@ -389,8 +396,8 @@ inline void credentials(Screen& s, const Status& info) {
 }
 
 inline void metric(Screen& s, int y, const char* key, const char* value) {
-  text(s,3,y,key);
-  text(s,125-6*int(strlen(value)),y,value);
+  text(s,y<9 ? 8 : 3,y,key);
+  text(s,(y<9 ? 120 : 125)-6*int(strlen(value)),y,value);
 }
 
 inline void tilt(Screen& s, const keychain::Frame& f) {
@@ -529,7 +536,7 @@ inline void bars(Screen& s,unsigned count,unsigned current,unsigned focus,bool p
 
 inline void soundPanel(Screen& s,const Status& info,bool available,const Aim& aim,bool pressed) {
   const unsigned focused=soundPick(aim);
-  bold(s,1,3,"SOUND");
+  bold(s,8,3,"SOUND");
   text(s,45,3,volumeName(info.volume));
   battery(s,info);
   bars(s,4,info.volume,focused,pressed);
@@ -550,22 +557,22 @@ inline void soundPanel(Screen& s,const Status& info,bool available,const Aim& ai
   const char* levels[]={"MUTE ALL","SET LOW","SET MED","SET HIGH"};
   const char* hint=focused<4 ? levels[focused] :
                    focused==4 ? (info.music ? "MUSIC OFF" : "MUSIC ON") :
-                   info.volume ? "TEST" : "SET VOL FIRST";
-  gridFooter(s,!available?"DISABLED":info.soundFault?"D7 / TAP RETRY":
-               info.volumeUnsaved?"SAVE / RETRY":hint);
+                   info.volume ? "TEST" : "SET VOLUME";
+  gridFooter(s,!available?"DISABLED":info.soundFault?"D7 RETRY":
+               info.volumeUnsaved?"RETRY SAVE":hint);
   crosshair(s,bound(aim.x,8,119),bound(aim.y,22,103),pressed,7);
 }
 
 inline void lightPanel(Screen& s,const Status& info,const Aim& aim,bool pressed) {
   const unsigned focused=aim.y>=89 ? 5 : barIndex(aim,5);
-  bold(s,1,3,"BRIGHTNESS");
+  bold(s,8,3,"BRIGHTNESS");
   battery(s,info);
   bars(s,5,info.brightness,focused,pressed);
   card(s,{1,89,126,22},focused==5,pressed);
   centerAt(s,64,97,"TEST PATTERN",focused!=5 || pressed);
   char hint[16];
   snprintf(hint,sizeof hint,"SET LEVEL %u",focused+1);
-  gridFooter(s,info.brightnessUnsaved ? "SAVE / RETRY" : focused==5 ? "OLED TEST" : hint);
+  gridFooter(s,info.brightnessUnsaved ? "RETRY SAVE" : focused==5 ? "OLED TEST" : hint);
   crosshair(s,bound(aim.x,8,119),bound(aim.y,22,103),pressed,7);
 }
 

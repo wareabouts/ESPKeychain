@@ -45,7 +45,7 @@ template<class Game> struct Device {
 
   bool header(const char* title) const {
     Screen expected;
-    pixel::fill(expected,2,2,124,21);
+    pixel::fill(expected,10,2,108,21);
     pixel::center(expected,6,title,2,false);
     return !memcmp(s.pixels,expected.pixels,2*128);
   }
@@ -110,7 +110,7 @@ static void bullseyes() {
       assert(cx);
       const float gx = (cx-64)/125.0f, gy = (cy-70)/125.0f;
       player.step(now-previous-200,gx,gy);
-      player.step(200,gx,gy);
+      for (int frame=0;frame<5;++frame) player.step(40,gx,gy);
       player.resume();
       player.step(0,gx,gy,true);
       assert(!player.game.takeScore().value);
@@ -119,7 +119,7 @@ static void bullseyes() {
   }
   player.step(60000-previous);
   assert(player.header("TIME UP!"));
-  assert(player.game.takeScore().value==1020);
+  assert(player.game.takeScore().value==1280);
   player.resume();
   assert(!player.game.takeScore().value);
   player.step(40,0,0,true);
@@ -127,6 +127,54 @@ static void bullseyes() {
   player.step(60000);
   assert(player.header("TIME UP!"));
   assert(!player.game.takeScore().value);
+}
+
+static void accuracy() {
+  // At half life the first target passes through these positions. Test
+  // actual shots one pixel apart, out to the rim and just beyond it.
+  const int x[]={63,35,36}, y[]={41,67,36};
+  const int half[]={1750,1500,1200};
+  for (int stage=0;stage<3;++stage) {
+    const int when=stage*20000+half[stage];
+    for (int offset=0;offset<=9;++offset) {
+      Device<Hunter> d;
+      const float gx=(x[stage]+offset-64)/125.f,gy=(y[stage]-70)/125.f;
+      d.step(when-160,gx,gy);
+      for (int k=0;k<4;++k) d.step(40,gx,gy);
+      d.step(0,gx,gy,true);
+      d.step(60000-when);
+      assert(d.game.takeScore().value==unsigned(offset>8 ? 0 : 40-4*offset));
+    }
+
+    // Opposite tilts at the same instant. Reticles and targets are well
+    // above the landscape in these lower pages.
+    Device<Hunter> left,right;
+    left.step(when,-.4f,-.3f);
+    right.step(when,.4f,-.3f);
+    int changed=0;
+    for (int i=12*128;i<16*128;++i)
+      changed+=left.s.pixels[i]!=right.s.pixels[i];
+    assert(changed>=32);
+  }
+}
+
+static void damage() {
+  using keychain::Cue;
+  Device<Orbit> d;
+  last=Cue::Shoot;
+  d.f.audio=[](Cue cue){last=cue;};
+  for (int n=0;n<800 && last!=Cue::Bump;++n) d.step(16);
+  assert(last==Cue::Bump);
+  d.resume();
+  // One heart is gone, the playfield kicks, then the nose settles back.
+  assert(d.lit(88,6) && d.lit(98,6) && !d.lit(108,6));
+  assert(!d.lit(64,113) && d.lit(68,113));
+  d.step(48);
+  assert(d.lit(60,113));
+  d.step(144);
+  d.step(144);
+  assert(d.lit(64,113));
+  d.resume();
 }
 
 // Each clip starts at the beginning of one of the three rounds.
@@ -200,6 +248,8 @@ int main(int argc,char** argv) {
   else {
     galleryEffects();
     bullseyes();
+    accuracy();
+    damage();
     timing();
     orbit(false);
     puts("Hunter and Orbit passed");

@@ -193,10 +193,10 @@ class Racing final : public keychain::Game {
   }
   void map(Screen& s) const {
     using namespace pixel;
-    for(int i=0;i<4;++i)memcpy(s.pixels+i*128+92,outline[i],sizeof outline[i]);
+    for(int i=0;i<4;++i)memcpy(s.pixels+(i+1)*128+92,outline[i],sizeof outline[i]);
     for(int i=3;i>=0;--i) {
       const auto& car=heat.cars[i];
-      const int x=int(92.5f+car.position.x/9),y=int(.5f+car.position.z/9);
+      const int x=int(92.5f+car.position.x/9),y=int(8.5f+car.position.z/9);
       if(i) {
         fill(s,x-1,y-1,4,4,false);
         fill(s,x,y,2,2);
@@ -217,22 +217,22 @@ class Racing final : public keychain::Game {
     fill(s,0,0,92,23,false);
     const int lap=int(race::clamp(car.travel/heat.track.length,0,2))+1;
     snprintf(label,sizeof label,"LAP %d/%u",lap,race::Heat::laps);
-    text(s,2,2,label);
+    text(s,8,3,label);
     snprintf(label,sizeof label,"POS %u/4",heat.rank);
     text(s,2,14,label);
-    snprintf(label,sizeof label,"%03d KMH",int(car.velocity.length()*3.6f));
-    text(s,47,2,label);
+    snprintf(label,sizeof label,"%3dKMH",int(car.velocity.length()*3.6f));
+    text(s,55,3,label);
     snprintf(label,sizeof label,"%02u:%02u",unsigned(time/60000),unsigned(time/1000%60));
     text(s,59,14,label);
     map(s);
-    fill(s,92,107,36,21,false);
-    text(s,94,109,"G");text(s,94,119,"B");
+    fill(s,85,105,43,23,false);
+    text(s,87,107,"G");text(s,87,117,"B");
     for(int i=0;i<2;++i) {
-      const int y=110+10*i;
+      const int y=108+10*i;
       const int amount=int(22*race::clamp(i?-pedal:pedal,0,1)+.5f);
-      fill(s,101,y-2,25,1);fill(s,101,y+6,25,1);
-      fill(s,101,y-2,1,9);fill(s,126,y-2,1,9);
-      fill(s,103,y,amount,5);
+      fill(s,94,y-2,25,1);fill(s,94,y+6,25,1);
+      fill(s,94,y-2,1,9);fill(s,119,y-2,1,9);
+      fill(s,96,y,amount,5);
     }
     if(view==View::Pause) {
       fill(s,5,40,118,47,false);
@@ -263,7 +263,7 @@ class Racing final : public keychain::Game {
       } else if(car.heading.dot(road.forward)<-.1f)message="WRONG WAY";
       if(message) {
         fill(s,1,115,80,12);
-        text(s,5,117,message,1,false);
+        text(s,8,117,message,1,false);
       }
     }
   }
@@ -293,6 +293,9 @@ class Racing final : public keychain::Game {
 
  public:
   const char* name() const override { return "Racing"; }
+  keychain::Song soundtrack() const override {
+    return view==View::Play ? keychain::Song::Circuit : keychain::Song::Silent;
+  }
   bool centerOnPress() const override { return view==View::Courses || view==View::Result; }
   void begin() override {
     view=View::Courses;

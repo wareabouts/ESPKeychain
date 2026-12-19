@@ -32,6 +32,11 @@ struct Aim {
 // Four white hairlines with dark outlines stay legible on either tile color.
 // Keep the centre clear so an aimed-at letter is still visible.
 inline void crosshair(keychain::Screen& s,int x,int y,bool pressed,int radius=5) {
+  // Keep the sight visible on the corner keys without changing hit tests.
+  if (y<10 || y>117) {
+    x=x<10 ? 10 : x>117 ? 117 : x;
+    y=y<10 ? 10 : 117;
+  }
   const int gap=pressed ? 2 : radius==5 ? 3 : 4;
   const int len=radius-gap+1;
   for (int side=-1;side<=1;side+=2) {

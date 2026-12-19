@@ -7,7 +7,9 @@
 #include "Jelly.h"
 #include "Hunter.h"
 #include "Orbit.h"
+#include <utility>
 #include "Racing.h"
+#include "Swarm.h"
 #include "BatteryArt.h"
 #include <cassert>
 #include <cstdio>
@@ -104,7 +106,7 @@ struct Device {
       step(321);
     }
   }
-  void hold() {
+  void hold(bool levelMenu=true) {
     f.pressed=f.held=true;
     step(50);
     f.longPress=true;
@@ -112,6 +114,7 @@ struct Device {
     f.held=false;
     f.released=true;
     step(100);
+    if (levelMenu && named("Center")) level();
   }
   void back() {
     tap(false);
@@ -197,7 +200,12 @@ static void checkCentering() {
   assert(f.gravityY<-.2f && f.gravityY>-.26f);
   d.f.accelZ=.4f; d.f.gravityY=.9165f; d.step(20);
   assert(fabsf(f.gravityY)<.001f);
-  d.hold();
+  d.hold(false);
+  assert(d.named("Center"));
+  d.f.gravityY=1; d.f.accelZ=0;
+  d.step(500); d.step(320);
+  assert(d.named("Menu"));
+  d.f.accelZ=.4f; d.f.gravityY=.9165f;
   d.back();
   assert(d.named("DRIVE") && f.relativeTilt && fabsf(f.gravityY)<.001f);
 }
@@ -268,7 +276,12 @@ static void checkTiles() {
     for (menu::Grid g{count,0};g.page<g.pages();++g.page) {
       for (unsigned i=0;i<g.size();++i) {
         const auto cell=g.rect(i);
-        if (count==7) assert(cell.w==40 && cell.h==30);
+        if (count>=7 && count<=9) {
+          assert(cell.w==40 && cell.h==30 && cell.x==2+int(i%3)*42);
+          menu::Aim empty;
+          empty.x=110; empty.y=90;
+          if (count<9) assert(g.index(g.pick(empty))>count);
+        }
         assert(cell.w>=40 && cell.h>=18 && cell.x+cell.w<128 && cell.y+cell.h<112);
         if (g.index(i)!=count) { assert(g.index(i)==next); ++next; }
         for(int x=cell.x;x<cell.x+cell.w;++x) for(int y=cell.y;y<cell.y+cell.h;++y) {
@@ -464,7 +477,7 @@ int main(int argc,char** argv) {
   checkRegistration();
   checkAim(); checkAngle(); checkCentering();
   checkTiles();
-  Sand sand; Labyrinth maze; Ink ink; Jelly jelly; Hunter hunter; Orbit orbit; Racing racing;
+  Sand sand; Labyrinth maze; Ink ink; Jelly jelly; Hunter hunter; Orbit orbit; Racing racing; Swarm swarm;
   Scores scores;
   SimulatedServices services;
   Launcher::App apps[]={{sand,"FLOW","SCATTER",Launcher::Icon::Flow},
@@ -473,7 +486,8 @@ int main(int argc,char** argv) {
                         {jelly,"JELLY","BOUNCE",Launcher::Icon::Jelly},
                         {hunter,"HUNTER","FIRE",Launcher::Icon::Target,Scores::Table::Hunter},
                         {orbit,"ORBIT","FIRE",Launcher::Icon::Ship,Scores::Table::Orbit},
-                        {racing,"RACING","PAUSE",Launcher::Icon::Car,Scores::Table::Racing}};
+                        {racing,"RACING","PAUSE",Launcher::Icon::Car,Scores::Table::Racing},
+                        {swarm,"SWARM","PULSE",Launcher::Icon::Swarm,Scores::Table::Swarm}};
   constexpr unsigned appCount=sizeof apps / sizeof apps[0];
   Device d(apps,services,&scores);
   if (argc==2 && !strcmp(argv[1],"--keyboard")) {
@@ -499,6 +513,15 @@ int main(int argc,char** argv) {
     d.tap();
     d.move(115,116); capture();
     // Synthetic connection result. Do not submit a real network request.
+    return 0;
+  }
+  if (argc==2 && !strcmp(argv[1],"--sound")) {
+    services.info.batteryMv=3952;
+    d.hold(); d.pick(4,5);
+    for (auto p : {std::pair<int,int>{48,49},{82,49},{32,95},{112,43}}) {
+      d.key(p.first,p.second);
+      fwrite(d.screen.pixels,1,sizeof d.screen.pixels,stdout);
+    }
     return 0;
   }
   if (argc==2 && !strcmp(argv[1],"--battery")) {
@@ -541,7 +564,7 @@ int main(int argc,char** argv) {
     services.info.usbHost=true;
     for (unsigned i=0;i<appCount;++i) { d.point(i,appCount); capture(); }
     d.back(); d.point(1,5); capture();
-    d.tap(); d.point(2,4); capture();
+    d.tap(); d.point(2,5); capture();
     d.tap(); d.point(1,4); capture();
     d.back(); d.back(); d.point(2,5); capture();
     d.tap(); d.point(0,4); capture();
@@ -572,15 +595,15 @@ int main(int argc,char** argv) {
   assert(d.named("Menu"));
   d.pick(1,5);
   assert(d.named("Best"));
-  for (unsigned i=0;i<2;++i) {
-    d.pick(i,4);
+  for (unsigned i=0;i<3;++i) {
+    d.pick(i==2 ? 4 : i,5);
     assert(d.named("Scores") && scores.currentPage()==i);
     d.tap();
-    assert(scores.currentPage()==1-i);
+    assert(scores.currentPage()==(i+1)%3);
     d.back();
     assert(d.named("Best"));
   }
-  d.pick(3,4);
+  d.pick(3,5);
   for (unsigned i=0;i<raceTracks::count;++i) {
     assert(d.named("Scores") && scores.currentPage()==Scores::racingPage+i);
     if (i+1<raceTracks::count) d.tap();
@@ -588,10 +611,10 @@ int main(int argc,char** argv) {
   d.f.gravityX=d.f.gravityY=0;
   d.back();
   assert(d.named("Best"));
-  d.pick(3,4); // Aim at Racing again after returning from Mesa.
+  d.pick(3,5); // Aim at Racing again after returning from Mesa.
   assert(d.named("Scores") && scores.currentPage()==Scores::racingPage);
   d.back();
-  d.pick(2,4);
+  d.pick(2,5);
   for (unsigned page=0;page<4;++page) {
     assert(d.named("Boards"));
     d.pick(page,4);

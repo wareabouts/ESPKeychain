@@ -51,7 +51,8 @@ void testSketch() {
     board.level[D8] = LOW;
     for (int i = 0; i < 800; ++i) loop();
     board.level[D8] = HIGH;
-    for (int i = 0; i < 30; ++i) loop();
+    Wire.tilt(0,0);
+    for (int i = 0; i < 840; ++i) loop();
   };
   auto status = [](const char* name) {
     Serial.log.clear();
@@ -68,14 +69,14 @@ void testSketch() {
     for (int j=0;j<390;++j) loop();
   };
   status("FLOW");
-  int index=0;
-  constexpr const char* titles[]={"LABYRINTH","INK","JELLY","HUNTER","ORBIT","RACING"};
-  for (const auto title : titles) {
+  constexpr const char* titles[]={"LABYRINTH","INK","JELLY","HUNTER","ORBIT","RACING","SWARM"};
+  for (int index : {1,2,3,4,5,7,6}) {
+    const auto title=titles[index-1];
     hold();
     status("Menu");
     pick(0,5);
     status("Apps");
-    pick(++index,1 + sizeof titles / sizeof titles[0]);
+    pick(index,1 + sizeof titles / sizeof titles[0]);
     status("Center");
     Wire.tilt(0,0);
     for (int j=0;j<805;++j) loop();
@@ -113,7 +114,7 @@ void testSketch() {
   Wire.tilt(0,0);
   pick(1,5);
   status("Best");
-  pick(3,4); // Racing times
+  pick(3,5); // Racing times
   status("Scores");
   tap(); tap();
   status("Best");
@@ -487,9 +488,11 @@ void testLauncher() {
     const int pausedFrames = current.frames;
     const uint32_t pausedTime = current.last.nowMs;
     ticks();
-    assert(!strcmp(games.name(), "Menu") && Wire.panelOn);
+    assert(!strcmp(games.name(), "Center") && Wire.panelOn);
     ticks(850);  // A continuing hold must not select the highlighted game.
+    Wire.tilt(0,0);
     button(HIGH);
+    ticks(810);
     assert(!strcmp(games.name(), "Menu") && current.frames == pausedFrames);
     return pausedTime;
   };
@@ -571,8 +574,10 @@ void testMenuTimeoutAndRetry() {
   button(LOW);
   ticks(700);
   ticks(30001); // A continuing press is not idle time.
-  assert(!strcmp(games.name(), "Menu"));
+  assert(!strcmp(games.name(), "Center"));
+  Wire.tilt(0,0);
   button(HIGH);
+  ticks(320);
   const uint32_t pausedTime = sand.last.nowMs;
   // Leaving the launcher untouched should resume the paused app.
   ticks(29999);
@@ -585,6 +590,7 @@ void testMenuTimeoutAndRetry() {
   button(LOW);
   ticks(700);
   button(HIGH);
+  ticks(800);
   Wire.tilt(-.36f,-.3f);
   ticks(120);
   tapButton();
@@ -678,7 +684,7 @@ void testDisplay() {
   for (int i = 0; i < 96; ++i) {
     input.gravityX = 0.94f * gx[(i / 12) % 4];
     input.gravityY = 0.94f * gy[(i / 12) % 4];
-    input.singleTap = input.pressed = i % 24 == 0;
+    if (i%24==0) sand.scatter();
     sand.update(input, pixels);
     assert(devices::show(pixels.pixels) == devices::Result::Ok);
     assert(memcmp(Wire.ram, pixels.pixels, sizeof Wire.ram) == 0);

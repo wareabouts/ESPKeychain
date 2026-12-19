@@ -76,10 +76,11 @@ struct RacingDriver {
     select(id);
     step(0,-.5f,3000);
     assert(game.view==Racing::View::Play && game.heat.elapsed==0);
+    assert(game.soundtrack()==keychain::Song::Circuit);
   }
   int pedal(int y) const {
     int n=0;
-    for(int x=103;x<125;++x)n+=(s.pixels[y/8*128+x]>>(y%8))&1;
+    for(int x=96;x<118;++x)n+=(s.pixels[y/8*128+x]>>(y%8))&1;
     return n;
   }
   static float tilt(float value) {
@@ -131,15 +132,15 @@ struct RacingDriver {
     const auto grid=s;
     for(int i=0;i<40;++i)step(0,-.5f);
     assert(motor.pedal==1 && motor.speed>10);
-    assert(pedal(112)==22 && !pedal(122));
+    assert(pedal(110)==22 && !pedal(120));
     bool moved=false;
     for(int i=0;i<4;++i)
-      moved|=memcmp(grid.pixels+i*128+92,s.pixels+i*128+92,36)!=0;
+      moved|=memcmp(grid.pixels+(i+1)*128+92,s.pixels+(i+1)*128+92,36)!=0;
     assert(moved);
     redraw();
     for(int i=0;i<30;++i)step(0,.5f);
     assert(motor.pedal==-1 && motor.speed<.1f);
-    assert(game.heat.cars[0].speed()<.1f && !pedal(112) && pedal(122)==22);
+    assert(game.heat.cars[0].speed()<.1f && !pedal(110) && pedal(120)==22);
     tap();
     assert(!motor.active);
     const auto paused=s;
@@ -198,7 +199,7 @@ struct RacingDriver {
     pose(55,-35,320);
     assert(game.heat.track.id==2 && game.view==Racing::View::Countdown);
     pose(70);
-    assert(!pedal(112) && !pedal(122));
+    assert(!pedal(110) && !pedal(120));
     tap(true);
     step(-.25f);
     step(-.25f,0,600);
@@ -223,22 +224,22 @@ struct RacingDriver {
     pose(45,0,320,normal);
     assert(game.view==Racing::View::Countdown && game.course==0);
     pose(70,0,3000,normal);
-    assert(!pedal(112) && !pedal(122));
+    assert(!pedal(110) && !pedal(120));
     for(int i=0;i<32;++i)pose(45,0,40,normal);
     const auto& car=game.heat.cars[0];
-    assert(pedal(112)==22 && car.speed()>10);
+    assert(pedal(110)==22 && car.speed()>10);
     // Full steering-wheel turns at neutral must not feed the throttle.
     for(int i=0;i<6;++i)pose(70,dir*30,40,normal);
     assert(car.steer*dir>.9f && car.yawRate*dir>.1f);
-    assert(!pedal(112) && !pedal(122));
+    assert(!pedal(110) && !pedal(120));
     tap();
     pose(25,0,500,normal);
     tap();
     pose(70,0,40,normal);
-    assert(!pedal(112) && !pedal(122));
+    assert(!pedal(110) && !pedal(120));
     // Full brakes can take the screen through vertical.
     pose(95,0,40,normal);
-    assert(!pedal(112) && pedal(122)==22);
+    assert(!pedal(110) && pedal(120)==22);
   }
   void relativeTilt() {
     // An upright launch may have a raw Z axis of zero. With a relative
@@ -247,11 +248,11 @@ struct RacingDriver {
     f.accelZ=0;
     start();
     for(int i=0;i<30;++i)step(0,-.4f);
-    assert(pedal(112)==22 && game.heat.cars[0].speed()>10);
+    assert(pedal(110)==22 && game.heat.cars[0].speed()>10);
     step(-.5f,0,140);
-    assert(game.heat.cars[0].steer<-.75f && !pedal(112) && !pedal(122));
+    assert(game.heat.cars[0].steer<-.75f && !pedal(110) && !pedal(120));
     step(0,.4f);
-    assert(pedal(122)==22);
+    assert(pedal(120)==22);
   }
   void skid(bool record=false) {
     // The old scripted flip replay should now skid and stay upright.
@@ -319,7 +320,7 @@ struct RacingDriver {
     }
     assert(!same(s,other.s));
     assert(!memcmp(s.pixels,other.s.pixels,128*2));
-    assert(pedal(112)==22 && other.pedal(112)==22);
+    assert(pedal(110)==22 && other.pedal(110)==22);
     // Swap the draw order of two cars directly ahead in the same lane.
     game.heat.reset(0);
     auto& heat=game.heat;
@@ -359,9 +360,9 @@ struct RacingDriver {
         pose(20);
         assert(game.countdown==3000 && game.heat.track.id==id);
         pose(55);
-        assert(!pedal(112) && !pedal(122));
+        assert(!pedal(110) && !pedal(120));
         pose(30);
-        assert(pedal(112)==22 && !pedal(122));
+        assert(pedal(110)==22 && !pedal(120));
         return score.value;
       }
     }

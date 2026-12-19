@@ -11,8 +11,31 @@ struct Simulation {
   keychain::Frame frame{};
   double x = 0, y = 0;
   bool liquid = false;
+  int amount = 1024;
 
   Simulation() { sand.begin(); }
+
+  void tap(bool twice=false) {
+    frame.singleTap=!twice;
+    frame.doubleTap=twice;
+    sand.update(frame,screen);
+    frame.singleTap=frame.doubleTap=false;
+  }
+
+  void select(float gx,float gy) {
+    frame.deltaMs=32;
+    frame.gravityX=gx;
+    frame.gravityY=gy;
+    for (int i=0;i<8;++i) sand.update(frame,screen);
+    frame.pressed=true;
+    sand.update(frame,screen);
+    frame.pressed=false;
+    // A change of grip in the delayed-tap window must not alter the target.
+    frame.gravityX=-gx;
+    frame.gravityY=-gy;
+    sand.update(frame,screen);
+    tap();
+  }
 
   void toggle() {
     liquid=!liquid;
@@ -25,10 +48,17 @@ struct Simulation {
   void run(float gx, float gy, int frames, bool scatter = false, int dt = 48) {
     frame.gravityX = gx;
     frame.gravityY = gy;
+    if (scatter) {
+      if (liquid) {
+        tap();
+        select(-.25f,.32f);
+        frame.gravityX=gx;
+        frame.gravityY=gy;
+      } else sand.scatter();
+    }
     for (int i = 0; i < frames; ++i) {
       frame.nowMs += dt;
       frame.deltaMs = dt;
-      frame.singleTap = frame.pressed = scatter && !i;
       sand.update(frame, screen);
       int count = 0;
       x = y = 0;
@@ -36,11 +66,12 @@ struct Simulation {
         for (int py=0;py<128;++py)
           for (int px=0;px<128;++px)
             if (screen.pixels[py/8*128+px] & (1u<<(py%8))) {
+              assert(px/2>=flow::inset(py/2) && px/2<64-flow::inset(py/2));
               x+=px;
               y+=py;
               ++count;
             }
-        assert(count>800 && count<9500);
+        assert(count>240 && count<9500);
         x/=2*count;
         y/=2*count;
         continue;
@@ -49,6 +80,7 @@ struct Simulation {
         for (int px = 0; px < 64; ++px) {
           const int k = py/4*128 + 2*px, bits = 2*(py%4);
           if (!((screen.pixels[k] >> bits) & 1)) continue;
+          assert(px>=flow::inset(py) && px<64-flow::inset(py));
           const int block = ((screen.pixels[k] >> bits) & 3) |
                             (((screen.pixels[k+1] >> bits) & 3) << 2);
           assert(block == 7 || block == 11 || block == 13 || block == 15);
@@ -56,7 +88,7 @@ struct Simulation {
           x += px;
           y += py;
         }
-      assert(count == 1024);
+      assert(count == amount);
       x /= count;
       y /= count;
     }
@@ -107,7 +139,7 @@ void checkWater() {
   // Liquid should spread across the entire low edge, even when the
   // original sand was a mound in the middle.
   assert(pool.y>53);
-  for (int x=0;x<128;++x) assert(pool.screen.pixels[15*128+x]);
+  for (int x=16;x<112;++x) assert(pool.screen.pixels[15*128+x]);
   const auto still=pool.screen;
   pool.run(0,1,10);
   assert(!memcmp(still.pixels,pool.screen.pixels,sizeof still.pixels));
@@ -118,14 +150,16 @@ void checkWater() {
   assert(!memcmp(still.pixels,pool.screen.pixels,sizeof still.pixels));
 
   sloshes=crashes=0;
-  pool.run(0,-1,54,false,12);
+  pool.run(0,-1,25,false,12);
+  assert(pool.y<32); // Cross the midpoint within 300 ms at full tilt.
+  pool.run(0,-1,15,false,12);
   assert(sloshes>=1 && crashes>=1 && pool.y<14);
   pool.toggle(); // Freeze during compression against the top edge.
   assert(pool.y<14);
   pool.toggle();
   pool.run(0,-1,60);
-  pool.run(0,-1,8,true);
-  assert(crashes>=2 && pool.y>13);
+  pool.run(0,-1,3,true);
+  assert(crashes>=2 && pool.y>10);
   pool.run(1,0,60);
   assert(pool.x>52);
   pool.run(-.7f,.7f,60);
@@ -151,8 +185,68 @@ void checkWater() {
   puts("Flow passed: surface, rest, slosh, splash, timing, freeze and melt");
 }
 
+void checkPanel(bool preview) {
+  Simulation pool;
+  auto capture=[&] {
+    if (preview) fwrite(pool.screen.pixels,1,sizeof pool.screen.pixels,stdout);
+  };
+  pool.run(0,1,42);
+  pool.tap();
+  capture();
+  pool.select(-.38f,-.16f);
+  pool.select(.38f,.06f);
+  capture();
+  pool.select(.25f,.32f);
+  pool.amount=256;
+  pool.run(0,1,28);
+  pool.toggle();
+  pool.run(0,1,60);
+  pool.tap();
+  capture();
+  pool.select(-.38f,-.16f);
+  pool.select(.13f,.06f);
+  capture();
+  pool.tap(true); // Back to the pool, without changing material.
+  pool.run(0,1,30);
+  assert(pool.y>57);
+  pool.toggle();
+  pool.run(1,0,6);
+  for (int i : {1,2,3}) {
+    pool.tap();
+    pool.select(-.38f+.256f*i,-.16f);
+    pool.select(-.25f,.32f);
+    pool.amount=256*(i+1);
+    pool.run(0,0,1);
+    assert(pool.x>24 && pool.x<40 && pool.y>24 && pool.y<40);
+    pool.toggle();
+    pool.tap();
+    pool.select(-.38f+.256f*i,-.16f);
+    pool.select(.25f,.32f);
+    pool.run(.7f,.7f,40);
+    pool.toggle();
+  }
+
+  auto depth=[](float pick,bool liquid) {
+    Simulation sim;
+    sim.run(0,1,48);
+    if (liquid) { sim.toggle(); sim.run(0,1,48); }
+    sim.tap();
+    sim.select(pick,.06f);
+    sim.tap(true);
+    sim.run(0,-1,28,false,12);
+    return sim.y;
+  };
+  assert(depth(.38f,false)>depth(-.38f,false));
+  assert(depth(.38f,true)>depth(-.38f,true)+8);
+  if (!preview) puts("Flow panel passed: pause, latch, amounts, friction, viscosity and round corners");
+}
+
 int main(int argc, char** argv) {
   Simulation sim;
+  if (argc>1 && !strcmp(argv[1],"--panel")) {
+    checkPanel(true);
+    return 0;
+  }
   if (argc > 1 && !strcmp(argv[1], "--corners")) {
     // Rock the device through flat between opposite corners. Output the
     // actual framebuffers at fixed intervals, independent of USB or I2C.
@@ -207,7 +301,8 @@ int main(int argc, char** argv) {
   sim.run(-1, 0, 42);
   assert(sim.x < 18);
   sim.run(.7f, .7f, 42);
-  assert(sim.x > 43 && sim.y > 43);
+  // The rounded corner leaves a slightly wider base on the low edge.
+  assert(sim.x > 42.5 && sim.y > 42.5 && sim.x+sim.y>92);
   sim.run(0, 0, 1, true);
   assert(sim.x > 24 && sim.x < 40 && sim.y > 24 && sim.y < 40);
   sim.run(0, 0, 20);
@@ -224,4 +319,5 @@ int main(int argc, char** argv) {
     sim.run(float(sin(i*.019)), float(cos(i*.035)), 1, i%73==0, 1 + (i*41)%121);
   puts("Sand passed: 1,024 distinct grains, four edges, diagonal, scatter, flat, timing and stress");
   checkWater();
+  checkPanel(false);
 }

@@ -18,7 +18,17 @@ def png_chunk(kind, payload):
 
 def make_preview(frames, filename, interval):
     # The simulator emits actual OLED page buffers at fixed intervals.
+    # Apply the physical 3 mm opening to actual OLED frames at 2x scale.
     size = 128 * 16
+    frames = bytearray(frames)
+    for y in range(15):
+        for x in range(15):
+            if (15-x)**2 + (15-y)**2 <= 15**2:
+                continue
+            for row in (y, 127-y):
+                for col in (x, 127-x):
+                    for offset in range(col + row//8*128, len(frames), size):
+                        frames[offset] &= ~(1 << (row % 8))
     assert frames and len(frames) % size == 0
     image = bytearray(b'\x89PNG\r\n\x1a\n')
     image += png_chunk(b'IHDR', pack('>IIBBBBB', 256, 256, 1, 3, 0, 0, 0))
@@ -44,7 +54,7 @@ def make_preview(frames, filename, interval):
 
 
 with tempfile.TemporaryDirectory() as tmp:
-    cases = ['runtime', 'sand', 'labyrinth', 'console', 'sound', 'ink', 'hotspot', 'keyboard', 'launcher', 'jelly', 'arcade', 'race_particles', 'race_physics', 'racing', 'drive_audio', 'scores']
+    cases = ['runtime', 'sand', 'labyrinth', 'console', 'sound', 'ink', 'hotspot', 'keyboard', 'launcher', 'jelly', 'arcade', 'race_particles', 'race_physics', 'racing', 'drive_audio', 'scores', 'swarm']
     for name in cases:
         exe = Path(tmp) / name
         sources = [TESTS / (name + '.cpp')]
@@ -69,6 +79,7 @@ with tempfile.TemporaryDirectory() as tmp:
             if '--preview' in sys.argv[1:]:
                 make_preview(subprocess.check_output([exe]), 'Games.png', 1050)
                 make_preview(subprocess.check_output([exe, '--keyboard']), 'Keyboard-preview.png', 1050)
+                make_preview(subprocess.check_output([exe, '--sound']), 'Sound-controls.png', 1050)
                 frames = subprocess.check_output([exe, '--battery'])
                 assert len(frames) == 3 * 2048
                 for i, state in enumerate(('Low', 'Pause', 'Resume')):
@@ -77,6 +88,7 @@ with tempfile.TemporaryDirectory() as tmp:
         subprocess.run([exe], check=True)
         if name == 'sand' and '--preview' in sys.argv[1:]:
             make_preview(subprocess.check_output([exe, '--frames']), 'Sand-preview.png', 48)
+            make_preview(subprocess.check_output([exe, '--panel']), 'Flow-controls.png', 1250)
             make_preview(subprocess.check_output([exe, '--corners']), 'Sand-corners.png', 24)
         if name == 'labyrinth' and '--preview' in sys.argv[1:]:
             make_preview(subprocess.check_output([exe, '--frames']), 'Labyrinth-preview.png', 32)
@@ -88,6 +100,8 @@ with tempfile.TemporaryDirectory() as tmp:
                 make_preview(subprocess.check_output([exe, '--orbit']), 'Orbit-preview.png', 40)
             if name == 'racing':
                 make_preview(subprocess.check_output([exe, '--frames']), 'Racing-preview.png', 40)
+            if name == 'swarm':
+                make_preview(subprocess.check_output([exe, '--frames']), 'Swarm-preview.png', 40)
             if name == 'jelly':
                 make_preview(subprocess.check_output([exe, '--frames']), 'Jelly-preview.png', 32)
             if name == 'scores':
