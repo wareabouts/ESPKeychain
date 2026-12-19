@@ -44,7 +44,7 @@ static void driving() {
   Motor m{};
   m.active=true;
   const auto idle=listen(m);
-  assert(idle.changes>80 && !idle.high && idle.previous<230);
+  assert(idle.changes<4 && !idle.high && idle.previous<230);
   m.pedal=1;
   const auto rev=listen(m);
   assert(rev.energy>idle.energy && rev.rumble()>320);
@@ -57,25 +57,25 @@ static void driving() {
   const auto asphalt=listen(m);
   m.gravel=1;
   const auto rough=listen(m);
-  assert(rough.high>asphalt.high && rough.energy>asphalt.energy);
+  assert(!rough.high && rough.changes>asphalt.changes && rough.peak<35);
   m.gravel=0;
   m.pedal=-1;
   const auto brakes=listen(m);
-  assert(brakes.high>120 && brakes.high<245 && brakes.energy>asphalt.energy);
+  assert(!brakes.high && brakes.peak<40 && brakes.energy>asphalt.energy);
   m.speed=0;
   assert(!listen(m).high); // No squealing at rest.
   m.speed=25;
   m.pedal=0;
   m.skid=1;
   const auto skid=listen(m);
-  assert(skid.high>120 && skid.high<245 && skid.peak<=60);
+  assert(!skid.high && skid.changes>30 && skid.peak<40);
   m.skid=0;
   m.rail=true;
   m.crash=1;
   speaker.drive(m);
   Trace impact;
   impact.sample(120);
-  assert(impact.peak>110 && impact.changes>20);
+  assert(impact.peak>45 && impact.peak<=72 && impact.changes>=6 && !impact.high);
   m.crash=0;
   speaker.drive(m);
   Trace{}.sample(200);
@@ -85,7 +85,7 @@ static void driving() {
     speaker.drive(m);
     scrape.sample(72);
   }
-  assert(scrape.high>85 && scrape.peak>100);
+  assert(!scrape.high && scrape.changes>12 && scrape.peak<40);
   speaker.drive({});
   assert(!pwm.attached && !pwm.duty);
   speaker.drive(m);
@@ -127,23 +127,6 @@ int main() {
   board.now=UINT32_MAX-600;
   speaker.begin();
   driving();
-  Motor cruise{};
-  cruise.active=true;
-  speaker.drive(cruise);
-  speaker.track(Song::Circuit);
-  Trace tune;
-  for (int i=0;i<40;++i) {
-    tune.sample(3);
-    if (!i) assert(pwm.hz==659);
-  }
-  assert(tune.samples>15 && tune.samples<39); // Exhaust between melody pulses.
-  speaker.setMusic(false);
-  Trace muted;
-  muted.sample(1100);
-  assert(muted.samples==367 && muted.previous<230); // Engine remains audible.
-  speaker.stop();
-  speaker.setMusic(true);
-  speaker.stop();
   contact();
   for(Cue cue:{Cue::Blast,Cue::Splash,Cue::Slosh}) {
     board.now=UINT32_MAX-31;

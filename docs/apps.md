@@ -12,7 +12,7 @@ Draw a line, lift the pen with a tap and move across the page. Tap again to draw
 
 An app is one instance of a C++ class derived from `keychain::Game`. It lives in RAM alongside the other apps. You build the entire sketch and upload it over USB. First [match PowerConfig.h to the switch](battery.md#match-the-sketch-to-the-switch). The launcher pauses inactive apps, remembers their clocks and reserves a long hold for navigation.
 
-## Add a ninth app
+## Add your own app
 
 1. Download the [sketch ZIP](https://wareabouts.github.io/ESPKeychain/firmware/ESPKeychain.zip), extract it and open `ESPKeychain.ino`. Keep all the files together. Add a tab named `Sight.h` in that folder and paste in the example below.
 2. Add the following just above `Sand sand;` in the sketch.
@@ -22,14 +22,14 @@ An app is one instance of a C++ class derived from `keychain::Game`. It lives in
    Sight sight;
    ```
 
-3. Add one line at the end of the existing `apps[]` array, after Swarm. The first entry is the boot app. Keep titles uppercase and aim for six characters to fit a three-column tile. The third field describes the tap action. Without a fourth field for an icon, the tile shows the title’s first letter.
+3. Add one line at the end of the existing `apps[]` array, after `screenShow`. The first entry is the boot app. Keep titles uppercase and aim for six characters to fit a three-column tile. The third field describes the tap action. Without a fourth field for an icon, the tile shows the title’s first letter.
 
    ```cpp
    {sight, "SIGHT", "SIZE"},
    ```
 
-4. Use Arduino IDE with **esp32 by Espressif Systems 3.3.12**, **XIAO_ESP32C6**, **USB CDC On Boot enabled** and default partitions. Slide ON and upload over USB-C. If USB disappears, use the [recovery steps](hardware.md#usb-uploads-with-the-case-closed).
-5. Open Apps and tap **Sight** at the bottom right. The launcher fills each row left to right in registration order. Eight apps make rows of three, three and two. Nine fit a 3 × 3 grid. With ten or more, tap **More** to cycle through pages of up to eight apps. For a second project, duplicate `Ink.h` with a different file, class, instance and title.
+4. Use Arduino IDE with **esp32 by Espressif Systems 3.3.12**, **XIAO_ESP32C6**, **4 MB** flash and **USB CDC On Boot → Enabled**. Keep the bundled [flash layout](#flash-layout) and **Erase All Flash Before Sketch Upload → Disabled**. Slide ON and upload the whole sketch over USB-C. If USB disappears, use the [recovery steps](hardware.md#usb-uploads-with-the-case-closed).
+5. Open **Apps → More**. The second page starts with **DOGFIGHT**, **GINO** and **SCREEN**. Your new **SIGHT** tile starts the next row on the left. The launcher fills rows in registration order. Up to nine apps fit on one page. With ten or more, each page holds eight apps and a page switch at bottom right.
 
 ## The smallest useful loop
 
@@ -72,6 +72,8 @@ class Sight final : public keychain::Game {
 |---|---|
 | `begin()` | Optional initialization on first launch. A return from the menu resumes the existing object. |
 | `update(f, s)` | Do one short step and return. The runtime reads the sensor, debounces D8, transfers changed pixels and handles sleep. |
+| `resetProgress()` | Optional hook for clearing cached unlocks after the player confirms a progress reset. |
+| `celebrate(s, elapsed)` | Optional result animation during the brief delay before initials entry. Racing uses elapsed milliseconds to draw confetti. |
 | `f.gravityX`, `f.gravityY` | Downhill vector in g relative to the play angle. Positive right and down on the glass. Try a ±0.04 g dead zone. Use Settings to see the axes. |
 | `f.accelX`, `f.accelY`, `f.accelZ` | GY-521 sensor axes in g. The launcher maps negative Y and negative X to downhill X and Y on the display. |
 | `f.gyroX`, `f.gyroY`, `f.gyroZ` | Angular rate in degrees per second on sensor axes. Override `bool needsGyro() const override { return true; }` to request gyro power. Wait for `f.gyroReady` before using the sample. |
@@ -84,7 +86,9 @@ class Sight final : public keychain::Game {
 | `f.scoreClosed` | The score overlay just closed. Advance to the next board here without passing the dismissing tap to the game. |
 | `f.redraw` | Reconstruct the entire view even without motion. The launcher or hardware recovery may have replaced the previous pixels. |
 
-A **700 ms hold** always opens the launcher. Do not bind it as an app action. A reset or full sleep discards in-memory state. The device starts in the first registered app again. The app’s own object is the right place to keep a score, board or canvas.
+A **700 ms hold** in an app opens the launcher. Do not bind it as an app action. A reset or full sleep discards in-memory state. The device starts in the first registered app again. The app’s own object is the right place to keep a score, board or canvas.
+
+**Try combining gestures.** [Gino](../firmware/ESPKeychain/Gino.h) jumps on the first short release. A quick second release adds a Spark shockwave. The jump feels immediate because both actions share the same beginning. [Dogfight](../firmware/ESPKeychain/Dogfight.h) uses each release to start a three-round burst and spaces the shots over several updates. [Screen](../firmware/ESPKeychain/ScreenShow.h) waits for a confirmed single tap to cycle effects so double-tapping returns directly to the gallery.
 
 The boot app starts with natural gravity. A long hold opens a separate centering step for the main menu. Returning via Back restores the game’s original reference. On selection, [PlayAngle](../firmware/ESPKeychain/PlayAngle.h) allows 480 ms for the player to relax the selection tilt, then averages a steady 320 ms interval. [Racing](../firmware/ESPKeychain/Racing.h) overrides `centerOnPress()` on its start and retry screens. A confirmed tap uses the orientation at button down. The steering calculation separates wheel twist from pedal pitch when playing upright.
 
@@ -94,15 +98,34 @@ Call `f.play(keychain::Cue::Squish);` when the ball hits a wall. A new effect re
 
 The runtime handles timing, the D7 [piezo](hardware.md#optional-piezo), mute and sleep. Keep updating the game while notes play. To add music, follow the `soundtrack()` override in [Hunter](../firmware/ESPKeychain/Hunter.h) or [Orbit](../firmware/ESPKeychain/Orbit.h). Return `keychain::Song::Silent` outside play. Effects take priority over the melody.
 
-[DriveSound](../firmware/ESPKeychain/DriveSound.h) interleaves short pulses on the single piezo. The Racing update passes speed, throttle, tyre contact, slip and contact strength to `f.motor` when available. When Music is on, the Circuit track fits short notes between engine pulses and yields to impacts. Noise for shots and water uses an independent random sequence so muting never changes a game's physics.
+[Racing](../firmware/ESPKeychain/Racing.h) leaves music off and passes speed, throttle, tyre contact, slip and contact strength to `f.motor` when available. [DriveSound](../firmware/ESPKeychain/DriveSound.h) smooths one engine pitch, adds gentle vibrato on gravel and bends the note down on impact. Noise for shots and water uses an independent random sequence so muting never changes a game's physics.
 
-Volume starts at OFF. Tap the strip at the bottom of the main menu or open **Settings → Sound**. Pick one of the three rising bars and tap **Test**. **Music** toggles the soundtrack separately and defaults to on. Both choices persist. Previews and benchmarks run silently.
+Volume starts at OFF. Tap the strip at the bottom of the main menu or open **Settings → More → Sound**. Pick one of the three rising bars and tap **Test**. **Music** toggles the soundtrack separately and defaults to on. Both choices persist. Screen, previews and benchmarks run silently.
 
 ## Saving records
 
-[Hunter](../firmware/ESPKeychain/Hunter.h), [Orbit](../firmware/ESPKeychain/Orbit.h) and [Swarm](../firmware/ESPKeychain/Swarm.h) call `reportScore(points)` once at the end of a run. [Labyrinth](../firmware/ESPKeychain/Labyrinth.h) calls `reportScore(milliseconds, zeroBasedBoard)` after reaching the checkered cup. [Racing](../firmware/ESPKeychain/Racing.h) calls `reportScore(milliseconds, zeroBasedCourse)` after three laps. Each course keeps five times in ascending order. The earlier assisted times stay under the read-only Classic table. A zero value skips the entry. Keep drawing the result screen until the player chooses to continue. The launcher pauses the game, handles the three-letter keyboard for qualifying results, and sends a redraw on return.
+Hunter, Orbit, Swarm, Dogfight and Gino call `reportScore(points)` once at the end of a run. [Labyrinth](../firmware/ESPKeychain/Labyrinth.h) calls `reportScore(milliseconds, zeroBasedBoard)` after reaching the checkered cup. [Racing](../firmware/ESPKeychain/Racing.h) shows each split as you pass under the arch and calls `reportScore(milliseconds, zeroBasedCourse)` after three laps. Each course keeps five times in ascending order. The earlier assisted times stay under Classic. A zero value skips the entry. Keep drawing the result screen until the player chooses to continue. The launcher pauses the game, handles the three-letter keyboard for qualifying results, and sends a redraw on return.
 
 The fifth app registration field selects a `Scores::Table`. Its default, `None`, leaves records disabled. To give a new game a separate table, extend [Scores.h](../firmware/ESPKeychain/Scores.h) with a distinct table identifier, page, ranking rule and versioned storage key. Update the Best tile labels and counts in [MenuArt.h](../firmware/ESPKeychain/MenuArt.h) and the page mapping in [Launcher.h](../firmware/ESPKeychain/Launcher.h). Reusing another game's key would mix their leaderboards. Simulate the flow and a failed write with [the score tests](../tests/scores.cpp).
+
+**Save unlocks separately.** [Swarm](../firmware/ESPKeychain/Swarm.h) grants Ruins after 60 seconds in Grove and Hive after 120 seconds in Ruins. It stores the highest unlocked stage in the `progress` namespace of nonvolatile storage (NVS). It writes when an arena opens, so the player can carry on surviving or switch off without waiting for the run to end. On a failed save, the new arena stays open in RAM and the game offers a retry. [The Swarm tests](../tests/swarm.cpp) exercise that path, overlapping bosses and long runs.
+
+**Settings → More** has two independent resets. **Runs** restarts the games that keep scores and clears stage unlocks. **Scores** removes leaderboard entries from the `arcade` namespace. Both preserve sound and brightness. Tap to cancel or start a new hold to confirm. When adding saved progress, give your app its own key, include it in `Launcher::resetRuns()` and clear the in-memory copy in `resetProgress()`. Test both resets with a record and an unlock present.
+
+## Flash layout
+
+The XIAO has **4 MiB** of flash. The sketch’s [partitions.csv](../firmware/ESPKeychain/partitions.csv) reserves two **1,920 KiB** (1.875 MiB) firmware slots. The launcher, all games and all compiled assets must fit together in one slot. Each slot gains **640 KiB** over the old 1,280 KiB layout. The second slot is reserved for another complete firmware image. Updates use USB. There is no wireless updater.
+
+For the first upload with this layout, **keep `partitions.csv` beside `ESPKeychain.ino` and upload the full sketch** so the board gets the new partition table. The bundled table keeps NVS at `0x9000` with size `0x5000`, preserving the location of records and settings. Leave **Erase All Flash Before Sketch Upload** disabled. The SPIFFS region moves and shrinks to 128 KiB. Back up any custom files there before migrating. The bundled games keep their saves in NVS.
+
+The Arduino board profile may still report a **1,310,720-byte** limit. To check a build against the actual **1,966,080-byte** slot with Arduino CLI and the same board package, run this from the repository root.
+
+```sh
+arduino-cli compile --fqbn esp32:esp32:XIAO_ESP32C6:CDCOnBoot=cdc \
+  --build-property upload.maximum_size=1966080 firmware/ESPKeychain
+```
+
+The flag sets the build size check. The CSV sets the addresses on the device. If the sketch exceeds 1,966,080 bytes, reduce compiled assets or remove unused apps before uploading.
 
 ## Drawing without stutter
 
@@ -114,9 +137,9 @@ The origin is top left, with coordinates 0–127. `s.clear()` and `s.plot(x,y)` 
 - **Use elapsed time.** Tilt refreshes roughly every 8 ms while the bus is free. Loop cadence varies. Ink accumulates 8 ms steps and caps catch-up at 64 ms. A slow frame should never teleport a ball through a wall.
 - **Share the hardware.** Avoid delays, blocking loops, direct Wire calls, raw button polling and separate sleep logic. Reserve USB input for `?` status and the opt-in benchmark.
 - **Handle a lost link.** Players choose [Host or Join](../README.md#connections). The [console](../firmware/ESPKeychain/Console.h) reports `MenuServices::Wifi::Ready` for a hotspot and `Connected` after joining a router and receiving an IP address. Pass your app a status provider if it needs to distinguish the two. Check for a lost peer, keep frames moving and offer a return to Wi-Fi if the connection drops.
-- **Check the build size.** The Apps meter shows 85% of the 1,310,720-byte slot for each wiring profile, rounded down. Settings → Space shows the free space in KiB and counts NVS entries separately. Recheck your own build after adding assets. Use small bitmaps, keep large arrays off the call stack and check free heap in Settings → System with and without Wi-Fi.
+- **Check the build size.** The Apps meter shows the percentage of the current slot in use, rounded down. Settings → Space shows free space in KiB and counts NVS entries separately. Recheck your build after adding assets. Use small bitmaps, keep large arrays off the call stack and check free heap in Settings → System with and without Wi-Fi.
 
-[Labyrinth](../firmware/ESPKeychain/Labyrinth.h) demonstrates a cached maze and collision tests. Flow switches between a [grid of grains](../firmware/ESPKeychain/Sand.h) and [up to 192 liquid parcels](../firmware/ESPKeychain/Liquid.h). Try the [frame calculator](https://wareabouts.github.io/ESPKeychain/firmware/Benchmarks.html) to see how page count changes the budget.
+[Screen](../firmware/ESPKeychain/ScreenShow.h) uses the same drawing functions in its six live previews and the full-screen display. Try changing the Cube rotation speed in one place and watching both views. [Labyrinth](../firmware/ESPKeychain/Labyrinth.h) demonstrates a cached maze and collision tests. Flow switches between a [grid of grains](../firmware/ESPKeychain/Sand.h) and [up to 192 liquid parcels](../firmware/ESPKeychain/Liquid.h). Try the [frame calculator](https://wareabouts.github.io/ESPKeychain/firmware/Benchmarks.html) to see how page count changes the budget.
 
 ### Building a 3D scene
 

@@ -54,7 +54,7 @@ def make_preview(frames, filename, interval):
 
 
 with tempfile.TemporaryDirectory() as tmp:
-    cases = ['runtime', 'sand', 'labyrinth', 'console', 'sound', 'ink', 'hotspot', 'keyboard', 'launcher', 'jelly', 'arcade', 'race_particles', 'race_physics', 'racing', 'drive_audio', 'scores', 'swarm']
+    cases = ['runtime', 'sand', 'labyrinth', 'console', 'sound', 'ink', 'hotspot', 'keyboard', 'launcher', 'jelly', 'arcade', 'race_particles', 'race_physics', 'racing', 'drive_audio', 'scores', 'swarm', 'dogfight', 'gino', 'screen']
     for name in cases:
         exe = Path(tmp) / name
         sources = [TESTS / (name + '.cpp')]
@@ -100,6 +100,8 @@ with tempfile.TemporaryDirectory() as tmp:
                 make_preview(subprocess.check_output([exe, '--orbit']), 'Orbit-preview.png', 40)
             if name == 'racing':
                 make_preview(subprocess.check_output([exe, '--frames']), 'Racing-preview.png', 40)
+            if name in ('dogfight', 'gino', 'screen'):
+                make_preview(subprocess.check_output([exe, '--frames']), name.title()+'-preview.png', 60 if name=='screen' else 40)
             if name == 'swarm':
                 make_preview(subprocess.check_output([exe, '--frames']), 'Swarm-preview.png', 40)
             if name == 'jelly':

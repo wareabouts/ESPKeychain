@@ -16,7 +16,7 @@ using keychain::Screen;
 using Status = MenuServices::Status;
 using Wifi = MenuServices::Wifi;
 enum class Icon { App, Flow, Maze, Pen, Jelly, Target, Ship, Car, Apps, Cup, Signal, Gear, Qr, Info, Stop,
-                  Tilt, Accel, Gyro, Oled, Battery, Chip, Radios, Storage, Swarm, Sound };
+                  Tilt, Accel, Gyro, Oled, Battery, Chip, Radios, Storage, Swarm, Plane, Runner, Show, Reset, Sound };
 enum class Page { Home, Apps, Best, Boards, Wifi, Settings };
 
 inline void center(Screen& s, int y, const char* word, int size=1, bool ink=true) {
@@ -109,14 +109,15 @@ inline void header(Screen& s, const Status& info) {
 
 constexpr unsigned gyroProbe = 2, storageProbe = 7, probeCount = 8, boardPages = 4;
 // Sound is a control, so skip it when tapping NEXT through diagnostics.
-constexpr unsigned soundPage = probeCount, settingsCount = probeCount+1;
+constexpr unsigned soundPage = probeCount, progressPage = soundPage+1,
+                   scoresPage = progressPage+1, settingsCount = scoresPage+1;
 
 // Hit testing and painting must agree on every tile.
 constexpr unsigned countFor(Page page, unsigned appCount, bool hasScores) {
   switch (page) {
     case Page::Home: return hasScores ? 5 : 4;
     case Page::Apps: return appCount;
-    case Page::Best: return 5;
+    case Page::Best: return 7;
     case Page::Wifi: return 4;
     case Page::Boards: return boardPages;
     case Page::Settings: return settingsCount;
@@ -150,6 +151,10 @@ inline void icon(Screen& s, Icon which, int x, int y, bool ink) {
     {0x0208,0x0404,0x0912,0x0a0a,0x1249,0x12e9,0x1249,0x0a4a,0x0952,0x04e4,0x02a8,0x01b0,0x0110}, // Radios
     {0x00fc,0x01aa,0x03aa,0x07aa,0x0ffe,0x0ffe,0x0c06,0x0c06,0x0df6,0x0c06,0x0c06,0x0ffe,0x07fc}, // Storage
     {0x1041,0x0882,0x01f0,0x07fc,0x0ffe,0x0bfa,0x1df7,0x0ffe,0x0f1e,0x05d4,0x0822,0x0140,0x1001}, // Swarm
+    {0x0040,0x00e0,0x00e0,0x01f0,0x07fc,0x1fff,0x1fff,0x08e2,0x00e0,0x00e0,0x03f8,0x03f8,0x0040}, // Plane
+    {0x0000,0x00f0,0x01f8,0x0ff8,0x0314,0x0df8,0x03e2,0x077e,0x0b80,0x07e0,0x1c70,0x0038,0x0000}, // Runner
+    {0x0000,0x0ffe,0x1001,0x1841,0x14e1,0x11f1,0x10e5,0x1043,0x1001,0x0ffe,0x00e0,0x03f8,0x0000}, // Show
+    {0x0000,0x01f0,0x0e1c,0x0c06,0x0f02,0x0003,0x0003,0x1803,0x0c06,0x060c,0x03f8,0x0000,0x0000}, // Reset
     {0x0044,0x00c2,0x01d2,0x03c9,0x1fc9,0x1fc9,0x1fc9,0x1fc9,0x1fc9,0x03c9,0x01d2,0x00c2,0x0044}, // Sound
   };
   static_assert(sizeof rows / sizeof rows[0] == unsigned(Icon::Sound));
@@ -187,20 +192,22 @@ struct Grid {
     if (i>=size()) return count+1;
     return count>9 && i==size()-1 ? count : start()+i;
   }
-  unsigned rows() const { return size()<=2 ? 1 : size()<=4 ? 2 : 3; }
+  unsigned rows() const { return count>9 ? 3 : size()<=2 ? 1 : size()<=4 ? 2 : 3; }
   unsigned columns(unsigned row) const {
+    if (count>9) return 3;
     if (size()==5) return row<2 ? 2 : 1;
-    if (size()>=7) return row<2 ? 3 : size()-6;
+    if (count>9 || size()>=7) return row<2 ? 3 : size()-6;
     return size()/rows()+(row<size()%rows());
   }
   int top(unsigned row) const {
-    if (size()==5) return 14+(row==3 ? 98 : 39*int(row));
+    if (count<=9 && size()==5) return 14+(row==3 ? 98 : 39*int(row));
     return 14+98*int(row)/int(rows());
   }
   Rect rect(unsigned i) const {
+    if (count>9 && i==size()-1) i=8; // Fixed page switch, even on a sparse page.
     unsigned row=0;
     while (i>=columns(row)) { i-=columns(row); ++row; }
-    if (size()>=7)
+    if (count>9 || size()>=7)
       return {2+int(i)*42,top(row)+1,40,30};
     const int n=int(columns(row)), x=int(i)*128/n;
     return {x+1,top(row)+1,(int(i)+1)*128/n-x-2,top(row+1)-top(row)-2};
@@ -208,8 +215,12 @@ struct Grid {
   unsigned pick(const Aim& aim) const {
     unsigned row=0, i=0;
     while (row+1<rows() && aim.y>=top(row+1)) i+=columns(row++);
-    if (size()>=7) {
+    if (count>9 || size()>=7) {
       const unsigned col=unsigned(bound((aim.x-1)/42,0,2));
+      if (count>9) {
+        const unsigned cell=i+col;
+        return cell==8 ? size()-1 : cell<size()-1 ? cell : size();
+      }
       return col<columns(row) ? i+col : size();
     }
     return i+(unsigned(aim.x+1)*columns(row)-1)/128;
@@ -274,7 +285,8 @@ void tiles(Screen& s,Page page,Grid grid,const Aim& aim,const Status& info,
     {Icon::Gear,"SETTINGS"},{Icon::Sound,"SOUND"}
   };
   static constexpr Choice best[]={
-    {Icon::Target,"HUNTER"},{Icon::Ship,"ORBIT"},{Icon::Maze,"LABYRINTH"},{Icon::Car,"RACING"},{Icon::Swarm,"SWARM"}
+    {Icon::Target,"HUNTER"},{Icon::Ship,"ORBIT"},{Icon::Maze,"LABYRINTH"},{Icon::Car,"RACING"},{Icon::Swarm,"SWARM"},
+    {Icon::Plane,"DOGFIGHT"},{Icon::Runner,"GINO"}
   };
   static constexpr Choice boards[]={
     {Icon::Maze,"01-04"},{Icon::Maze,"05-08"},{Icon::Maze,"09-12"},{Icon::Maze,"13-16"}
@@ -285,7 +297,8 @@ void tiles(Screen& s,Page page,Grid grid,const Aim& aim,const Status& info,
   static constexpr Choice settings[]={
     {Icon::Tilt,"TILT"},{Icon::Accel,"ACCEL"},{Icon::Gyro,"GYRO"},
     {Icon::Oled,"OLED"},{Icon::Battery,"POWER"},{Icon::Chip,"SYSTEM"},
-    {Icon::Radios,"RADIOS"},{Icon::Storage,"SPACE"},{Icon::Sound,"SOUND"}
+    {Icon::Radios,"RADIOS"},{Icon::Storage,"SPACE"},{Icon::Sound,"SOUND"},
+    {Icon::Reset,"RUNS"},{Icon::Reset,"SCORES"}
   };
   static_assert(sizeof settings/sizeof settings[0]==settingsCount);
   static_assert(sizeof boards/sizeof boards[0]==boardPages);
@@ -306,6 +319,8 @@ void tiles(Screen& s,Page page,Grid grid,const Aim& aim,const Status& info,
     case Page::Wifi: title="WI-FI"; items=wifi; action=wifiAction(info.wifi,selected,available); break;
     case Page::Settings:
       title="SETTINGS"; items=settings;
+      if (selected==progressPage) action="RESET RUNS";
+      if (selected==scoresPage) action="RESET BEST";
       if (selected==3) action="BRIGHTNESS";
       if (selected==storageProbe && used>=0) {
         snprintf(note,sizeof note,"STORAGE %d%%",used);
@@ -313,6 +328,8 @@ void tiles(Screen& s,Page page,Grid grid,const Aim& aim,const Status& info,
       }
       break;
   }
+  if (selected>grid.count) action="AIM AT TILE";
+  if (selected==grid.count) action=grid.page+1==grid.pages()?"FIRST PAGE":"NEXT PAGE";
   if (page==Page::Apps && used>=0) {
     text(s,8,2,title);
     char usage[12];
@@ -344,8 +361,11 @@ void tiles(Screen& s,Page page,Grid grid,const Aim& aim,const Status& info,
       if (active) action="SOUND";
       continue;
     }
-    if (page==Page::Apps && item==grid.count) {
-      centerAt(s,cx,cy-3,"MORE >",ink);
+    if (item==grid.count) {
+      char number[16];
+      snprintf(number,sizeof number,"%u/%u",grid.page+1,grid.pages());
+      centerAt(s,cx,cy-10,number,ink);
+      centerAt(s,cx,cy+3,grid.page+1==grid.pages()?"< TOP":"MORE >",ink);
       continue;
     }
     const Choice c=page==Page::Apps ? Choice{apps[item].icon,apps[item].title} :
@@ -361,6 +381,17 @@ void tiles(Screen& s,Page page,Grid grid,const Aim& aim,const Status& info,
     const char* name=c.name;
     if (strlen(name)>maxChars) {
       if (c.icon==Icon::Maze && !strcmp(name,"LABYRINTH")) name="MAZE";
+      else if (c.icon==Icon::Plane && !strcmp(name,"DOGFIGHT")) {
+        // A condensed seven-pixel wordmark fits all eight letters on a 40px tile.
+        static constexpr uint8_t flight[]={
+          127,65,65,62,0, 62,65,65,62,0, 62,65,73,121,0, 127,9,9,1,0,
+          127,0, 62,65,73,121,0, 127,8,8,127,0, 1,127,1
+        };
+        for (unsigned x=0;x<sizeof flight;++x)
+          for (int y=0;y<7;++y)
+            if (flight[x]&(1<<y)) dot(s,cx-18+int(x),cy+5+y,ink);
+        name="";
+      }
       else {
         snprintf(label,sizeof label,"%.*s",int(maxChars),name);
         name=label;

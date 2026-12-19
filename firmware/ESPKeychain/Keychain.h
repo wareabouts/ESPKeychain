@@ -6,7 +6,7 @@ struct Battery;
 namespace keychain {
 
 constexpr uint32_t holdMs = 700;
-enum class Song : uint8_t { Silent, Gallery, Starfield, Circuit };
+enum class Song : uint8_t { Silent, Gallery, Starfield };
 // Games request short effects. The runtime owns the timer and sound pin.
 enum class Cue : uint8_t {
   Tick, Go, Bump, Skid, Finish, Fall, Shoot, Hit, Scatter, Bounce, PenUp, PenDown,
@@ -58,7 +58,9 @@ struct Screen {
 struct Game {
   struct Score { uint32_t value; uint8_t category; };
   virtual void begin() {}
+  virtual void resetProgress() {}  // Called after a confirmed progress reset.
   virtual void update(const Frame& frame, Screen& screen) = 0;
+  virtual void celebrate(Screen&,uint32_t) {}  // Animate results before the initials prompt.
   virtual bool needsModules() const { return true; }
   virtual bool centerOnPress() const { return false; }
   virtual bool needsGyro() const { return false; }

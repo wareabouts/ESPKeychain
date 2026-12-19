@@ -112,6 +112,13 @@ void checkReview() {
   assert(r.back()==Result::Stay && r.scores.state==State::Initials);
   r.initials("D");
   assert(!strcmp(saved("swarm1").name,"ABD"));
+  Run flight, runner;
+  assert(flight.offer(Table::Dogfight,200));
+  flight.initials("ACE");
+  assert(runner.offer(Table::Gino,800));
+  runner.initials("RUN");
+  assert(saved("flight1").value==200 && saved("gino1").value==800);
+  assert(saved("swarm1").value==720);
 }
 
 void checkFlash() {

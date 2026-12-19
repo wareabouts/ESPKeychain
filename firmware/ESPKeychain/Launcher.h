@@ -35,6 +35,7 @@ class Launcher final : public keychain::Game {
   }
 
   const char* name() const override {
+    if (view==View::Reset) return "Reset";
     if (view==View::Center) return "Center";
     if (view==View::Light) return "Brightness";
     if (view==View::Sound) return "Sound";
@@ -102,6 +103,8 @@ class Launcher final : public keychain::Game {
         if (view==View::Join) join.clear();
         resume(f,screen);
       } else if (view==View::Entry || view==View::Browse) {
+        if (view==View::Entry && scores->state==Scores::State::Delay)
+          apps[active].game.celebrate(screen,scores->resultAge(f.nowMs));
         const auto result=scores->update(f,screen);
         if (result==Scores::Result::Stay) return;
         if (result==Scores::Result::Menu) {
@@ -111,6 +114,8 @@ class Launcher final : public keychain::Game {
         }
         f.scoreClosed=view==View::Entry;
         resume(f,screen);
+      } else if (view==View::Reset) {
+        return resetAction(f,screen);
       } else if (f.doubleTap) {
         pending=false;
         if (view==View::Join && !join.back(*services)) return paint(f,screen);
@@ -153,7 +158,7 @@ class Launcher final : public keychain::Game {
   }
 
  private:
-  enum class View { Play, Center, Tiles, Light, Join, QR, Credentials, Test, Sound, Browse, Entry };
+  enum class View { Play, Center, Tiles, Light, Join, QR, Credentials, Test, Sound, Reset, Browse, Entry };
   using Page = menu::Page;
   using Wifi = MenuServices::Wifi;
   using Status = MenuServices::Status;
@@ -214,6 +219,55 @@ class Launcher final : public keychain::Game {
   }
   int lastX=64, lastY=64;
   unsigned sheet=0;
+  enum class ResetState { Ask, Retry, Done };
+  ResetState resetState=ResetState::Ask;
+
+  bool resetRuns() {
+    nvs_handle_t h;
+    if (nvs_open("progress",NVS_READWRITE,&h)!=ESP_OK) return false;
+    const auto err=nvs_erase_key(h,"swarm1");
+    const bool ok=(err==ESP_OK || err==ESP_ERR_NVS_NOT_FOUND) && nvs_commit(h)==ESP_OK;
+    nvs_close(h);
+    if (!ok) return false;
+    for (unsigned i=0;i<count;++i) {
+      auto& app=apps[i];
+      if (app.table==Scores::Table::None || !app.started) continue;
+      app.game.takeScore();
+      app.game.resetProgress();
+      app.elapsed=0;
+      app.started=false;
+    }
+    return true;
+  }
+
+  void resetAction(const Frame& f, Screen& screen) {
+    if (f.singleTap || f.doubleTap) return openGrid(Page::Settings,f,screen);
+    if (f.pressed) pending=true; // Require a new press on the confirmation screen.
+    if (f.released) pending=false;
+    if (f.longPress && pending && resetState!=ResetState::Done) {
+      pending=false;
+      ignoreUntilUp=true;
+      const bool ok=selected==menu::scoresPage ? Scores::clearRecords() : resetRuns();
+      resetState=ok ? ResetState::Done : ResetState::Retry;
+    } else if (!f.redraw) return;
+    paint(f,screen);
+  }
+
+  void resetPanel(Screen& screen) const {
+    const bool records=selected==menu::scoresPage;
+    const bool done=resetState==ResetState::Done;
+    const bool failed=resetState==ResetState::Retry;
+    menu::icon(screen,records ? Icon::Cup : Icon::Reset,64,12,true);
+    menu::center(screen,25,records ? "SCORES" : "RUNS",2);
+    menu::center(screen,48,done ? "RESET COMPLETE" : failed ? "RESET INCOMPLETE" : "ERASE FOR ALL GAMES?");
+    menu::center(screen,61,records ? "POINTS AND TIMES" : "RUNS AND UNLOCKS");
+    menu::center(screen,74,records ? "KEEP GAME PROGRESS" : "KEEP HIGH SCORES");
+    if (!done) {
+      pixel::fill(screen,9,89,110,15);
+      menu::center(screen,93,failed ? "HOLD TO RETRY" : "HOLD TO ERASE",1,false);
+    }
+    menu::center(screen,113,done ? "TAP TO RETURN" : "TAP TO CANCEL");
+  }
   menu::Grid layout() const {
     static_assert(Scores::levels == 4*menu::boardPages, "Update the maze record tiles");
     return {menu::countFor(page,count,scores!=nullptr),sheet};
@@ -239,9 +293,9 @@ class Launcher final : public keychain::Game {
   }
 
   void openGrid(Page next, const Frame& f, Screen& screen) {
+    if (page!=next || next!=Page::Settings) sheet=next==Page::Apps && count>9 ? active/8 : 0;
     page=next;
     view=View::Tiles;
-    sheet=page==Page::Apps && count>9 ? active/8 : 0;
     screen.panelOn=true;
     pending=false;
     ignoreUntilUp=f.held;
@@ -311,6 +365,11 @@ class Launcher final : public keychain::Game {
     }
     const auto grid=layout();
     selected=grid.index(grid.pick(aim));
+    if (selected>grid.count) return paint(f,screen);
+    if (selected==grid.count) {
+      sheet=(sheet+1)%grid.pages();
+      return paint(f,screen);
+    }
     switch (page) {
       case Page::Home:
         if (!selected) return openGrid(Page::Apps,f,screen);
@@ -319,17 +378,22 @@ class Launcher final : public keychain::Game {
         else return openGrid(selected==grid.count-3 ? Page::Wifi : Page::Settings,f,screen);
         break;
       case Page::Apps:
-        sheet=(sheet+1)%grid.pages(); // More. Real apps are handled by update().
+        // Real apps are handled by update().
         break;
       case Page::Best:
         if (selected==2) return openGrid(Page::Boards,f,screen);
         [[fallthrough]];
       case Page::Boards:
         scores->browse(page==Page::Boards ? selected+Scores::firstMaze :
-                       selected==3 ? Scores::racingPage : selected==4 ? Scores::swarmPage : selected);
+                       selected==3 ? Scores::racingPage : selected>=4 ? Scores::swarmPage+selected-4 : selected);
         view=View::Browse;
         return scores->draw(screen);
       case Page::Settings:
+        if (selected==menu::progressPage || selected==menu::scoresPage) {
+          view=View::Reset;
+          resetState=ResetState::Ask;
+          break;
+        }
         view=selected==menu::soundPage ? View::Sound : selected==3 ? View::Light : View::Test;
         break;
       case Page::Wifi: return selectWifi(f,screen);
@@ -362,6 +426,7 @@ class Launcher final : public keychain::Game {
     if ((view==View::QR || view==View::Credentials) && info.wifi!=Wifi::Ready)
       view=View::Tiles;
     screen.clear();
+    if (view==View::Reset) return resetPanel(screen);
     if (view==View::QR) return services->drawQR(screen);
     if (view==View::Tiles)
       return menu::tiles(screen,page,layout(),aim,info,apps,scores!=nullptr,services!=nullptr,pending);

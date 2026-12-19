@@ -76,7 +76,7 @@ struct RacingDriver {
     select(id);
     step(0,-.5f,3000);
     assert(game.view==Racing::View::Play && game.heat.elapsed==0);
-    assert(game.soundtrack()==keychain::Song::Circuit);
+    assert(game.soundtrack()==keychain::Song::Silent);
   }
   int pedal(int y) const {
     int n=0;
@@ -341,18 +341,49 @@ struct RacingDriver {
     f.motor=telemetry;
     const unsigned previous=finishes;
     start(id);
+    assert(!game.lapsDone && !game.splitAt && !game.lastLap);
+    unsigned laps=0;
+    uint32_t previousSplit=0;
     for(unsigned i=0;i<6000;++i) {
       if(i==100 && pause) {
         tap();step(1,0,3000);tap();
       }
       drive();
+      if(game.lapsDone!=laps) {
+        ++laps;
+        assert(game.lapsDone==laps);
+        assert(game.splitAt==previousSplit+game.lastLap && game.lastLap>10000);
+        assert(game.heat.elapsed-game.splitAt<40);
+        previousSplit=game.splitAt;
+        // Non-final splits are in the bottom left, clear of the pedals.
+        const bool final=laps==race::Heat::laps;
+        Screen expected=s;
+        game.split(expected,final?25:4,final?74:108);
+        assert(same(expected,s));
+      }
       const auto score=game.takeScore();
       if(score.value) {
         assert(!motor.active && game.centerOnPress());
         assert(game.heat.cars[0].finished && score.value==game.heat.elapsed);
         assert(finishes==previous+1);
         assert(score.category==id && game.heat.rank==1);
+        assert(laps==race::Heat::laps && score.value==previousSplit);
         redraw();
+        const Screen result=s;
+        if(pause) {
+          game.celebrate(s,480);  // Qualifying time, in the delay before initials.
+          assert(!same(result,s));
+          redraw();
+          f.scoreClosed=true;
+          step();
+          f.scoreClosed=false;
+        } else {
+          step(0,0,480); // Outside the top five, the game owns every frame.
+          assert(!same(result,s));
+          step(0,0,1500);
+        }
+        step();
+        assert(!s.dirty && game.heat.elapsed==score.value);
         assert(!game.takeScore().value);
         f.pressed=true;
         pose(55);
@@ -368,6 +399,18 @@ struct RacingDriver {
     }
     assert(false && "Three laps did not finish");
     return 0;
+  }
+  void recordFinish() {
+    // Cut to the first split and then the final approach, using the same
+    // controller as the full heat. Keep the OLED timing within each clip.
+    start(2);
+    for(int i=0;i<6000 && game.view==Racing::View::Play;++i) {
+      drive();
+      const float laps=game.heat.cars[0].travel/game.heat.track.length;
+      if((laps>.93f && laps<1.06f) || laps>2.93f)emit();
+    }
+    assert(game.view==Racing::View::Result);
+    for(int i=0;i<55;++i) { step();emit(); }
   }
   void emit() const { fwrite(s.pixels,1,sizeof s.pixels,stdout); }
 };
@@ -394,6 +437,7 @@ static void preview() {
     else d.drive(1.12f);
     d.emit();
   }
+  RacingDriver().recordFinish();
 }
 int main(int argc,char**) {
   if(argc>1)preview();

@@ -8,12 +8,12 @@
 // count as an empty leaderboard. The Arduino core owns NVS initialization.
 class Scores {
  public:
-  enum class Table { None, Hunter, Orbit, Maze, Racing, Swarm };
+  enum class Table { None, Hunter, Orbit, Maze, Racing, Swarm, Dogfight, Gino };
   enum class State { Browse, Delay, Initials, Confirm, Saved, ReadError, WriteError };
   struct Record { uint32_t value; char name[4]; };
   static_assert(sizeof(Record)==8);
   static constexpr unsigned depth = 5, levels = 16;
-  static constexpr unsigned swarmPage = 2, firstMaze = 3, racingPage = firstMaze+levels/4;
+  static constexpr unsigned swarmPage = 2, flightPage = 3, ginoPage = 4, firstMaze = 5, racingPage = firstMaze+levels/4;
   static constexpr unsigned classicPage = racingPage+raceTracks::count;
   using Screen = keychain::Screen;
   using Frame = keychain::Frame;
@@ -23,6 +23,23 @@ class Scores {
   enum class Result { Stay, Menu, Continue };
 
   unsigned currentPage() const { return page; }
+
+  uint32_t resultAge(uint32_t now) const { return now-started; }
+
+  // Only erase known leaderboards. Sound and screen settings share "arcade".
+  static bool clearRecords() {
+    nvs_handle_t h;
+    if (nvs_open("arcade",NVS_READWRITE,&h)!=ESP_OK) return false;
+    bool ok=true;
+    for (unsigned i=0; i<=classicPage; ++i) {
+      if (i>firstMaze && i<racingPage) continue; // All maze times share one blob.
+      const auto err=nvs_erase_key(h,keyFor(i));
+      if (err!=ESP_OK && err!=ESP_ERR_NVS_NOT_FOUND) { ok=false; break; }
+    }
+    ok=ok && nvs_commit(h)==ESP_OK;
+    nvs_close(h);
+    return ok;
+  }
 
   void browse(unsigned firstPage=0) {
     pending = {};
@@ -36,7 +53,8 @@ class Scores {
         (game==Table::Racing && score.category>=raceTracks::count)) return false;
     pending = score;
     page = game==Table::Maze ? firstMaze+score.category/4 :
-           game==Table::Racing ? racingPage+score.category : game==Table::Swarm ? swarmPage : game==Table::Orbit ? 1 : 0;
+           game==Table::Racing ? racingPage+score.category : game==Table::Swarm ? swarmPage :
+           game==Table::Dogfight ? flightPage : game==Table::Gino ? ginoPage : game==Table::Orbit ? 1 : 0;
     started = now;
     letters = 0;
     locked = tentative = confirmTap = false;
@@ -136,7 +154,7 @@ class Scores {
     }
     const bool saved = state==State::Saved;
     pixel::fill(s,0,0,128,15);
-    pixel::text(s,8,4,maze() ? "LABYRINTH" : racing() ? "RACING" : page==swarmPage ? "SWARM" : page ? "ORBIT" : "HUNTER",1,false);
+    pixel::text(s,8,4,maze() ? "LABYRINTH" : racing() ? "RACING" : page==flightPage ? "DOGFIGHT" : page==ginoPage ? "GINO" : page==swarmPage ? "SWARM" : page ? "ORBIT" : "HUNTER",1,false);
     if (racing()) pixel::text(s,46,4,course(),1,false);
     char line[24];
     if (saved) pixel::text(s,92,4,"SAVED",1,false);
@@ -175,12 +193,15 @@ class Scores {
   const char* course() const {
     return page==classicPage ? "CLASSIC" : raceTracks::names[page-racingPage];
   }
-  const char* key() const {
+  const char* key() const { return keyFor(page); }
+  static const char* keyFor(unsigned page) {
     static constexpr const char* tracks[]={"ridge1","harbor1","mesa1"};
     static_assert(sizeof tracks/sizeof *tracks==raceTracks::count);
     if (page==classicPage) return "racing1";
-    if (racing()) return tracks[page-racingPage];
-    return maze() ? "maze1" : page==swarmPage ? "swarm1" : page ? "orbit1" : "hunter1";
+    if (page>=racingPage) return tracks[page-racingPage];
+    if (page==flightPage) return "flight1";
+    if (page==ginoPage) return "gino1";
+    return page>=firstMaze ? "maze1" : page==swarmPage ? "swarm1" : page ? "orbit1" : "hunter1";
   }
   bool beats(uint32_t value, uint32_t previous) const {
     return value && (!previous || (racing() ? value<previous : value>previous));

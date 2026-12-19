@@ -104,6 +104,12 @@ Verify actual polarity using a voltmeter. Keep the plug through testing. For a h
 
 **Case requirement.** Select **USB access** in the viewer. With the USB socket facing right in the rear view, R sits above the port and B below. Leave room for a fully inserted cable’s overmold and two independently accessible recessed plastic pushers or service openings. You must be able to hold B while tapping R with USB seated. Use the actual button centers for cutouts. The circles on the fit sheet are approximate. The action key on D8 is separate. Reserve GPIO12/13 for USB and leave the board’s GPIO8/9 boot straps alone.
 
+### Keep your records when updating
+
+Keep [partitions.csv](../firmware/ESPKeychain/partitions.csv) in the sketch folder. It gives the games a shared 1,920 KiB firmware slot and reserves a second slot of the same size. Updates still use USB. For the first upgrade from the original 4 MiB Arduino layout, upload the full sketch with **Erase All Flash Before Sketch Upload** disabled. This keeps the score and settings area in place. Back up any custom SPIFFS files first, since that area moves and shrinks. The standard games save in NVS.
+
+After restarting, **Settings → Space** should show 1,920 KiB in total. If it still shows 1,280 KiB, check for the CSV beside the sketch and repeat the full upload. For an IDE size warning, see [the CLI size setting](apps.md#flash-layout).
+
 ### Prove the update path before fitting the battery
 
 Open [ESPKeychain.ino](../firmware/ESPKeychain/ESPKeychain.ino) inside its folder in Arduino IDE. If using the [ZIP](../firmware/ESPKeychain.zip), unzip first and keep the source files together. The sketch targets **XIAO_ESP32C6** with Arduino-ESP32 3.3.12 and the ESP-IDF 5.5 EXT1 API. It uses the board package’s built-in Wire library. The OLED and motion drivers are included.
@@ -203,4 +209,4 @@ python3 -B design/check_clearances.py
 
 The checker samples rounded wire and lead paths against each other and against rectangular bounds for the parts and solder joints. It skips intended connections and the circular TFT faces. It flags nominal gaps below 0.25 mm for a physical check. Inspect the [through-hole assembly](battery.md#through-hole-fit), especially the ground splice and the BAT+ sense lead near BAT−. Actual bends, solder, insulation, slack and component sizes can change the fit. Allow for heat and cell expansion too.
 
-Run `python3 -B tests/run.py` with a C++17 compiler to test the firmware against simulated pins, time, I²C devices and sleep, and to check all eight apps, the score tables and the launcher. Automated tilt trajectories solve all 16 boards at both speeds. Add `--preview` to capture the animated previews from the C++ framebuffers. Run `python3 -B design/build.py` after changing the firmware to refresh the downloadable ZIP. These checks do not build a target binary or validate the physical board, screen orientation, power consumption or USB enumeration.
+Run `python3 -B tests/run.py` with a C++17 compiler to test the firmware against simulated pins, time, I²C devices and sleep, and to check all eleven apps, the score tables and the launcher. Automated tilt trajectories solve all 16 boards at both speeds. Add `--preview` to capture the animated previews from the C++ framebuffers. Run `python3 -B design/build.py` after changing the firmware to refresh the downloadable ZIP. These checks do not build a target binary or validate the physical board, screen orientation, power consumption or USB enumeration.

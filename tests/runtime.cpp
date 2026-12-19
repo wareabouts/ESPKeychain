@@ -69,14 +69,17 @@ void testSketch() {
     for (int j=0;j<390;++j) loop();
   };
   status("FLOW");
-  constexpr const char* titles[]={"LABYRINTH","INK","JELLY","HUNTER","ORBIT","RACING","SWARM"};
-  for (int index : {1,2,3,4,5,7,6}) {
+  constexpr const char* titles[]={"LABYRINTH","INK","JELLY","HUNTER","ORBIT","RACING","SWARM","DOGFIGHT","GINO","SCREEN"};
+  int previous=0;
+  for (int index : {1,2,3,4,5,7,8,9,10,6}) {
     const auto title=titles[index-1];
     hold();
     status("Menu");
     pick(0,5);
     status("Apps");
-    pick(index,1 + sizeof titles / sizeof titles[0]);
+    if (previous/8!=index/8) pick(8,9);
+    pick(index%8,9);
+    previous=index;
     status("Center");
     Wire.tilt(0,0);
     for (int j=0;j<805;++j) loop();
@@ -114,7 +117,7 @@ void testSketch() {
   Wire.tilt(0,0);
   pick(1,5);
   status("Best");
-  pick(3,5); // Racing times
+  pick(3,7); // Racing times
   status("Scores");
   tap(); tap();
   status("Best");
@@ -144,7 +147,8 @@ void testSketch() {
   for (int i=0;i<350;++i) loop();
   assert(Wire.contrast==10 && fakeNvs::flash["light"][0]==0);
   tap(); tap();
-  pick(menu::soundPage,menu::settingsCount);
+  pick(8,9); // More
+  pick(0,9);
   assert(!pwm.attached);
   status("Sound");
   Wire.tilt(-.13f,-.12f);

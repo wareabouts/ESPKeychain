@@ -10,6 +10,9 @@
 #include <utility>
 #include "Racing.h"
 #include "Swarm.h"
+#include "Dogfight.h"
+#include "Gino.h"
+#include "ScreenShow.h"
 #include "BatteryArt.h"
 #include <cassert>
 #include <cstdio>
@@ -24,8 +27,8 @@ struct SimulatedServices : MenuServices {
     info.cpuMHz=160;
     info.freeKiB=203;
     info.uptimeSec=154;
-    info.sketchBytes=1078412;
-    info.slotBytes=1310720;
+    info.sketchBytes=1192070;
+    info.slotBytes=1966080;
     info.nvsUsed=43;
     info.nvsTotal=630;
   }
@@ -401,7 +404,7 @@ static void checkWifi(Device& d,SimulatedServices& services) {
 static void checkStorageAndSound(Device& d,SimulatedServices& services) {
   auto& info=services.info;
   const unsigned slot=info.slotBytes, sketch=info.sketchBytes;
-  assert(menu::programPercent(info)==82);
+  assert(menu::programPercent(info)==60);
   d.pick(0,5);
   const auto apps=d.screen;
   info.sketchBytes=slot;
@@ -439,7 +442,8 @@ static void checkStorageAndSound(Device& d,SimulatedServices& services) {
   d.key(60,100);
   assert(d.named("Settings"));
   d.back();
-  d.pick(menu::soundPage,menu::settingsCount);
+  d.pick(8,9);
+  d.pick(0,9);
   assert(d.named("Sound"));
   d.move(48,50);
   const auto muted=d.screen;
@@ -473,11 +477,60 @@ static void checkStorageAndSound(Device& d,SimulatedServices& services) {
   d.back(); assert(d.named("Menu"));
 }
 
+static void checkResets() {
+  struct Run : keychain::Game {
+    unsigned begins=0;
+    void begin() override { ++begins; }
+    void update(const keychain::Frame&,keychain::Screen&) override {}
+  } run;
+  Scores scores;
+  SimulatedServices services;
+  Launcher::App apps[]={{run,"TEST","TEST",Launcher::Icon::Target,Scores::Table::Hunter}};
+  Device d(apps,services,&scores);
+  auto& data=fakeNvs::flash;
+  const auto original=data;
+  data.clear();
+  data["light"]={2}; data["music"]={1}; data["volume"]={3};
+  const auto settings=data;
+  for (auto key:{"hunter1","orbit1","swarm1","maze1","flight1","gino1","ridge1","mesa1","harbor1","racing1"})
+    data[key]={1};
+  const auto records=data;
+  data["progress/swarm1"]={2};
+  const auto all=data;
+  d.hold(); d.pick(3,5); d.pick(8,9);
+  d.pick(4,9); // Empty tiles cannot trigger anything.
+  assert(d.named("Settings"));
+  d.pick(1,9);
+  assert(d.named("Reset") && data==all);
+  d.tap();
+  d.pick(2,9); d.back();
+  assert(data==all && run.begins==1);
+  d.pick(1,9);
+  fakeNvs::failWrite=true;
+  d.hold();
+  assert(d.named("Reset") && data==all && run.begins==1);
+  fakeNvs::failWrite=false;
+  d.hold();
+  assert(data==records);
+  d.tap(); d.back(); d.back();
+  assert(d.named("TEST") && run.begins==2);
+  data=all;
+  d.hold(); d.pick(3,5); d.pick(8,9); d.pick(2,9);
+  d.hold();
+  assert(data.at("progress/swarm1")[0]==2);
+  data.erase("progress/swarm1");
+  assert(data==settings);
+  d.tap(); d.back(); d.back();
+  assert(run.begins==2);
+  data=original;
+}
+
 int main(int argc,char** argv) {
+  checkResets();
   checkRegistration();
   checkAim(); checkAngle(); checkCentering();
   checkTiles();
-  Sand sand; Labyrinth maze; Ink ink; Jelly jelly; Hunter hunter; Orbit orbit; Racing racing; Swarm swarm;
+  Sand sand; Labyrinth maze; Ink ink; Jelly jelly; Hunter hunter; Orbit orbit; Racing racing; Swarm swarm; Dogfight flight; Gino gino; ScreenShow show;
   Scores scores;
   SimulatedServices services;
   Launcher::App apps[]={{sand,"FLOW","SCATTER",Launcher::Icon::Flow},
@@ -487,7 +540,10 @@ int main(int argc,char** argv) {
                         {hunter,"HUNTER","FIRE",Launcher::Icon::Target,Scores::Table::Hunter},
                         {orbit,"ORBIT","FIRE",Launcher::Icon::Ship,Scores::Table::Orbit},
                         {racing,"RACING","PAUSE",Launcher::Icon::Car,Scores::Table::Racing},
-                        {swarm,"SWARM","PULSE",Launcher::Icon::Swarm,Scores::Table::Swarm}};
+                        {swarm,"SWARM","PULSE",Launcher::Icon::Swarm,Scores::Table::Swarm},
+                        {flight,"DOGFIGHT","FIRE",Launcher::Icon::Plane,Scores::Table::Dogfight},
+                        {gino,"GINO","JUMP",Launcher::Icon::Runner,Scores::Table::Gino},
+                        {show,"SCREEN","NEXT",Launcher::Icon::Show}};
   constexpr unsigned appCount=sizeof apps / sizeof apps[0];
   Device d(apps,services,&scores);
   if (argc==2 && !strcmp(argv[1],"--keyboard")) {
@@ -562,9 +618,12 @@ int main(int argc,char** argv) {
     capture();
     d.tap();
     services.info.usbHost=true;
-    for (unsigned i=0;i<appCount;++i) { d.point(i,appCount); capture(); }
+    for (unsigned i=0;i<appCount;++i) {
+      if (i==8) { d.point(8,9); capture(); d.tap(); }
+      d.point(i%8,9); capture();
+    }
     d.back(); d.point(1,5); capture();
-    d.tap(); d.point(2,5); capture();
+    d.tap(); d.point(2,7); capture();
     d.tap(); d.point(1,4); capture();
     d.back(); d.back(); d.point(2,5); capture();
     d.tap(); d.point(0,4); capture();
@@ -573,7 +632,8 @@ int main(int argc,char** argv) {
     d.f.accelX=.537f; d.f.accelY=.291f; d.f.accelZ=.771f;
     d.f.gyroReady=true; d.f.gyroX=45.f; d.f.gyroY=-62.f; d.f.gyroZ=23.f;
     for (unsigned i=0;i<menu::settingsCount;++i) {
-      d.point(i,menu::settingsCount);
+      if (i==8) d.pick(8,9);
+      d.point(i%8,9);
       capture();
       d.tap();
       d.f.gravityX=-d.f.accelY; d.f.gravityY=-d.f.accelX;
@@ -595,15 +655,17 @@ int main(int argc,char** argv) {
   assert(d.named("Menu"));
   d.pick(1,5);
   assert(d.named("Best"));
-  for (unsigned i=0;i<3;++i) {
-    d.pick(i==2 ? 4 : i,5);
+  d.pick(8,9);
+  assert(d.named("Best"));
+  for (unsigned i=0;i<Scores::firstMaze;++i) {
+    d.pick(i>=2 ? i+2 : i,7);
     assert(d.named("Scores") && scores.currentPage()==i);
     d.tap();
-    assert(scores.currentPage()==(i+1)%3);
+    assert(scores.currentPage()==(i+1)%Scores::firstMaze);
     d.back();
     assert(d.named("Best"));
   }
-  d.pick(3,5);
+  d.pick(3,7);
   for (unsigned i=0;i<raceTracks::count;++i) {
     assert(d.named("Scores") && scores.currentPage()==Scores::racingPage+i);
     if (i+1<raceTracks::count) d.tap();
@@ -611,10 +673,10 @@ int main(int argc,char** argv) {
   d.f.gravityX=d.f.gravityY=0;
   d.back();
   assert(d.named("Best"));
-  d.pick(3,5); // Aim at Racing again after returning from Mesa.
+  d.pick(3,7); // Aim at Racing again after returning from Mesa.
   assert(d.named("Scores") && scores.currentPage()==Scores::racingPage);
   d.back();
-  d.pick(2,5);
+  d.pick(2,7);
   for (unsigned page=0;page<4;++page) {
     assert(d.named("Boards"));
     d.pick(page,4);

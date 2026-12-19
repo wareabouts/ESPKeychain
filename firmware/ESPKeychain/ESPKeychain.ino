@@ -9,6 +9,9 @@
 #include "Orbit.h"
 #include "Racing.h"
 #include "Swarm.h"
+#include "Dogfight.h"
+#include "Gino.h"
+#include "ScreenShow.h"
 #include "Launcher.h"
 #include "Console.h"
 #include "Benchmark.h"
@@ -22,6 +25,9 @@ Hunter hunter;
 Orbit orbit;
 Racing racing;
 Swarm swarm;
+Dogfight dogfight;
+Gino gino;
+ScreenShow screenShow;
 Console services;
 Scores records;
 
@@ -35,6 +41,9 @@ Launcher::App apps[] = {
   {orbit, "ORBIT", "FIRE", Launcher::Icon::Ship, Scores::Table::Orbit},
   {racing, "RACING", "PAUSE", Launcher::Icon::Car, Scores::Table::Racing},
   {swarm, "SWARM", "PULSE", Launcher::Icon::Swarm, Scores::Table::Swarm},
+  {dogfight, "DOGFIGHT", "FIRE", Launcher::Icon::Plane, Scores::Table::Dogfight},
+  {gino, "GINO", "JUMP", Launcher::Icon::Runner, Scores::Table::Gino},
+  {screenShow, "SCREEN", "NEXT", Launcher::Icon::Show},
 };
 Launcher game(apps, &services, &records);
 

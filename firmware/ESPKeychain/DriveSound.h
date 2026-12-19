@@ -4,9 +4,8 @@
 
 namespace keychain {
 
-// The piezo has one PWM voice. Interleave a few cycles of exhaust,
-// tyre noise and metal at a time between OLED writes. Only the physics
-// update uses floats. The faster sound loop uses integers throughout.
+// A single sustained pitch, with a brief downward bend for contact.
+// Noise is reserved for the other games' effects.
 struct Pulse {
   unsigned hz, strength, ms; // Strength is relative to full volume (128).
 };
@@ -60,49 +59,31 @@ class DriveSound {
     }
   }
 
-  bool contact() const { return crash || rub; }
-
   Pulse next(uint32_t now) {
-    // Follow shifts smoothly, independent of frame rate. Keep the motor
-    // turning under an impact so the pitch is right when it returns.
-    const auto dt=now-last;
+    // Slew gently between revs instead of chopping among competing voices.
+    const unsigned dt=now-last;
     last=now;
-    if(dt) {
-      if(dt>=100)revs=target;
-      else revs=(revs*32+target*dt+16)/(32+dt);
-    }
+    if(dt>=400)revs=target;
+    else if(dt)revs=(revs*86+target*dt+(86+dt)/2)/(86+dt);
     if(crash) {
+      const unsigned duration=50+crash;
       const auto age=now-impactAt;
-      const unsigned length=48+crash*2;
-      if(age>=length)crash=0;
-      else {
-        const unsigned envelope=(length-age)*(40+crash*88/100)/length;
-        if(age<15)return {180+random(250),envelope,5};
-        if(barrier && random(3)==0)return {1660+random(1320),envelope,3};
-        return {200+random(200+envelope*13),envelope,2};
+      if(age<duration) {
+        const unsigned tail=duration-age;
+        return {178+(barrier?236u:148u)*tail/duration,22+crash*tail/(duration*2),14};
       }
+      crash=0;
     }
-    // Rubbing a rail hisses higher than two cars brushing sides.
     if(rub && now-scrapeAt>=90)rub=0;
-    if(rub && random(100)<25+rub/2)
-      return {(metal?1170u:410u)+random(1700),20+rub,2};
-    if(squeal && random(100)<squeal/2) {
-      const unsigned wobble=((now>>2)&31);
-      return {825+speed*16+4*(wobble<16?wobble:31-wobble)+random(100),10+squeal/2,4};
-    }
-    // More wheel speed gives more frequent tread noise. The loaded
-    // fraction of the tyres on gravel adds irregular, louder strikes.
-    if(speed && random(100)<speed+stones/3) {
-      if(random(100)<stones)return {400+random(2050),20+random(35+speed),2};
-      return {650+speed*12+random(620),4+speed/2,2};
-    }
-    // Lift briefly between gears to separate each run up through the revs.
-    if(shifting && now-shiftAt>=66)shifting=false;
-    if(shifting)return {180+random(34),18,8};
-    const unsigned bark=15+speed+gas/2;
-    if(revs>380 && random(100)<gas/4)return {revs/2+random(15),bark+14,8};
-    if(random(100)<gas/8)return {2*revs+random(42),bark*3/4,4};
-    return {revs-8+random(17),bark-random(bark/3),7};
+    if(shifting && now-shiftAt>=76)shifting=false;
+    unsigned hz=revs;
+    if(shifting) hz=hz*9/10;
+    // Gentle vibrato for slip and gravel, always on the same voice.
+    const unsigned t=(now/10)%16;
+    const unsigned wave=t<8?t:16-t;
+    hz+=wave*(squeal*2+stones+rub)/60;
+    if(rub && metal)hz+=8;
+    return {hz,9+speed/4+gas/7+squeal/13+rub/18,22};
   }
 
   // Noise bursts for the other games share the independent sound RNG.

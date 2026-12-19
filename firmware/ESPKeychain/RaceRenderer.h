@@ -209,6 +209,27 @@ class Renderer {
   Section section(const Station& p) const {
     return {camera(p.center,p.height),basis(p.forward.right(),0)};
   }
+  // Two uprights beyond the guard rails, with knee braces and a chequered
+  // gantry. Keep its underside above the chase camera through the crossing.
+  void gantry(const Section& base,View up) {
+    constexpr float span=rail+1, tile=span/9;
+    const View low=up*6.55f, high=low+up*(2*tile);
+    for(int side:{-1,1}) {
+      const View p=base.at(rail*side),q=base.at(span*side);
+      panel(p,q,q+low,p+low,true);
+      const View brace[]={p+low,p+low-up*2,base.at((rail-2)*side)+low};
+      face(brace,3,true);
+      for(int i=1;i<6;i+=2)panel(p+up*i,q+up*i,q+up*(i+.5f),p+up*(i+.5f),false,20);
+    }
+    panel(base.at(-span)+low,base.at(span)+low,base.at(span)+high,base.at(-span)+high,false);
+    for(int i=0;i<18;++i) {
+      const View p=base.at((i-9)*tile)+low+up*((i&1)*tile);
+      const View q=p+base.right*tile;
+      panel(p,q,q+up*tile,p+up*tile,true,25);
+    }
+    line(base.at(-span)+low,base.at(span)+low,true);
+    line(base.at(-span)+high,base.at(span)+high,true);
+  }
   void road(const Track& track,int index) {
     const View up=basis({},1);
     Section a=section(track.at(index-23));
@@ -222,6 +243,7 @@ class Renderer {
       panel(start.at(-rail),start.at(rail),b.at(rail),b.at(-rail),false);
       if(j%2==0)line(start.center,b.center,true,80);
       if(j==0) {
+        gantry(start,up);
         const View step=(b.center-start.center)*.16f;
         for(int k=-8;k<8;++k) {
           const View p=start.at(k*.7f)+step*float(k&1);

@@ -2,7 +2,7 @@
 
 **What can you make with 128 × 128 pixels, one button and gravity?**
 
-A pocket-sized game platform built around a Seeed Studio XIAO ESP32-C6. Tilt it to pour sand or water, roll a marble, draw, squish a drop of jelly, line up a bullseye, pilot a starfighter, take a hairpin at speed or survive a swarm. Add your own app with a C++ class and one entry in the launcher.
+A pocket-sized game platform built around a Seeed Studio XIAO ESP32-C6. Fly a biplane, hop between sky islands, pour sand into a corner or let a tiny plasma field play on your desk. Eleven apps share the same screen, controls and sound system. Add your own with a C++ class and one entry in the launcher.
 
 [**Try Ink in your browser**](https://wareabouts.github.io/ESPKeychain/) · [**Make an app**](docs/apps.md) · [**Explore the wiring**](https://wareabouts.github.io/ESPKeychain/Wiring.html) · [**Download the sketch**](https://wareabouts.github.io/ESPKeychain/firmware/ESPKeychain.zip)
 
@@ -17,6 +17,8 @@ A pocket-sized game platform built around a Seeed Studio XIAO ESP32-C6. Tilt it 
 | **Racing** | **Swarm** | **Flow controls** |
 |:---:|:---:|:---:|
 | ![A race on Ridge](firmware/Racing-preview.png) | ![Lantern keeper fighting a horde](firmware/Swarm-preview.png) | ![Particle and material settings](firmware/Flow-controls.png) |
+| **Dogfight** | **Gino** | **Screen** |
+| ![Biplane following enemies on radar](firmware/Dogfight-preview.png) | ![Gino leaping between islands](firmware/Gino-preview.png) | ![Monochrome effects running on the OLED](firmware/Screen-preview.png) |
 
 *Firmware frames with simulated tilt, menu data and a 3 mm corner radius.*
 
@@ -24,7 +26,7 @@ A pocket-sized game platform built around a Seeed Studio XIAO ESP32-C6. Tilt it 
 
 Slide ON to start **Flow** with 1,024 grains. **Hold the button for 0.7 seconds**, release and hold the screen still at a comfortable angle. When the bar fills, tilt to aim and tap to open a tile. Double-tap to go back.
 
-On the main menu, **Apps** and **Best** are on top, **Wi-Fi** and **Settings** below, with sound controls across the bottom. Apps fill each row from the left. Find **Racing** at bottom left and **Swarm** beside it. The empty corner is yours to fill.
+**Apps** opens on the page of your current game. **Best** shows your records. The first page ends with **Racing**, **Swarm** and **More**. Tap **More** at bottom right for **DOGFIGHT**, **GINO** and **SCREEN**. Tap **Top** to return to the first page. The main menu also has **Wi-Fi**, **Settings** and a sound strip.
 
 **Choose your play angle.** After selecting an app, hold it still for about a second. Even upright works. Tap to set neutral manually or double-tap to cancel. Your game and the initials keyboard share this angle. The main menu centers separately each time you open it, so you can adjust sound or brightness without changing your steering.
 
@@ -37,16 +39,31 @@ On the main menu, **Apps** and **Best** are on top, **Wi-Fi** and **Settings** b
 | Hunter | Start, fire at the crosshairs or retry | Two shots during play |
 | Orbit | Start, fire, enter the next wave or retry | Two shots during play |
 | Racing | Start, pause, resume, tow when prompted or retry | Return to course selection |
-| Swarm | Start, pulse, pick an upgrade or advance | Two taps, subject to pulse recharge |
+| Swarm | Start, pulse, pick an upgrade or resume | Pause during play, end the run while paused |
+| Dogfight | Start, fire a three-round burst or retry | Restart the burst during play |
+| Gino | Start, jump, cross a gate or retry | Add a Spark shockwave to the jump |
+| Screen | Open the highlighted effect or cycle to the next one | Back to the effect picker |
 | Menu tiles | Select the highlighted tile | Go up one level or resume play from the main menu |
 | Scoreboard | Next table in the group | Back to the game or board choices |
 | Diagnostic | Next instrument | Back to Settings |
 | OLED | Choose brightness or open the test pattern | Back to Settings |
 | Sound | Choose volume, toggle music or test the piezo | Back to the previous menu |
 
-All eight apps keep their place while you switch apps. Slide OFF puts the XIAO to sleep and disconnects the battery divider, screen and sensor. Wake or reset starts fresh. USB charging stays available.
+All eleven apps keep their place while you switch apps. Slide OFF puts the XIAO to sleep and disconnects the battery divider, screen and sensor. Wake or reset starts fresh, keeping records, unlocked Swarm stages and device settings. USB charging stays available.
 
-**[Swarm](firmware/ESPKeychain/Swarm.h)** puts you in charge of a lantern keeper. Tilt to weave through enemies. Your lantern fires automatically. Tap when the pulse is ready to blast nearby foes and clear incoming shots. Gather gems to level up, then tilt up, center or down and tap to take one of three upgrades. Stack 14 kinds of gear, from orbiting blades to lightning. Defeat the Stag in the Grove, the Wraith in the Ruins and the Queen in the Hive. Your gear travels with you.
+### On the second page
+
+**[Dogfight](firmware/ESPKeychain/Dogfight.h)** keeps your biplane moving forward. Tilt left or right to turn, forward to dive and back to climb. The top of the radar points ahead. A caret above or below a dot tells you which way to change altitude. Follow the arrows around the edge to bring a rival into view, then lead it with the sight and tap to fire straight ahead. You have three hearts. Each plane down earns 100 points.
+
+**[Gino](firmware/ESPKeychain/Gino.h)** starts with three hearts and one Spark. Tilt sideways to run. Release the button to jump, then tap again quickly to send a shockwave through nearby enemies. Collect lightning bolts to recharge. Grab gems, bounce off beetles and wasps and ride moving platforms through five stages from Sky Meadow to Moon Gate. Tap after each gate to cross to the next stage.
+
+**[Screen](firmware/ESPKeychain/ScreenShow.h)** turns the OLED into a silent display. Aim at a live preview and tap to fill the screen. Try **Plasma**, **Waves**, **Cube**, **Digital Rain** (Rain), **Lava Blobs** (Lava) or **Fireworks**. These six patterns adapt effects from [LED Panel Studio](https://github.com/wareabouts/led-panel-studio) for one-bit pixels.
+
+### On the first page
+
+**[Swarm](firmware/ESPKeychain/Swarm.h)** is an endless survival game. Tilt up or down to choose a stage, then tap to start. Survive **1:00 in Grove** to unlock **Ruins**, then **2:00 in Ruins** to unlock **Hive**. The run continues when you unlock a stage. Every 30 seconds the Stag, Wraith and Queen take turns joining the hunt. Up to three bosses can be chasing you at once.
+
+Your lantern fires automatically. Weave through enemies and tap when the lightning bar fills to clear incoming shots and blast nearby foes. Collect the diamond-shaped gems. At each level, tilt and tap to pick one of three upgrades. There are 14 kinds of gear to stack in a run. To finish early and submit your score, double-tap to pause and double-tap again. Tap on the result screen to choose a stage.
 
 **Flow** has separate settings for sand and water. Tap to pause, then aim and tap a bar to change particle count, friction or viscosity. Choose **Scatter** or **Splash** to stir things up. Choose **Resume** or double-tap to return. Double-tap during play to switch materials. Each material remembers its settings until sleep or reset.
 
@@ -60,7 +77,7 @@ All eight apps keep their place while you switch apps. Slide OFF puts the XIAO t
 
 Tilt sideways to steer, forward for gas and back to brake. The **G** and **B** bars show your input. The hollow diamond on the map marks your car and dots mark your rivals. You steer every turn. Brake before the chevrons for a clean line.
 
-**Try a drift.** Carry speed into a bend and keep some gas on as you turn. When the tail swings out, ease off and steer toward the slide. Look for tyre smoke on asphalt, grit on the shoulder and sparks when you clip a rival or the rail. You can brush the edge without losing much speed. The tyres make a rougher sound on gravel. Listen for brake squeal, metal scrapes against the rail and heavier hits on hard contact. A fast sideways slide into gravel can catch the wheels and tip the car over.
+**Try a drift.** Carry speed into a bend and keep some gas on as you turn. When the tail swings out, ease off and steer toward the slide. Look for tyre smoke on asphalt, grit on the shoulder and sparks when you clip a rival or the rail. A fast sideways slide into gravel can catch the wheels and tip the car over. Cross under the arch for a lap time. Finish three laps for confetti and your total time.
 
 If you get stuck, wait for **TAP TO TOW** and tap once. You'll restart upright at the same point along the course. The clock keeps running.
 
@@ -72,19 +89,21 @@ If you get stuck, wait for **TAP TO TOW** and tap once. You'll restart upright a
 
 **Aim at a letter and tap.** The keyboard takes the highlighted letter on release and frees the cursor immediately. Double-tap to undo. After the third letter, tap to save or double-tap to edit. With no letters entered, double-tap to skip the record and continue playing. Labyrinth advances to the next board. Tap after saving to continue.
 
-**Best** keeps the top five positive scores in Hunter, Orbit and Swarm, the five quickest three-lap times on each Racing course and the fastest successful attempt on each Labyrinth board. Tilt to choose a game. In Racing, tap to cycle through courses. Older times appear under Classic if present. For Labyrinth, choose a group of four boards. Names and records are stored locally in flash and survive sleep and reset. Erasing all flash removes them. A failed write keeps the entry on screen for another attempt.
+**Best** keeps the top five positive scores in Hunter, Orbit, Swarm, Dogfight and Gino, the five quickest three-lap times on each Racing course and the fastest successful attempt on each Labyrinth board. In Racing, tap to cycle through courses. Older times appear under Classic if present. For Labyrinth, choose a group of four boards. A failed write keeps the entry on screen for another attempt.
+
+To start over, open **Settings → More**. **Runs** restarts the games that keep scores and clears Swarm stage unlocks. Your records stay intact. **Scores** clears the leaderboards and leaves your runs and unlocks alone. On either prompt, tap to cancel or start a fresh hold to confirm. Both options keep sound and brightness settings. If you see **Reset incomplete**, hold again to retry.
 
 ### Battery, storage and sound
 
 The **top right** of each menu estimates battery charge in 5% steps. **Settings → Power** shows millivolts. A plug inside the battery means a USB data host is active. Wall chargers can go undetected. Use the red LED to check charging. A brief low-battery icon warns you during play. If the game pauses with a charge prompt, **slide OFF and charge**. The display and meter lose power in OFF, so use the red charging LED. [How the meter and warnings work](docs/battery.md#reading-the-meter)
 
-The **top left** of Apps shows the percentage of the firmware slot in use. **Settings → Space** gives the used, total and free space in KiB. The separate NVS count tracks entries shared by scores, settings and system data. **Settings → System** shows working memory.
+The **top left** of Apps shows the percentage of one firmware slot in use. All eleven apps share a single **1,920 KiB** image budget. **Settings → Space** shows used, total and free space in KiB. The separate NVS count tracks entries shared by scores, unlocks, settings and system data. **Settings → System** shows working memory.
 
 Open **Settings → OLED** for five brightness levels. Aim at a bar and tap to save it. **Test Pattern** opens the display check.
 
-Tap the **volume and music strip** on the main menu or open **Settings → Sound**. Tap the crossed speaker to mute, or choose a rising bar for **Low**, **Med** or **High**. Tap **Test** to hear the current level. Volume starts muted. Music starts enabled and plays once you raise the volume. Tap **Music** for effects only. Both settings survive a restart.
+Tap the **volume and music strip** on the main menu or open **Settings → More → Sound**. Tap the crossed speaker to mute, or choose a rising bar for **Low**, **Med** or **High**. Tap **Test** to hear the current level. Volume starts muted. Music starts enabled and plays once you raise the volume. Tap **Music** for effects only. Both settings survive a restart.
 
-All eight apps have effects. Try flipping a settled pile in Flow, listening to the marble speed up in Labyrinth or squashing Jelly into a wall. Hunter, Orbit, Swarm and Racing play chiptunes during a round. In Racing, short notes share the piezo with engine pulses and yield to collisions. [Trace the optional piezo in 3D](https://wareabouts.github.io/ESPKeychain/Wiring.html#sound).
+Try flipping a settled pile in Flow, listening to the marble speed up in Labyrinth or squashing Jelly into a wall. Hunter, Orbit and Swarm play chiptunes during a round. Racing skips music so you can follow one smooth engine tone. It wavers on gravel or in a skid and dips on impact. [Trace the optional piezo in 3D](https://wareabouts.github.io/ESPKeychain/Wiring.html#sound).
 
 ### Connections
 
@@ -131,7 +150,7 @@ Try the bundled [Ink](firmware/ESPKeychain/Ink.h), a tiny tilt sketchbook. Tap t
 
 1. Read the [wiring and pack checks](docs/hardware.md). Start on USB with the pack isolated. Leave EN free. Keep USB-C, BOOT and RESET reachable.
 2. Wire D4 to SDA, D5 to SCL, D8 to the button and D1 to the switched module supply. Verify [the meter midpoint](docs/battery.md#first-upload-and-meter-checks) before connecting D0. Follow the [rear wiring diagram](docs/images/wiring.svg) for both power rails and the two switch poles.
-3. Open [ESPKeychain.ino](firmware/ESPKeychain/ESPKeychain.ino) with the whole sketch folder in Arduino IDE. Select **esp32 by Espressif Systems 3.3.12 → XIAO_ESP32C6**, USB CDC On Boot enabled and the default 4 MB partition layout. Slide ON, select the USB port and upload. No extra Arduino libraries are needed.
+3. Open [ESPKeychain.ino](firmware/ESPKeychain/ESPKeychain.ino) with the whole sketch folder in Arduino IDE. Select **esp32 by Espressif Systems 3.3.12 → XIAO_ESP32C6**, **4 MB** flash and **USB CDC On Boot → Enabled**. Keep [partitions.csv](firmware/ESPKeychain/partitions.csv) beside the sketch and **Erase All Flash Before Sketch Upload → Disabled** to preserve scores. Slide ON, select the USB port and upload the complete sketch. [Flash layout and build size checks](docs/apps.md#flash-layout)
 4. Try **Settings → Tilt** and **Settings → Power** before closing the case. [Recover a blank screen or missing USB port](docs/hardware.md#troubleshooting).
 
 [3D wiring](https://wareabouts.github.io/ESPKeychain/Wiring.html) · [Full-size fit sheet](https://wareabouts.github.io/ESPKeychain/Fit-check.html) · [Case preview](https://wareabouts.github.io/ESPKeychain/case/Preview.html) · [Printable parts](case/print) · [Test methods](firmware/Benchmarks.md) · [Dependency audit](DEPENDENCY-AUDIT.md)

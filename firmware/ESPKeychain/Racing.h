@@ -10,6 +10,9 @@ class Racing final : public keychain::Game {
   race::Heat heat;
   race::Renderer renderer;
   uint32_t countdown,debt;
+  unsigned lapsDone;
+  uint32_t splitAt,lastLap,confettiMs;
+  static constexpr uint32_t confettiDuration=1650;
   float pedal,neutralY,neutralZ;
   uint8_t course,scroll;
   int8_t lean;
@@ -52,6 +55,7 @@ class Racing final : public keychain::Game {
     }
     pedal=0;
     debt=0;
+    lapsDone=splitAt=lastLap=confettiMs=0;
     countdown=3000;
     view=View::Countdown;
     repaint=true;
@@ -126,6 +130,13 @@ class Racing final : public keychain::Game {
       debt-=race::Heat::tick;
       pedal=throttle;
       heat.step(wheel,pedal);
+      // Count the first forward crossing only. Reversing over the stripe
+      // and crossing it again cannot replace a split with a shorter time.
+      if(heat.cars[0].travel>=(lapsDone+1)*heat.track.length) {
+        ++lapsDone;
+        lastLap=heat.elapsed-splitAt;
+        splitAt=heat.elapsed;
+      }
       // Several 16 ms physics steps may share an OLED frame. Don't
       // lose a short impact, or repeat one during a zero-step frame.
       const auto& hit=heat.sound;
@@ -215,8 +226,7 @@ class Racing final : public keychain::Game {
     const auto& car=heat.cars[0];
     const auto time=heat.elapsed;
     fill(s,0,0,92,23,false);
-    const int lap=int(race::clamp(car.travel/heat.track.length,0,2))+1;
-    snprintf(label,sizeof label,"LAP %d/%u",lap,race::Heat::laps);
+    snprintf(label,sizeof label,"LAP %u/%u",lapsDone+1,race::Heat::laps);
     text(s,8,3,label);
     snprintf(label,sizeof label,"POS %u/4",heat.rank);
     text(s,2,14,label);
@@ -264,7 +274,35 @@ class Racing final : public keychain::Game {
       if(message) {
         fill(s,1,115,80,12);
         text(s,8,117,message,1,false);
+      } else if(lapsDone && time-splitAt<2250) {
+        split(s,4,108);
       }
+    }
+  }
+  void split(Screen& s,int x,int y) const {
+    char label[32];
+    snprintf(label,sizeof label,"L%u %02u:%02u.%02u",lapsDone,unsigned(lastLap/60000),
+             unsigned(lastLap/1000%60),unsigned(lastLap/10%100));
+    pixel::fill(s,x,y,78,13,false);
+    pixel::fill(s,x+1,y+1,76,11);
+    pixel::text(s,x+6,y+3,label,1,false);
+  }
+  // Side fountains. Reconstruct each fleck from elapsed time, so no particle
+  // pool or simulation steps are needed while the score overlay owns input.
+  void confetti(Screen& s) const {
+    if(confettiMs>=confettiDuration)return;
+    for(int i=0;i<68;++i) {
+      const int age=int(confettiMs)+70-i*7;
+      if(age<0)continue;
+      const int v=278+(i*47)%162;
+      const int y=105+age*(age-v*3)/3500;
+      const int flutter=abs(((age/27+i)&7)-4);
+      const int offset=3+age*(2+(i*17)%42)/1000+flutter;
+      const int x=i&1?126-offset:offset;
+      // Leave each line of text and the retry button legible.
+      const int margin=y<35?40:y<54?18:y<72?12:y<87?21:y<97?18:y<108?6:12;
+      if(y<25 || y>120 || offset>margin)continue;
+      pixel::fill(s,x,y,flutter<2?1:3,flutter>2?1:3);
     }
   }
   void draw(Screen& s) {
@@ -275,16 +313,18 @@ class Racing final : public keychain::Game {
       char label[24];
       fill(s,2,2,124,21);
       center(s,6,"FINISH!",2,false);
-      center(s,30,raceTracks::names[course]);
+      center(s,27,raceTracks::names[course]);
       snprintf(label,sizeof label,"POS %u/4",heat.rank);
-      center(s,45,label,2);
+      center(s,39,label,2);
       const auto ms=heat.elapsed;
       snprintf(label,sizeof label,"%02u:%02u.%02u",unsigned(ms/60000),unsigned(ms/1000%60),unsigned(ms/10%100));
-      center(s,69,label,2);
-      center(s,85,"SET YOUR ANGLE");
-      center(s,97,"DOUBLE FOR COURSES");
+      center(s,57,label,2);
+      split(s,25,74);
+      center(s,90,"SET YOUR ANGLE");
+      center(s,100,"DOUBLE FOR COURSES");
       fill(s,16,109,96,15);
       center(s,113,"TAP TO RETRY",1,false);
+      confetti(s);
       return;
     }
     renderer.draw(s,heat);
@@ -293,15 +333,17 @@ class Racing final : public keychain::Game {
 
  public:
   const char* name() const override { return "Racing"; }
-  keychain::Song soundtrack() const override {
-    return view==View::Play ? keychain::Song::Circuit : keychain::Song::Silent;
-  }
   bool centerOnPress() const override { return view==View::Courses || view==View::Result; }
   void begin() override {
     view=View::Courses;
     course=0;
     resetPicker(0);
     repaint=true;
+  }
+  void celebrate(Screen& s,uint32_t elapsed) override {
+    if(view!=View::Result || confettiMs>=confettiDuration)return;
+    confettiMs=elapsed;
+    draw(s);
   }
   void update(const keychain::Frame& f,Screen& s) override {
     keychain::Motor motor{};
@@ -311,6 +353,10 @@ class Racing final : public keychain::Game {
       repaint=true;
     } else if(view==View::Courses || view==View::Result) {
       if(f.redraw)resetPicker(f.gravityX); // A menu hold consumed the release.
+      if(view==View::Result && confettiMs<confettiDuration) {
+        confettiMs=f.scoreClosed?confettiDuration:confettiMs+f.deltaMs;
+        repaint=true;
+      }
       // Freeze the starting angle and course on button down. The player
       // can lean on the gas while the double-tap window is still open.
       if(f.pressed || (!locked && (f.tapReleased || f.singleTap))) {

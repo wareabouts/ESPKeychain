@@ -576,7 +576,7 @@ def bundle_firmware():
     sketch = OUT / 'firmware' / 'ESPKeychain'
     with zipfile.ZipFile(sketch.with_suffix('.zip'), 'w') as archive:
         for path in sorted(sketch.rglob('*')):
-            if path.suffix in ('.ino', '.cpp', '.h') and path.is_file():
+            if path.suffix in ('.ino', '.cpp', '.h', '.csv') and path.is_file():
                 entry = zipfile.ZipInfo(path.relative_to(sketch.parent).as_posix())
                 entry.external_attr = 0o100644 << 16
                 archive.writestr(entry, path.read_bytes(), compress_type=zipfile.ZIP_DEFLATED)
