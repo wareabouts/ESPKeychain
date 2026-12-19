@@ -7,12 +7,19 @@
 
 using keychain::Screen;
 using keychain::Cue;
-static unsigned ticks,starts,skids,bumps,finishes;
+static unsigned ticks,starts,finishes;
+static keychain::Motor motor{};
+static bool skid,gravel,barrier,scrape;
+static void telemetry(keychain::Motor m) {
+  motor=m;
+  skid|=m.skid>.6f;
+  gravel|=m.gravel>.2f;
+  barrier|=m.rail && m.crash>0;
+  scrape|=m.scrape>0;
+}
 static void listen(Cue c) {
   ticks+=c==Cue::Tick;
   starts+=c==Cue::Go;
-  skids+=c==Cue::Skid;
-  bumps+=c==Cue::Bump;
   finishes+=c==Cue::Finish;
 }
 
@@ -91,6 +98,8 @@ struct RacingDriver {
   }
   void controls() {
     f.audio=listen;
+    f.motor=telemetry;
+    assert(game.centerOnPress());
     const auto ridge=s;
     step(.4f);
     assert(!same(s,ridge) && game.course==1);
@@ -105,7 +114,9 @@ struct RacingDriver {
     f.tapReleased=true;
     step(-.4f);
     select(0);
+    assert(!game.centerOnPress() && motor.active);
     step(0,-.4f,999);
+    assert(motor.pedal==1 && !motor.speed);
     const auto three=s;
     step(0,-.4f,1);
     const auto two=s;
@@ -119,6 +130,7 @@ struct RacingDriver {
     assert(ticks==3 && starts==1);
     const auto grid=s;
     for(int i=0;i<40;++i)step(0,-.5f);
+    assert(motor.pedal==1 && motor.speed>10);
     assert(pedal(112)==22 && !pedal(122));
     bool moved=false;
     for(int i=0;i<4;++i)
@@ -126,14 +138,17 @@ struct RacingDriver {
     assert(moved);
     redraw();
     for(int i=0;i<30;++i)step(0,.5f);
+    assert(motor.pedal==-1 && motor.speed<.1f);
     assert(game.heat.cars[0].speed()<.1f && !pedal(112) && pedal(122)==22);
     tap();
+    assert(!motor.active);
     const auto paused=s;
     const auto time=game.heat.elapsed;
     step(.5f,-.5f,5000);
     assert(same(paused,s) && time==game.heat.elapsed);
     redraw();
     tap(true);
+    assert(!motor.active);
     assert(same(s,ridge));
     start();
     step(0,-.5f,400);
@@ -225,9 +240,25 @@ struct RacingDriver {
     pose(95,0,40,normal);
     assert(!pedal(112) && pedal(122)==22);
   }
+  void relativeTilt() {
+    // An upright launch may have a raw Z axis of zero. With a relative
+    // pose, the game should use the supplied axes without re-zeroing.
+    f.relativeTilt=true;
+    f.accelZ=0;
+    start();
+    for(int i=0;i<30;++i)step(0,-.4f);
+    assert(pedal(112)==22 && game.heat.cars[0].speed()>10);
+    step(-.5f,0,140);
+    assert(game.heat.cars[0].steer<-.75f && !pedal(112) && !pedal(122));
+    step(0,.4f);
+    assert(pedal(122)==22);
+  }
   void skid(bool record=false) {
     // The old scripted flip replay should now skid and stay upright.
-    if(!record)f.audio=listen;
+    if(!record) {
+      ::skid=gravel=barrier=scrape=false;
+      f.motor=telemetry;
+    }
     start();
     bool smoke=false,dust=false,spark=false;
     for(int frame=0;frame<160;++frame) {
@@ -242,7 +273,7 @@ struct RacingDriver {
       if(frame==84 || frame==101)redraw();
     }
     assert(smoke && dust && spark);
-    if(!record)assert(skids>0 && skids<=5 && bumps>0);
+    if(!record)assert(::skid && gravel && barrier && scrape);
     const auto& car=game.heat.cars[0];
     assert(car.towable());
     const float distance=car.travel;
@@ -306,6 +337,7 @@ struct RacingDriver {
   }
   unsigned finish(unsigned id,bool pause) {
     f.audio=listen;
+    f.motor=telemetry;
     const unsigned previous=finishes;
     start(id);
     for(unsigned i=0;i<6000;++i) {
@@ -315,6 +347,7 @@ struct RacingDriver {
       drive();
       const auto score=game.takeScore();
       if(score.value) {
+        assert(!motor.active && game.centerOnPress());
         assert(game.heat.cars[0].finished && score.value==game.heat.elapsed);
         assert(finishes==previous+1);
         assert(score.category==id && game.heat.rank==1);
@@ -366,6 +399,7 @@ int main(int argc,char**) {
   else {
     RacingDriver().coursePicker();
     RacingDriver().controls();
+    RacingDriver().relativeTilt();
     for(int normal:{-1,1})for(int dir:{-1,1})RacingDriver().wheelControls(normal,dir);
     RacingDriver().camera();
     RacingDriver().skid();

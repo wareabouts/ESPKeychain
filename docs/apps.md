@@ -6,7 +6,7 @@
 
 ## Start with Ink
 
-Ink is already installed. Hold D8 for 0.7 seconds and release. Tilt to aim the crosshairs at **Apps** in the upper left and tap. Then tap **Ink** in the upper right. Tilt sets the position of the sight, just as in Hunter. Flat centers it. Pressing D8 locks the highlighted tile until the single tap resolves or a double-tap takes you back.
+Ink is already installed. Hold D8 for 0.7 seconds and release. Tilt to aim the crosshairs at **Apps** in the upper left and tap. Then tap **Ink** in the upper right. Tilt sets the position of the sight, just as in Hunter. When the centering bar appears, hold the device at your preferred play angle. Pressing D8 locks the highlighted tile until the single tap resolves or a double-tap takes you back.
 
 Draw a line, lift the pen with a tap and move across the page. Tap again to draw. A double-tap erases the page. Switch away and back to check that your drawing survived.
 
@@ -70,9 +70,10 @@ class Sight final : public keychain::Game {
 |---|---|
 | `begin()` | Optional initialization on first launch. A return from the menu resumes the existing object. |
 | `update(f, s)` | Do one short step and return. The runtime reads the sensor, debounces D8, transfers changed pixels and handles sleep. |
-| `f.gravityX`, `f.gravityY` | Downhill vector in g, positive right and down on the glass. Flat is near zero. Try a ±0.04 g dead zone. Use Settings to see the axes. |
+| `f.gravityX`, `f.gravityY` | Downhill vector in g relative to the play angle. Positive right and down on the glass. Try a ±0.04 g dead zone. Use Settings to see the axes. |
 | `f.accelX`, `f.accelY`, `f.accelZ` | GY-521 sensor axes in g. The launcher maps negative Y and negative X to downhill X and Y on the display. |
 | `f.gyroX`, `f.gyroY`, `f.gyroZ` | Angular rate in degrees per second on sensor axes. Override `bool needsGyro() const override { return true; }` to request gyro power. Wait for `f.gyroReady` before using the sample. |
+| `f.relativeTilt` | True after centering. The launcher rotates gravity into the play frame and leaves raw sensor axes intact. |
 | `f.tapReleased` | Immediate short release. Use this alone for rapid fire. A quick pair generates two releases, the second also sets `doubleTap`. |
 | `f.deltaMs`, `f.nowMs` | Elapsed milliseconds and app-local time. Both exclude pauses. The first frame after resume has zero delta. Use unsigned subtraction across rollover. |
 | `f.singleTap` | Confirmed after the 320 ms double-tap window. Good for an action that cannot be undone. |
@@ -82,17 +83,21 @@ class Sight final : public keychain::Game {
 
 A **700 ms hold** always opens the launcher. Do not bind it as an app action. A reset or full sleep discards in-memory state. The device starts in the first registered app again. The app’s own object is the right place to keep a score, board or canvas.
 
+The boot app starts with natural gravity. On selection, [PlayAngle](../firmware/ESPKeychain/PlayAngle.h) allows 480 ms for the player to relax the selection tilt, then averages a steady 320 ms interval. [Racing](../firmware/ESPKeychain/Racing.h) overrides `centerOnPress()` on its start and retry screens. A confirmed tap uses the orientation at button down. The steering calculation separates wheel twist from pedal pitch when playing upright.
+
 ## Game sounds
 
 Call `f.play(keychain::Cue::Squish);` when the ball hits a wall. A new effect replaces the previous one on the single channel, so trigger once on impact. [Jelly](../firmware/ESPKeychain/Jelly.h) groups hits along its rim into one sound. [Labyrinth](../firmware/ESPKeychain/Labyrinth.h) counts distance traveled to time each rolling tick. See the [list of cues](../firmware/ESPKeychain/Keychain.h).
 
 The runtime handles timing, the D7 [piezo](hardware.md#optional-piezo), mute and sleep. Keep updating the game while notes play. To add music, follow the `soundtrack()` override in [Hunter](../firmware/ESPKeychain/Hunter.h) or [Orbit](../firmware/ESPKeychain/Orbit.h). Return `keychain::Song::Silent` outside play. Effects take priority over the melody.
 
-Volume starts at OFF. Tap the strip at the bottom of the main menu or open **Settings → Sound**. Pick **Low**, **Med** or **High** and tap **Test**. **Music** toggles the soundtrack separately and defaults to on. Both choices persist. Previews and benchmarks run silently.
+[DriveSound](../firmware/ESPKeychain/DriveSound.h) interleaves short pulses on the single piezo. The Racing update passes speed, throttle, tyre contact, slip and contact strength to `f.motor` when available. Noise for shots and water uses an independent random sequence so muting never changes a game's physics.
+
+Volume starts at OFF. Tap the strip at the bottom of the main menu or open **Settings → Sound**. Pick one of the three rising bars and tap **Test**. **Music** toggles the soundtrack separately and defaults to on. Both choices persist. Previews and benchmarks run silently.
 
 ## Saving records
 
-[Hunter](../firmware/ESPKeychain/Hunter.h) and [Orbit](../firmware/ESPKeychain/Orbit.h) call `reportScore(points)` once at the end of a run. [Labyrinth](../firmware/ESPKeychain/Labyrinth.h) calls `reportScore(milliseconds, zeroBasedBoard)` after reaching a flag. [Racing](../firmware/ESPKeychain/Racing.h) calls `reportScore(milliseconds, zeroBasedCourse)` after three laps. Each course keeps five times in ascending order. The earlier assisted times stay under the read-only Classic table. A zero value skips the entry. Keep drawing the result screen until the player chooses to continue. The launcher pauses the game, handles the three-letter wheel for qualifying results, and sends a redraw on return.
+[Hunter](../firmware/ESPKeychain/Hunter.h) and [Orbit](../firmware/ESPKeychain/Orbit.h) call `reportScore(points)` once at the end of a run. [Labyrinth](../firmware/ESPKeychain/Labyrinth.h) calls `reportScore(milliseconds, zeroBasedBoard)` after reaching the checkered cup. [Racing](../firmware/ESPKeychain/Racing.h) calls `reportScore(milliseconds, zeroBasedCourse)` after three laps. Each course keeps five times in ascending order. The earlier assisted times stay under the read-only Classic table. A zero value skips the entry. Keep drawing the result screen until the player chooses to continue. The launcher pauses the game, handles the three-letter keyboard for qualifying results, and sends a redraw on return.
 
 The fifth app registration field selects a `Scores::Table`. Its default, `None`, leaves records disabled. To give a new game a separate table, extend [Scores.h](../firmware/ESPKeychain/Scores.h) with a distinct table identifier, page, ranking rule and versioned storage key. Update the Best tile labels and counts in [MenuArt.h](../firmware/ESPKeychain/MenuArt.h) and the page mapping in [Launcher.h](../firmware/ESPKeychain/Launcher.h). Reusing another game's key would mix their leaderboards. Simulate the flow and a failed write with [the score tests](../tests/scores.cpp).
 
@@ -104,9 +109,9 @@ The origin is top left, with coordinates 0–127. `s.clear()` and `s.plot(x,y)` 
 - **Use elapsed time.** Tilt refreshes roughly every 8 ms while the bus is free. Loop cadence varies. Ink accumulates 8 ms steps and caps catch-up at 64 ms. A slow frame should never teleport a ball through a wall.
 - **Share the hardware.** Avoid delays, blocking loops, direct Wire calls, raw button polling and separate sleep logic. Reserve USB input for `?` status and the opt-in benchmark.
 - **Handle a lost link.** Players choose [Host or Join](../README.md#connections). The [console](../firmware/ESPKeychain/Console.h) reports `MenuServices::Wifi::Ready` for a hotspot and `Connected` after joining a router and receiving an IP address. Pass your app a status provider if it needs to distinguish the two. Check for a lost peer, keep frames moving and offer a return to Wi-Fi if the connection drops.
-- **Check the build size.** The Apps meter shows 84% of the 1,310,720-byte slot with the switched battery meter and 83% with the original wiring. Settings → Space shows the free space in KiB and counts NVS entries separately. Recheck your own build after adding assets. Use small bitmaps, keep large arrays off the call stack and check free heap in Settings → System with and without Wi-Fi.
+- **Check the build size.** The Apps meter shows 85% of the 1,310,720-byte slot for each wiring profile, rounded down. Settings → Space shows the free space in KiB and counts NVS entries separately. Recheck your own build after adding assets. Use small bitmaps, keep large arrays off the call stack and check free heap in Settings → System with and without Wi-Fi.
 
-[Labyrinth](../firmware/ESPKeychain/Labyrinth.h) demonstrates a cached maze and collision tests. [Sand](../firmware/ESPKeychain/Sand.h) shows a dense simulation. Try the [frame calculator](https://wareabouts.github.io/ESPKeychain/firmware/Benchmarks.html) to see how page count changes the budget.
+[Labyrinth](../firmware/ESPKeychain/Labyrinth.h) demonstrates a cached maze and collision tests. Flow switches between a [grid of grains](../firmware/ESPKeychain/Sand.h) and [192 liquid parcels](../firmware/ESPKeychain/Liquid.h). Try the [frame calculator](https://wareabouts.github.io/ESPKeychain/firmware/Benchmarks.html) to see how page count changes the budget.
 
 ### Building a 3D scene
 

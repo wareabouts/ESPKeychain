@@ -29,4 +29,5 @@ struct Traffic {
 };
 Result show(const uint8_t* pixels, void (*betweenPages)() = nullptr, Traffic* traffic = nullptr);
 Result setPanel(bool on);
+Result setContrast(uint8_t value);
 }  // namespace devices

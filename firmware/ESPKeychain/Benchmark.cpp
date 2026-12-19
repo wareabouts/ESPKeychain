@@ -220,20 +220,20 @@ struct Suite {
   bool menuTest() {
     // Benchmark switching without flashing the selected row at the viewer.
     if ((error=devices::setPanel(false))!=Result::Ok) return false;
-    Launcher::App apps[] = {{sand,"SAND","SCATTER",Launcher::Icon::Sand},
+    Launcher::App apps[] = {{sand,"FLOW","STIR",Launcher::Icon::Flow},
                             {maze,"LABYRINTH","PRECISION",Launcher::Icon::Maze}};
     Scores scores;
     Launcher launcher(apps,nullptr,&scores);
     launcher.begin();
     Traffic io;
     uint32_t t=0;
-    float tiltY=-.6f; // Up selects Apps on Home, then Sand on the two-app ring.
+    float tiltX=-.35f, tiltY=-.33f; // Upper left opens Apps.
     enum Event { Tilt, Press, Hold, Release, Tap, Confirm, Back };
     auto step = [&](Event event,uint32_t ms,bool timed=false) {
       Frame f{};
       f.nowMs=t+=ms;
       f.deltaMs=ms;
-      f.gravityY=tiltY;
+      f.gravityX=tiltX; f.gravityY=tiltY; f.accelZ=1;
       f.held=event==Press || event==Hold;
       f.pressed=event==Press;
       f.longPress=event==Hold;
@@ -261,18 +261,20 @@ struct Suite {
     count=0;
     for(int i=0;i<12;++i) {
       if (!open(true) || !tap() || !step(Press,80) || !step(Back,50,true)
-          || strcmp(launcher.name(),"SAND")) return false;
+          || strcmp(launcher.name(),"FLOW")) return false;
     }
     report("menu","Open and resume Sand");
     if (!open(false) || !tap() || !step(Confirm,321) || strcmp(launcher.name(),"Apps")) return false;
     count=0;
     for(int i=0;i<32;++i) {
-      tiltY=-tiltY;
+      tiltX=-tiltX;
       if (!step(Tilt,40,true)) return false;
     }
     report("menu","Move highlight");
-    tiltY=.6f;
-    if (!step(Tilt,40) || !tap() || !step(Confirm,321) || strcmp(launcher.name(),"LABYRINTH")) return false;
+    tiltX=.4f;
+    if (!step(Tilt,80) || !tap() || !step(Confirm,321)) return false;
+    tiltX=tiltY=0;
+    if (!step(Tilt,500) || !step(Tilt,320) || strcmp(launcher.name(),"LABYRINTH")) return false;
     screen.clear();
     return show(io) && (error=devices::setPanel(true))==Result::Ok;
   }

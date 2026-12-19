@@ -25,7 +25,7 @@ Scores records;
 
 // The first entry starts on boot. Add your app here. See docs/apps.md.
 Launcher::App apps[] = {
-  {sand, "SAND", "SCATTER", Launcher::Icon::Sand},
+  {sand, "FLOW", "STIR", Launcher::Icon::Flow},
   {maze, "LABYRINTH", "PRECISION", Launcher::Icon::Maze, Scores::Table::Maze},
   {ink, "INK", "PEN", Launcher::Icon::Pen},
   {jelly, "JELLY", "BOUNCE", Launcher::Icon::Jelly},

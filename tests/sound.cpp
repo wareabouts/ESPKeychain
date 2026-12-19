@@ -37,8 +37,8 @@ static void feedback() {
   assert(!move(sand,0,1,120));
   assert(move(sand,0,-1,240)==1 && last==Cue::Pour);
   assert(move(sand,.7f,.7f,160)==1 && last==Cue::Pour);
-  assert(!move(sand,-.7f,-.7f,160,2) && !screen.panelOn);
-  assert(!move(sand,-.7f,-.7f,1,2) && screen.panelOn);
+  assert(move(sand,-.7f,-.7f,1,2) && last==Cue::Slosh && screen.panelOn);
+  assert(move(sand,-.7f,-.7f,1,2) && last==Cue::Scatter && screen.panelOn);
   assert(move(sand,0,1,100,1)==1 && last==Cue::Scatter);
 
   Jelly jelly;
@@ -74,7 +74,7 @@ static void feedback() {
   assert(hunter.soundtrack()==keychain::Song::Silent);
   move(hunter,0,0,1,1);
   assert(hunter.soundtrack()==keychain::Song::Gallery);
-  assert(move(hunter,0,0,1,1)==1 && last==Cue::Shoot);
+  assert(move(hunter,0,0,1,1)==1 && last==Cue::Blast);
   assert(move(hunter,0,0,3800)==1 && last==Cue::Finish);
   assert(hunter.soundtrack()==keychain::Song::Silent);
   Orbit orbit;
@@ -151,7 +151,8 @@ int main() {
 
   for (auto cue:{Cue::Go, Cue::Tick, Cue::Bump, Cue::Skid, Cue::Finish, Cue::Fall,
                  Cue::Shoot, Cue::Hit, Cue::Scatter, Cue::Bounce, Cue::PenUp, Cue::PenDown,
-                 Cue::Pour, Cue::Squish, Cue::Clack, Cue::Roll}) {
+                 Cue::Pour, Cue::Squish, Cue::Clack, Cue::Roll, Cue::Slosh, Cue::Splash,
+                 Cue::Blast, Cue::Soft, Cue::Split, Cue::Merge}) {
     speaker.play(cue);
     assert(pwm.duty && pwm.hz>0);
     for(int i=0;i<400;++i) { ++board.now; speaker.poll(); }

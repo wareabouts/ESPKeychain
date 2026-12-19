@@ -15,7 +15,7 @@ using pixel::text;
 using keychain::Screen;
 using Status = MenuServices::Status;
 using Wifi = MenuServices::Wifi;
-enum class Icon { App, Sand, Maze, Pen, Jelly, Target, Ship, Car, Apps, Cup, Signal, Gear, Qr, Info, Stop,
+enum class Icon { App, Flow, Maze, Pen, Jelly, Target, Ship, Car, Apps, Cup, Signal, Gear, Qr, Info, Stop,
                   Tilt, Accel, Gyro, Oled, Battery, Chip, Radios, Storage, Sound };
 enum class Page { Home, Apps, Best, Boards, Wifi, Settings };
 
@@ -71,17 +71,22 @@ inline void radio(Screen& s, int x, int y, bool on, int scale) {
 }
 
 inline void battery(Screen& s, const Status& info) {
-  frame(s,81,2,13,9);
-  fill(s,94,4,2,5);
+  frame(s,80,1,15,11);
+  fill(s,95,4,2,5);
+  if (info.usbHost) {
+    // Two prongs, plug body and cord. A data host cannot report cell charge.
+    fill(s,85,3,1,2); fill(s,89,3,1,2);
+    fill(s,84,5,7,2); fill(s,85,7,5,1); fill(s,87,8,1,2);
+  }
   if (info.batteryMv) {
     const int pct = Battery::percent(info.batteryMv);
     char value[12];
     snprintf(value,sizeof value,"%d%%",pct);
     text(s,128-6*int(strlen(value)),3,value);
-    fill(s,83,4,(pct*9+99)/100,5);
+    if (!info.usbHost) fill(s,82,3,(pct*11+99)/100,7);
   } else {
     // Unknown voltage gets a dash and an explicit N/A, never an empty gauge.
-    fill(s,85,6,5,1);
+    if (!info.usbHost) fill(s,85,6,5,1);
     text(s,103,3,"N/A");
   }
 }
@@ -125,7 +130,7 @@ inline void icon(Screen& s, Icon which, int x, int y, bool ink) {
     {0x1fff,0x1fff,0x0c06,0x0df6,0x06ec,0x0358,0x01b0,0x0358,0x060c,0x0c46,0x0df6,0x1fff,0x1fff}, // Sand
     {0x1fff,0x1fff,0x18c3,0x1adb,0x18db,0x1edb,0x1edb,0x181b,0x1bfb,0x1bfb,0x180b,0x1fff,0x1fff}, // Maze
     {0x000c,0x001e,0x0037,0x007b,0x00de,0x018c,0x0318,0x0630,0x0c60,0x0ec0,0x0b80,0x1f3f,0x1c3f}, // Pen
-    {0x0000,0x00f8,0x03fe,0x07fe,0x0cff,0x0dff,0x1d77,0x1f77,0x1fff,0x0f9e,0x0ffe,0x07fc,0x0000}, // Jelly
+    {0x0000,0x00f8,0x03fe,0x07fe,0x0cff,0x0dff,0x1dff,0x1fff,0x1fff,0x0ffe,0x0ffe,0x07fc,0x0000}, // Jelly
     {0x0040,0x01f0,0x075c,0x0444,0x0c06,0x0842,0x1eef,0x0842,0x0c06,0x0444,0x075c,0x01f0,0x0040}, // Target
     {0x0040,0x00e0,0x00e0,0x01f0,0x01b0,0x07bc,0x17fd,0x1fff,0x1df7,0x1111,0x064c,0x064c,0x0040}, // Ship
     {0x0000,0x03f8,0x060c,0x0404,0x1c07,0x0ffe,0x1fff,0x1399,0x1fff,0x0ffe,0x0c06,0x0c06,0x0000}, // Car
@@ -167,7 +172,7 @@ inline const char* volumeName(unsigned level) {
 }
 
 // Menu cards share their hit boxes with the layout. Larger app registries
-// get an eighth app plus a More tile on each page. A partial row expands.
+// get an eighth app plus a More tile on each page. Center the two shorter rows on the seven-game screen.
 struct Rect { int x,y,w,h; };
 struct Grid {
   unsigned count, page;
@@ -178,6 +183,7 @@ struct Grid {
     return (count-start()>8 ? 8 : count-start())+1;
   }
   unsigned index(unsigned i) const {
+    if (i>=size()) return count+1;
     return count>9 && i==size()-1 ? count : start()+i;
   }
   unsigned rows() const { return size()<=2 ? 1 : size()<=4 ? 2 : 3; }
@@ -192,12 +198,18 @@ struct Grid {
   Rect rect(unsigned i) const {
     unsigned row=0;
     while (i>=columns(row)) { i-=columns(row); ++row; }
+    if (size()==7)
+      return {2+int(i)*42+(row ? 21 : 0),top(row)+1,40,30};
     const int n=int(columns(row)), x=int(i)*128/n;
     return {x+1,top(row)+1,(int(i)+1)*128/n-x-2,top(row+1)-top(row)-2};
   }
   unsigned pick(const Aim& aim) const {
     unsigned row=0, i=0;
     while (row+1<rows() && aim.y>=top(row+1)) i+=columns(row++);
+    if (size()==7) {
+      if (row && (aim.x<22 || aim.x>=106)) return size();
+      return i+unsigned(bound((aim.x-(row ? 22 : 1))/42,0,2));
+    }
     return i+(unsigned(aim.x+1)*columns(row)-1)/128;
   }
 };
@@ -285,13 +297,14 @@ void tiles(Screen& s,Page page,Grid grid,const Aim& aim,const Status& info,
     case Page::Home: items=home; break;
     case Page::Apps:
       title="APPS";
-      action="NEXT PAGE";
+      action=selected>grid.count?"AIM AT APP":"NEXT PAGE";
       break;
     case Page::Best: title="BEST"; items=best; break;
     case Page::Boards: title="MAZES"; items=boards; break;
     case Page::Wifi: title="WI-FI"; items=wifi; action=wifiAction(info.wifi,selected,available); break;
     case Page::Settings:
       title="SETTINGS"; items=settings;
+      if (selected==3) action="BRIGHTNESS";
       if (selected==storageProbe && used>=0) {
         snprintf(note,sizeof note,"STORAGE %d%%",used);
         action=note;
@@ -479,40 +492,80 @@ inline void storage(Screen& s, const Status& info) {
   } else metric(s,97,"NVS N/A","RETRYING");
 }
 
+inline unsigned barIndex(const Aim& aim,unsigned n) {
+  return unsigned(bound(aim.x,0,127))*n/128;
+}
+inline unsigned soundPick(const Aim& aim) {
+  return aim.y<77 ? barIndex(aim,4) : aim.x<64 ? 4 : 5;
+}
+
+// Filled bars show the saved level. A separate outline tracks the sight.
+inline void bars(Screen& s,unsigned count,unsigned current,unsigned focus,bool pressed) {
+  const bool sound=count==4;
+  const int base=sound ? 68 : 79;
+  for (unsigned i=0;i<count;++i) {
+    const int x=(128*i+count-1)/count, end=(128*(i+1)+count-1)/count;
+    const int width=end-x-12, left=x+6;
+    const bool hot=i==focus;
+    if (hot) {
+      frame(s,x+1,16,end-x-2,base-9);
+      if (pressed) frame(s,x+3,18,end-x-6,base-13);
+    }
+    if (sound && !i) {
+      // A crossed speaker occupies the mute end of the scale.
+      if (!current) fill(s,5,base-19,22,20);
+      for (int j=0;j<6;++j) fill(s,8+j,base-10-j/2,1,4+j,current!=0);
+      for (int j=0;j<7;++j) {
+        dot(s,16+j,base-12+j,current!=0);
+        dot(s,16+j,base-6-j,current!=0);
+      }
+    } else {
+      const int h=sound ? 14*int(i) : 9+10*int(i);
+      if (i<=current) fill(s,left,base-h,width,h);
+      else frame(s,left,base-h,width,h);
+    }
+  }
+}
+
 inline void soundPanel(Screen& s,const Status& info,bool available,const Aim& aim,bool pressed) {
-  const Grid grid{6,0};
-  const unsigned focused=grid.pick(aim);
+  const unsigned focused=soundPick(aim);
   bold(s,1,3,"SOUND");
+  text(s,45,3,volumeName(info.volume));
   battery(s,info);
-  const char* labels[]={"OFF","LOW","MED","HIGH",info.music?"MUSIC ON":"MUSIC OFF","TEST"};
-  for(unsigned i=0;i<6;++i) {
-    const Rect box=grid.rect(i);
+  bars(s,4,info.volume,focused,pressed);
+  for(unsigned i=4;i<6;++i) {
+    const Rect box={i==4?1:65,78,62,33};
     const int x=box.x+box.w/2, y=box.y+box.h/2;
     const bool hot=i==focused, ink=!hot || pressed;
     card(s,box,hot,pressed);
-    if(i<4) {
-      for(int k=0;k<3;++k) {
-        const int height= k<int(i) ? 5+3*k : 1;
-        fill(s,x-9+7*k,y+1-height,4,height,ink);
-      }
-      if(info.volume==i) {
-        fill(s,box.x+5,box.y+5,5,5,ink);
-        fill(s,box.x+6,box.y+6,3,3,!ink);
-      }
-    } else if(i==4) {
+    if(i==4) {
       fill(s,x-4,y-11,10,2,ink);
       for(int j=-4;j<=4;j+=8) {
         fill(s,x+j,y-10,2,10,ink);
         fill(s,x+j-3,y-2,5,3,ink);
       }
     } else icon(s,Icon::Sound,x,y-5,ink);
-    centerAt(s,x,y+5,labels[i],ink);
+    centerAt(s,x,y+5,i==4 ? (info.music?"MUSIC ON":"MUSIC OFF") : "TEST",ink);
   }
-  const char* hint=focused<4 ? (focused ? "SET VOLUME" : "MUTE ALL") :
+  const char* levels[]={"MUTE ALL","SET LOW","SET MED","SET HIGH"};
+  const char* hint=focused<4 ? levels[focused] :
                    focused==4 ? (info.music ? "MUSIC OFF" : "MUSIC ON") :
                    info.volume ? "TEST" : "SET VOL FIRST";
   gridFooter(s,!available?"DISABLED":info.soundFault?"D7 / TAP RETRY":
                info.volumeUnsaved?"SAVE / RETRY":hint);
+  crosshair(s,bound(aim.x,8,119),bound(aim.y,22,103),pressed,7);
+}
+
+inline void lightPanel(Screen& s,const Status& info,const Aim& aim,bool pressed) {
+  const unsigned focused=aim.y>=89 ? 5 : barIndex(aim,5);
+  bold(s,1,3,"BRIGHTNESS");
+  battery(s,info);
+  bars(s,5,info.brightness,focused,pressed);
+  card(s,{1,89,126,22},focused==5,pressed);
+  centerAt(s,64,97,"TEST PATTERN",focused!=5 || pressed);
+  char hint[16];
+  snprintf(hint,sizeof hint,"SET LEVEL %u",focused+1);
+  gridFooter(s,info.brightnessUnsaved ? "SAVE / RETRY" : focused==5 ? "OLED TEST" : hint);
   crosshair(s,bound(aim.x,8,119),bound(aim.y,22,103),pressed,7);
 }
 
@@ -534,7 +587,8 @@ inline void diagnostics(Screen& s, unsigned probe, const keychain::Frame& f, con
         center(s,42,value,2);
         snprintf(value,sizeof value,"ESTIMATE %d%%",Battery::percent(info.batteryMv));
         center(s,68,value);
-        center(s,88,"USB CAN READ HIGH");
+        center(s,84,info.usbHost?"USB HOST LINK":"NO USB DATA LINK");
+        center(s,98,"RED LED FOR CHARGE");
       } else {
 #if KEYCHAIN_BATTERY_DIVIDER
         center(s,42,"NO READING",2);

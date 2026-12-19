@@ -238,6 +238,11 @@ Result readGyro(int16_t& x, int16_t& y, int16_t& z) {
   return readAxes(0x43, x, y, z);
 }
 
+Result setContrast(uint8_t value) {
+  const uint8_t contrast[] = {0x81,value};
+  return writeBlock(oled,0,contrast,sizeof contrast,Result::Display);
+}
+
 Result setPanel(bool on) {
   // SH1107 p. 33. AE stops panel drive but preserves access to display RAM.
   if (!oled) return checked(Result::Display);

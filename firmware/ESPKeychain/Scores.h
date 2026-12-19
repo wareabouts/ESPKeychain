@@ -1,7 +1,7 @@
 #pragma once
 #include "MenuArt.h"
 #include "RaceTracks.h"
-#include "TiltRing.h"
+#include "Keyboard.h"
 #include <nvs.h>
 
 // Each table has an independent, versioned key. A failed read must never
@@ -38,8 +38,8 @@ class Scores {
     page = game==Table::Maze ? firstMaze+score.category/4 :
            game==Table::Racing ? racingPage+score.category : game==Table::Orbit ? 1 : 0;
     started = now;
-    selected = letters = 0;
-    chosen = -1;
+    letters = 0;
+    locked = false;
     strcpy(name,"---");
     return load();
   }
@@ -52,41 +52,39 @@ class Scores {
       // tap expire before accepting any initials.
       if (f.nowMs-started < 900 || f.held || f.released || f.singleTap) return Result::Stay;
       state = State::Initials;
-      point(f);
+      aim.follow(f,true);
       draw(s);
       return Result::Stay;
     }
     if (state==State::Initials) {
-      const unsigned old = selected;
       if (f.doubleTap) {
-        chosen = -1;
+        locked=false;
         if (!letters) return Result::Menu;
         name[--letters]='-';
-      } else {
-        if (chosen<0) point(f);
-        if (f.pressed || (f.tapReleased && chosen<0)) chosen=int(selected);
-        if (f.singleTap && chosen>=0) {
-          name[letters++]=char('A'+chosen);
-          chosen=-1;
+      } else if (f.singleTap) {
+        const char picked=Keyboard::initial(aim);
+        if (locked && picked) {
+          name[letters++]=picked;
           if (letters==3) save();
-        } else if (!f.redraw && old==selected && !f.pressed && !f.tapReleased) {
-          return Result::Stay;
         }
-      }
+        locked=false;
+      } else if (f.pressed || f.tapReleased) {
+        locked=true;  // Freeze the letter visible before the button moved.
+      } else if ((locked || !aim.follow(f)) && !f.redraw) return Result::Stay;
     } else {
       if (f.doubleTap) return Result::Menu;
       if (f.singleTap) {
         if (state==State::Saved) return Result::Continue;
         if (state==State::WriteError) save();
         else {
-          // Cycle within the selected ring so Back always has one parent.
+          // Cycle within the group so Back always has one parent.
           if (state==State::Browse) {
             if (maze()) page=firstMaze+(page-firstMaze+1)%(levels/4);
             else if (racing()) page=page==classicPage ? racingPage : page+1;
             else page=1-page;
           }
           if (!load()) return Result::Continue;
-          if (state==State::Delay) state=State::Initials;
+          if (state==State::Delay) { state=State::Initials; aim.follow(f,true); }
         }
       } else if (!f.redraw) return Result::Stay;
     }
@@ -96,7 +94,7 @@ class Scores {
 
   void draw(Screen& s) const {
     s.clear();
-    if (state==State::Initials) return wheel(s);
+    if (state==State::Initials) return keyboard(s);
     if (state==State::ReadError || state==State::WriteError) {
       pixel::center(s,9,racing() ? course() : "SCORES",2);
       pixel::center(s,37,state==State::ReadError ? "FLASH READ FAILED" : "SAVE FAILED");
@@ -137,8 +135,9 @@ class Scores {
   Record entries[levels]{};
   Score pending{};
   uint32_t started = 0;
-  unsigned page=0, rank=0, selected=0, letters=0;
-  int chosen=-1;
+  unsigned page=0, rank=0, letters=0;
+  menu::Aim aim;
+  bool locked=false;
   char name[4] = "---";
   bool maze() const { return page>=firstMaze && page<racingPage; }
   bool racing() const { return page>=racingPage; }
@@ -221,34 +220,17 @@ class Scores {
     else snprintf(line,len,"%lu",(unsigned long)value);
   }
 
-  void point(const Frame& f) { selected = TiltRing::point(f, selected, 26); }
-
-  void wheel(Screen& s) const {
-    auto at = [](int d,int r){ return 64+(d*r+(d<0 ? -500 : 500))/1000; };
-    for (unsigned i=0; i<26; ++i) {
-      const int x=at(TiltRing::x(i,26),57), y=at(TiltRing::y(i,26),57);
-      const char glyph[] = {char('A'+i),0};
-      if (i==selected) pixel::fill(s,x-4,y-5,9,11);
-      pixel::text(s,x-2,y-3,glyph,1,i!=selected);
-    }
-    const int dx=TiltRing::x(selected,26), dy=TiltRing::y(selected,26);
-    // Rasterize in the arrow's local coordinates to avoid holes on diagonals.
-    const int ax=at(dx,45), ay=at(dy,45);
-    for (int y=ay-8; y<=ay+8; ++y) for (int x=ax-8; x<=ax+8; ++x) {
-      const int along=(x-64)*dx+(y-64)*dy;
-      const int cross=(x-64)*dy-(y-64)*dx;
-      const int half=along<44000 ? 1100 : (51500-along)*2/3;
-      if (along>=39700 && along<=51100 && cross>=-half && cross<=half) s.plot(x,y);
-    }
+  void keyboard(Screen& s) const {
     char value[24];
     format(value,sizeof value,pending.value);
-    pixel::center(s,37,maze() ? "NEW BEST" : racing() ? course() : "TOP FIVE");
-    pixel::center(s,47,value);
-    pixel::center(s,60,name,2);
-    pixel::fill(s,47+letters*12,58,11,17);
-    const char preview[] = {char('A'+selected),0};
-    pixel::text(s,47+letters*12,60,preview,2,false);
-    pixel::center(s,79,chosen>=0 ? "PICKED" : "TILT + TAP");
-    pixel::center(s,89,letters ? "2X UNDO" : "2X EXIT");
+    menu::metric(s,2,maze() ? "NEW BEST" : racing() ? course() : "TOP FIVE",value);
+    pixel::fill(s,0,12,128,1);
+    pixel::text(s,3,23,"NAME");
+    pixel::text(s,42,21,name,2);
+    pixel::fill(s,41+int(letters)*12,38,11,2);
+    pixel::fill(s,1,113,126,1);
+    pixel::text(s,4,118,Keyboard::initial(aim) ? "TAP LETTER" : "AIM AT KEY");
+    pixel::text(s,82,118,letters ? "2X UNDO" : "2X EXIT");
+    Keyboard::drawInitials(s,aim,locked);
   }
 };

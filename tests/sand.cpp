@@ -10,8 +10,17 @@ struct Simulation {
   keychain::Screen screen;
   keychain::Frame frame{};
   double x = 0, y = 0;
+  bool liquid = false;
 
   Simulation() { sand.begin(); }
+
+  void toggle() {
+    liquid=!liquid;
+    frame.doubleTap=true;
+    run(frame.gravityX,frame.gravityY,1,false,0);
+    frame.doubleTap=false;
+    assert(screen.panelOn);
+  }
 
   void run(float gx, float gy, int frames, bool scatter = false, int dt = 48) {
     frame.gravityX = gx;
@@ -23,6 +32,19 @@ struct Simulation {
       sand.update(frame, screen);
       int count = 0;
       x = y = 0;
+      if (liquid) {
+        for (int py=0;py<128;++py)
+          for (int px=0;px<128;++px)
+            if (screen.pixels[py/8*128+px] & (1u<<(py%8))) {
+              x+=px;
+              y+=py;
+              ++count;
+            }
+        assert(count>800 && count<9500);
+        x/=2*count;
+        y/=2*count;
+        continue;
+      }
       for (int py = 0; py < 64; ++py)
         for (int px = 0; px < 64; ++px) {
           const int k = py/4*128 + 2*px, bits = 2*(py%4);
@@ -67,6 +89,68 @@ void checkFlips(bool horizontal, float sideways) {
   assert(slowest < 1050 && slowest - fastest <= 200);
 }
 
+static int sloshes, crashes;
+static void watch(keychain::Cue cue) {
+  sloshes+=cue==keychain::Cue::Slosh;
+  crashes+=cue==keychain::Cue::Splash;
+}
+
+void checkWater() {
+  Simulation pool;
+  assert(!strcmp(pool.sand.name(),"FLOW"));
+  pool.frame.audio=watch;
+  pool.run(0,1,48);
+  const double before=pool.y;
+  pool.toggle();
+  assert(sloshes==1 && std::abs(pool.y-before)<3);
+  pool.run(0,1,72);
+  // Liquid should spread across the entire low edge, even when the
+  // original sand was a mound in the middle.
+  assert(pool.y>53);
+  for (int x=0;x<128;++x) assert(pool.screen.pixels[15*128+x]);
+  const auto still=pool.screen;
+  pool.run(0,1,10);
+  assert(!memcmp(still.pixels,pool.screen.pixels,sizeof still.pixels));
+  pool.frame.redraw=true;
+  pool.screen.clear();
+  pool.run(0,1,1,false,0);
+  pool.frame.redraw=false;
+  assert(!memcmp(still.pixels,pool.screen.pixels,sizeof still.pixels));
+
+  sloshes=crashes=0;
+  pool.run(0,-1,54,false,12);
+  assert(sloshes>=1 && crashes>=1 && pool.y<14);
+  pool.toggle(); // Freeze during compression against the top edge.
+  assert(pool.y<14);
+  pool.toggle();
+  pool.run(0,-1,60);
+  pool.run(0,-1,8,true);
+  assert(crashes>=2 && pool.y>13);
+  pool.run(1,0,60);
+  assert(pool.x>52);
+  pool.run(-.7f,.7f,60);
+  assert(pool.x<20 && pool.y>44);
+  pool.toggle();
+  assert(pool.x<20 && pool.y>44);
+  pool.run(0,0,1,true);
+
+  Simulation fast,slow;
+  fast.toggle();
+  slow.toggle();
+  fast.run(-.46f,.25f,76,false,12);
+  slow.run(-.46f,.25f,19);
+  assert(!memcmp(fast.screen.pixels,slow.screen.pixels,sizeof fast.screen.pixels));
+  for (int i=1;i<=1400;++i) {
+    if (i%47==0 || i%47==1) fast.toggle();
+    fast.run(float(sin(i*.031)),float(cos(i*.057)),1,i%41==0,(i*33)%103);
+  }
+  if (fast.liquid) fast.toggle();
+  fast.run(0,1,48);
+  // A side-loaded pile can retain a sloped corner after freezing.
+  assert(fast.y>47);
+  puts("Flow passed: surface, rest, slosh, splash, timing, freeze and melt");
+}
+
 int main(int argc, char** argv) {
   Simulation sim;
   if (argc > 1 && !strcmp(argv[1], "--corners")) {
@@ -84,9 +168,13 @@ int main(int argc, char** argv) {
   }
   if (argc > 1) {
     // Scripted inputs for a loop of actual 128x128 game frames.
-    for (int i = 0; i < 156; ++i) {
-      const double angle = (i < 27 ? 0 : i < 134 ? i-27 : 107) * 6.283185307 / 107;
-      sim.run(float(.89*sin(angle)), float(.89*cos(angle)), 1, i==0);
+    for (int i = 0; i < 242; ++i) {
+      if (i==110 || i==221) sim.toggle();
+      const double angle = (i < 24 ? 0 : i < 106 ? i-24 : 82) * 6.283185307 / 82;
+      if (i<110) sim.run(float(.89*sin(angle)), float(.89*cos(angle)), 1, i==0);
+      else if (i<158) sim.run(0,1,1,i==133);
+      else if (i<188) sim.run(0,-1,1);
+      else sim.run(.7f,.7f,1);
       fwrite(sim.screen.pixels, 1, sizeof sim.screen.pixels, stdout);
     }
     return 0;
@@ -135,4 +223,5 @@ int main(int argc, char** argv) {
   for (int i = 0; i < 1000; ++i)
     sim.run(float(sin(i*.019)), float(cos(i*.035)), 1, i%73==0, 1 + (i*41)%121);
   puts("Sand passed: 1,024 distinct grains, four edges, diagonal, scatter, flat, timing and stress");
+  checkWater();
 }

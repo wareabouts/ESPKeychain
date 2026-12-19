@@ -34,6 +34,7 @@ struct SimulatedServices : MenuServices {
     info.volume=level;
     ++soundActions;
   }
+  void setBrightness(unsigned level) override { info.brightness=level; }
   void setMusic(bool enabled) override { info.music=enabled; }
   void joinWifi(const char* name,const char* password) override {
     assert(!strcmp(name,"a"));
@@ -84,7 +85,7 @@ struct Device {
   void move(int x,int y) {
     f.gravityX=(x-64)/125.f;
     f.gravityY=(y-64)/125.f;
-    for(int i=0;i<12;++i)step(16);
+    for(int i=0;i<22;++i)step(16);
   }
   void point(unsigned i,unsigned n) {
     const auto cell=menu::Grid{n,0}.rect(i);
@@ -120,6 +121,12 @@ struct Device {
     f.doubleTap=f.tapReleased=f.released=true;
     step(60);
   }
+  void level() {
+    assert(named("Center"));
+    f.accelZ=1;
+    f.gravityX=f.gravityY=0;
+    step(500); step(320);
+  }
   bool named(const char* title) const { return !strcmp(launcher.name(),title); }
 };
 
@@ -146,28 +153,113 @@ static void checkRegistration() {
   d.point(1,3); // Button movement should not change the selection.
   d.f.singleTap=true;
   d.step(321);
+  d.level();
   assert(d.named("THIRD") && c.starts==1 && !b.starts);
   d.hold();
   d.pick(0,4);
   d.pick(0,3);
+  d.level();
   assert(d.named("FIRST") && a.starts==1 && !services.starts);
 }
 
-static void checkSectors() {
+static void checkCentering() {
+  struct TestApp : keychain::Game {
+    keychain::Frame last{};
+    int frames=0;
+    void update(const keychain::Frame& f,keychain::Screen&) override { last=f;++frames; }
+    bool centerOnPress() const override { return true; }
+  } original,driving;
+  SimulatedServices services;
+  Launcher::App apps[]={{original,"FIRST","TEST"},{driving,"DRIVE","TEST",menu::Icon::Car}};
+  Device d(apps,services);
+  d.hold(); d.pick(0,4); d.pick(1,2);
+  assert(d.named("Center") && !driving.frames);
+  d.back();
+  assert(d.named("Apps") && !driving.frames);
+  d.pick(1,2);
+  d.f.gravityX=0; d.f.gravityY=.7f; d.f.accelZ=.7f;
+  d.step(520);
+  d.f.gravityY=1; d.f.accelZ=0;
+  d.step(260);  // Motion during settling starts another sample interval.
+  d.step(200);
+  assert(d.named("Center") && !driving.frames);
+  d.step(120);
+  const auto& f=driving.last;
+  assert(d.named("DRIVE") && f.relativeTilt && f.redraw && !f.deltaMs);
+  assert(fabsf(f.gravityY)<.001f && fabsf(f.gravityX)<.001f);
+  d.f.accelZ=.4f; d.f.gravityY=.9165f;
+  d.step(40);
+  assert(f.gravityY<-.39f && f.accelZ==.4f);
+  d.tap(false);
+  d.f.accelZ=.6f; d.f.gravityY=.8f;
+  d.f.singleTap=true; d.step(321);
+  // Confirmed single captures the press, not the later lean.
+  assert(f.gravityY<-.2f && f.gravityY>-.26f);
+  d.f.accelZ=.4f; d.f.gravityY=.9165f; d.step(20);
+  assert(fabsf(f.gravityY)<.001f);
+  d.hold();
+  d.back();
+  assert(d.named("DRIVE") && f.relativeTilt && fabsf(f.gravityY)<.001f);
+}
+
+static void checkAim() {
   keychain::Frame f{};
-  for (unsigned n=1; n<=26; ++n) {
-    for (unsigned i=0;i<n;++i) {
-      f.gravityX=TiltRing::x(i,n)/1500.f;
-      f.gravityY=TiltRing::y(i,n)/1500.f;
-      for (unsigned j=0;j<n;++j) assert(TiltRing::point(f,j,n)==i);
-      f.gravityX=.07f; f.gravityY=.04f;
-      assert(TiltRing::point(f,i,n)==i);
+  f.deltaMs=8;
+  menu::Aim sight;
+  for (int i=0;i<100;++i) {
+    f.gravityX=i%2 ? -.018f : .018f;
+    sight.follow(f);
+    assert(sight.x==64 && sight.y==64);
+  }
+  f.gravityX=.4f;
+  for (int i=0;i<6;++i) sight.follow(f);
+  assert(sight.x>107 && sight.x<=114);
+  f.gravityX=-.4f;
+  for (int i=0;i<7;++i) sight.follow(f);
+  assert(sight.x<22);
+}
+
+static void checkAngle() {
+  keychain::Frame f{};
+  PlayAngle pose;
+  for (int degrees : {0,30,55,80,90,100}) {
+    const auto pitch=degrees*.01745329252f;
+    f.gravityX=0;f.gravityY=sinf(pitch);f.accelZ=cosf(pitch);
+    assert(pose.set(PlayAngle::Vector(f)));
+    for (float offset : {-.38f,0.f,.38f}) {
+      f.gravityX=0;f.gravityY=sinf(pitch+offset);f.accelZ=cosf(pitch+offset);
+      pose.apply(f);
+      assert(f.relativeTilt && fabsf(f.gravityX)<.001f && fabsf(f.gravityY-sinf(offset))<.001f);
     }
   }
-  f.gravityX=.53f; f.gravityY=-.5f;
-  assert(TiltRing::point(f,0,4)==0 && TiltRing::point(f,1,4)==1);
-  f.gravityX=-.53f;
-  assert(TiltRing::point(f,0,4)==0 && TiltRing::point(f,3,4)==3);
+  // A steering-wheel twist must never feed the pedals, even after
+  // centering with a small amount of roll or pitching past vertical.
+  for (int degrees : {35,60,78,90,100}) {
+    const float pitch=degrees*.01745329252f;
+    auto steer=[&](float a,float p) {
+      f.gravityX=sinf(a)*sinf(p);
+      f.gravityY=cosf(a)*sinf(p);
+      f.accelZ=cosf(p);
+    };
+    steer(.13f,pitch);
+    pose.set(PlayAngle::Vector(f));
+    for (float offset : {-.4f,0.f,.4f}) for (float twist : {-.6f,0.f,.6f}) {
+      steer(.13f+twist,pitch+offset);
+      pose.apply(f,true);
+      assert(fabsf(f.gravityY-sinf(offset))<.001f);
+      assert(fabsf(f.gravityX-sinf(twist)*sinf(pitch+offset))<.001f);
+    }
+  }
+  // Upright steering leaves gas and brake at zero.
+  f.gravityX=0;f.gravityY=1;f.accelZ=0;
+  pose.set(PlayAngle::Vector(f));
+  f.gravityX=.6f;f.gravityY=.8f;
+  pose.apply(f);
+  assert(f.gravityX>.59f && fabsf(f.gravityY)<.001f);
+  f.gravityX=.22f;f.gravityY=.82f;f.accelZ=.5f;
+  pose.set(PlayAngle::Vector(f));
+  pose.apply(f);
+  assert(fabsf(f.gravityX)<.001f && fabsf(f.gravityY)<.001f);
 }
 
 static void checkTiles() {
@@ -176,6 +268,7 @@ static void checkTiles() {
     for (menu::Grid g{count,0};g.page<g.pages();++g.page) {
       for (unsigned i=0;i<g.size();++i) {
         const auto cell=g.rect(i);
+        if (count==7) assert(cell.w==40 && cell.h==30);
         assert(cell.w>=40 && cell.h>=18 && cell.x+cell.w<128 && cell.y+cell.h<112);
         if (g.index(i)!=count) { assert(g.index(i)==next); ++next; }
         for(int x=cell.x;x<cell.x+cell.w;++x) for(int y=cell.y;y<cell.y+cell.h;++y) {
@@ -324,9 +417,18 @@ static void checkStorageAndSound(Device& d,SimulatedServices& services) {
   assert(equal(normal,d.screen) && !services.soundActions);
   d.back();
 
+  d.pick(3,menu::settingsCount);
+  assert(d.named("Brightness"));
+  for (unsigned i=0;i<5;++i) {
+    d.key(12+26*i,54);
+    assert(info.brightness==i);
+  }
+  d.key(60,100);
+  assert(d.named("Settings"));
+  d.back();
   d.pick(menu::soundPage,menu::settingsCount);
   assert(d.named("Sound"));
-  d.point(1,6);
+  d.move(48,50);
   const auto muted=d.screen;
   d.tap();
   const auto low=d.screen;
@@ -340,13 +442,13 @@ static void checkStorageAndSound(Device& d,SimulatedServices& services) {
   d.step(500);
   assert(!equal(error,d.screen) && !equal(low,d.screen) && info.volume==1);
   info.volumeUnsaved=false;
-  d.pick(5,6);
+  d.key(96,95);
   assert(services.soundActions==2);
-  d.pick(4,6); assert(!info.music && info.volume==1);
-  d.pick(2,6); assert(info.volume==2);
-  d.pick(3,6); assert(info.volume==3);
+  d.key(32,95); assert(!info.music && info.volume==1);
+  d.key(80,49); assert(info.volume==2);
+  d.key(112,49); assert(info.volume==3);
   info.soundFault=true;
-  d.pick(0,6); assert(!info.volume && services.soundActions==5);
+  d.key(16,49); assert(!info.volume && services.soundActions==5);
   info.soundFault=false;
   d.back();
   assert(d.named("Settings"));
@@ -354,18 +456,18 @@ static void checkStorageAndSound(Device& d,SimulatedServices& services) {
   assert(d.named("Menu"));
   d.pick(4,5); // Direct shortcut from any paused app.
   assert(d.named("Sound") && !info.music);
-  d.pick(4,6); assert(info.music && info.volume==0);
+  d.key(32,95); assert(info.music && info.volume==0);
   d.back(); assert(d.named("Menu"));
 }
 
 int main(int argc,char** argv) {
   checkRegistration();
-  checkSectors();
+  checkAim(); checkAngle(); checkCentering();
   checkTiles();
   Sand sand; Labyrinth maze; Ink ink; Jelly jelly; Hunter hunter; Orbit orbit; Racing racing;
   Scores scores;
   SimulatedServices services;
-  Launcher::App apps[]={{sand,"SAND","SCATTER",Launcher::Icon::Sand},
+  Launcher::App apps[]={{sand,"FLOW","SCATTER",Launcher::Icon::Flow},
                         {maze,"LABYRINTH","PRECISION",Launcher::Icon::Maze,Scores::Table::Maze},
                         {ink,"INK","PEN",Launcher::Icon::Pen},
                         {jelly,"JELLY","BOUNCE",Launcher::Icon::Jelly},
@@ -423,7 +525,12 @@ int main(int argc,char** argv) {
   const bool preview = argc == 1 || strcmp(argv[1],"--check");
   d.hold();
   d.point(0,5);
+  d.step(240);
   const auto stock=d.screen;
+  services.info.usbHost=true;
+  d.step(500);
+  assert(!equal(stock,d.screen));
+  services.info.usbHost=false;
   services.info.batteryMv=3952;
   d.step(500);
   assert(!equal(stock,d.screen));
@@ -431,6 +538,7 @@ int main(int argc,char** argv) {
     auto capture=[&] { fwrite(d.screen.pixels,1,sizeof d.screen.pixels,stdout); };
     capture();
     d.tap();
+    services.info.usbHost=true;
     for (unsigned i=0;i<appCount;++i) { d.point(i,appCount); capture(); }
     d.back(); d.point(1,5); capture();
     d.tap(); d.point(2,4); capture();
@@ -449,8 +557,8 @@ int main(int argc,char** argv) {
       d.step(500);
       capture();
       if (i==menu::soundPage) {
-        d.pick(1,6); capture();
-        d.pick(4,6); capture();
+        d.key(48,49); capture();
+        d.key(32,95); capture();
       }
       d.back();
     }
@@ -513,11 +621,11 @@ int main(int argc,char** argv) {
   d.back();
   assert(d.named("Menu"));
   d.back();
-  assert(d.named("SAND"));
+  assert(d.named("FLOW"));
   d.hold();
   d.pick(2,5);
   d.pick(0,4);
   d.step(120001);
-  assert(d.named("SAND"));
-  puts("Launcher passed: sectors, latching, navigation, Wi-Fi, records, sensors, storage and sound");
+  assert(d.named("FLOW"));
+  puts("Launcher passed: aim, play angles, latching, navigation, Wi-Fi, records, sensors, storage and sound");
 }

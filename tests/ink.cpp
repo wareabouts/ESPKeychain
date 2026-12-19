@@ -66,6 +66,13 @@ int main(int argc, char**) {
   launcher.update(f,screen);
   f.singleTap=true;
   launcher.update(f,screen);
+  assert(!strcmp(launcher.name(),"Center"));
+  f={};
+  f.accelZ=1;
+  f.nowMs=500;
+  launcher.update(f,screen);
+  f.nowMs+=330;
+  launcher.update(f,screen);
   assert(!strcmp(launcher.name(),"INK"));
   puts("Ink passed: 3rd app registration, drawing, pen, clear and redraw");
 }

@@ -37,15 +37,15 @@ void testSketch() {
   tap();
   assert(Wire.panelOn);
   tap();
-  assert(!Wire.panelOn && Wire.panelCommands == 3);
+  assert(Wire.panelOn && Wire.panelCommands == 2);
   const int before = Wire.dataBytes, samples = Wire.tiltReads;
   Serial.incoming = '?';
   for (int i = 0; i < 400; ++i) loop();
-  assert(Serial.log.find("OLED off") != std::string::npos);
-  assert(Wire.dataBytes > before && Wire.tiltReads > samples && !Wire.panelOn);
+  assert(Serial.log.find("OLED off") == std::string::npos);
+  assert(Wire.dataBytes > before && Wire.tiltReads > samples && Wire.panelOn);
   tap();
   tap();
-  assert(Wire.panelOn && Wire.panelCommands == 4 && Wire.starts == 1);
+  assert(Wire.panelOn && Wire.panelCommands == 2 && Wire.starts == 1);
   // Exercise the actual sketch's selected games and the USB status line.
   auto hold = [] {
     board.level[D8] = LOW;
@@ -57,6 +57,7 @@ void testSketch() {
     Serial.log.clear();
     Serial.incoming = '?';
     loop();
+    if (Serial.log.find(name)==std::string::npos) fprintf(stderr,"Expected %s, got %s",name,Serial.log.c_str());
     assert(Serial.log.find(name) != std::string::npos);
   };
   auto pick=[&](int i,int n) {
@@ -66,7 +67,7 @@ void testSketch() {
     tap();
     for (int j=0;j<390;++j) loop();
   };
-  status("SAND");
+  status("FLOW");
   int index=0;
   constexpr const char* titles[]={"LABYRINTH","INK","JELLY","HUNTER","ORBIT","RACING"};
   for (const auto title : titles) {
@@ -75,6 +76,9 @@ void testSketch() {
     pick(0,5);
     status("Apps");
     pick(++index,1 + sizeof titles / sizeof titles[0]);
+    status("Center");
+    Wire.tilt(0,0);
+    for (int j=0;j<805;++j) loop();
     status(title);
   }
   // With Racing open, sweep straight to the right and keep
@@ -96,6 +100,8 @@ void testSketch() {
   Wire.tilt(0,.82f);
   for(int i=0;i<100;++i)loop();
   courseCard(2);
+  Wire.tilt(0,0);
+  for (int i=0;i<40;++i) loop();
   tap();
   for(int i=0;i<380;++i)loop();
   tap(); tap(); // Back from the countdown preserves Mesa.
@@ -104,6 +110,7 @@ void testSketch() {
   for(int i=0;i<50;++i)loop();
   courseCard(0);
   hold();
+  Wire.tilt(0,0);
   pick(1,5);
   status("Best");
   pick(3,4); // Racing times
@@ -127,10 +134,22 @@ void testSketch() {
   assert(Wire.gyroOn && Wire.gyroReads);
   tap(); tap();
   assert(!Wire.gyroOn);
+  assert(Wire.contrast==128);
+  pick(3,menu::settingsCount);
+  status("Brightness");
+  Wire.tilt(-.38f,-.08f);
+  for (int i=0;i<160;++i) loop();
+  tap();
+  for (int i=0;i<350;++i) loop();
+  assert(Wire.contrast==10 && fakeNvs::flash["light"][0]==0);
+  tap(); tap();
   pick(menu::soundPage,menu::settingsCount);
   assert(!pwm.attached);
   status("Sound");
-  pick(1,6);
+  Wire.tilt(-.13f,-.12f);
+  for (int i=0;i<180;++i) loop();
+  tap();
+  for (int i=0;i<350;++i) loop();
   assert(pwm.attached && pwm.duty && fakeNvs::flash["volume"][0]==1);
   board.slide(slideOff);
   for (int i = 0; i < 41; ++i) loop();
@@ -451,7 +470,7 @@ void testGestures() {
 // games. Pausing must stop both callbacks and the game's logical clock.
 void testLauncher() {
   TestGame sand, maze;
-  Launcher::App apps[] = {{sand,"SAND","SCATTER",Launcher::Icon::Sand},
+  Launcher::App apps[] = {{sand,"FLOW","SCATTER",Launcher::Icon::Flow},
                             {maze,"LABYRINTH","PRECISION",Launcher::Icon::Maze}};
   Launcher games(apps);
   boot(games, slideOn);
@@ -459,7 +478,7 @@ void testLauncher() {
   ticks(950);
   button(HIGH);
   ticks(321);
-  assert(!strcmp(games.name(), "SAND") && sand.starts == 1 && !maze.starts);
+  assert(!strcmp(games.name(), "FLOW") && sand.starts == 1 && !maze.starts);
   assert(!sand.holds && !sand.singles && !sand.doubles);
 
   auto openMenu = [&](TestGame& current) {
@@ -502,6 +521,9 @@ void testLauncher() {
   ticks(320);
   assert(!maze.starts && !strcmp(games.name(),"Apps"));
   ticks();
+  assert(!strcmp(games.name(),"Center") && maze.frames==0);
+  Wire.tilt(0,0);
+  ticks(800);
   assert(!strcmp(games.name(), "LABYRINTH") && maze.frames == 1);
   checkResume(maze,0);
   assert(!maze.singles && !maze.doubles && !maze.holds);
@@ -528,7 +550,9 @@ void testLauncher() {
   openMenu(maze);
   choose(-.36f,-.3f);
   choose(-.36f,-.3f);
-  assert(!strcmp(games.name(), "SAND"));
+  Wire.tilt(0,0);
+  ticks(800);
+  assert(!strcmp(games.name(), "FLOW"));
   checkResume(sand, sandTime);
   assert(!sand.singles && sand.doubles == 1 && !sand.holds && Wire.panelOn);
   board.slide(slideOff);
@@ -538,7 +562,7 @@ void testLauncher() {
 
 void testMenuTimeoutAndRetry() {
   TestGame sand, maze;
-  Launcher::App apps[] = {{sand,"SAND","SCATTER",Launcher::Icon::Sand},
+  Launcher::App apps[] = {{sand,"FLOW","SCATTER",Launcher::Icon::Flow},
                             {maze,"LABYRINTH","PRECISION",Launcher::Icon::Maze}};
   Launcher games(apps);
   boot(games, slideOn);
@@ -554,7 +578,7 @@ void testMenuTimeoutAndRetry() {
   ticks(29999);
   assert(!strcmp(games.name(), "Menu"));
   ticks();
-  assert(!strcmp(games.name(), "SAND") && !maze.starts);
+  assert(!strcmp(games.name(), "FLOW") && !maze.starts);
   assert(sand.last.redraw && !sand.last.deltaMs && sand.last.nowMs == pausedTime);
   assert(!sand.singles && !sand.doubles && !sand.holds);
 

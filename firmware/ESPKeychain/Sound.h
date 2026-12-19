@@ -1,5 +1,5 @@
 #pragma once
-#include "Keychain.h"
+#include "DriveSound.h"
 #include <Arduino.h>
 #include <nvs.h>
 
@@ -18,6 +18,12 @@ class Speaker {
   bool music = true, musicUnsaved = false, melody = false;
   Song song = Song::Silent;
   uint32_t downbeat = 0, lastStep = 0;
+  DriveSound motor;
+  bool burst=false;
+  Cue noise{};
+  uint32_t attack=0, pulseAt=0;
+  unsigned pulseMs=0, frequency=0;
+  static constexpr uint8_t duty[] = {0, 5, 24, 128};
 
   // A single voice. Skip beats covered by an effect and rejoin on the
   // next beat instead of racing through the missed notes.
@@ -28,7 +34,7 @@ class Speaker {
     const uint32_t step=(millis()-downbeat)/beat;
     if (step==lastStep) return;
     lastStep=step;
-    if (playing && !melody) return;
+    if ((playing && !melody) || burst || motor.active) return;
     // Two original, eight-bar patterns. Zeros are rests.
     static constexpr uint16_t hunt[]={
       523,0,659,784,0,659,587,0,  440,0,523,0,659,0,784,0,
@@ -52,7 +58,8 @@ class Speaker {
   }
 
   void release() {
-    playing = melody = false;
+    playing = melody = burst = motor.active = false;
+    pulseMs = 0;
     if (!attached) return;
     ledcWrite(D7, 0);
     ledcDetach(D7);
@@ -60,22 +67,38 @@ class Speaker {
     attached = false;
   }
 
-  void note() {
-    // Pulse width changes the fundamental and timbre. This is relative
-    // loudness, not a calibrated gain control.
-    static constexpr uint8_t duty[] = {0, 5, 24, 128};
-    const auto hz = phrase[index].hz;
+  // Pulse width changes the fundamental and timbre. This is relative
+  // loudness, not a calibrated gain control.
+  bool output(unsigned hz,unsigned width) {
     if (!attached) {
       attached = ledcAttach(D7, hz, 8);
       error = !attached;
-    } else {
+    } else if (frequency!=hz) {
       error = !ledcChangeFrequency(D7, hz, 8);
     }
-    static constexpr uint8_t backing[] = {0, 2, 8, 24};
-    if (error || !ledcWrite(D7, melody ? backing[level] : duty[level])) {
+    frequency=hz;
+    if (error || !ledcWrite(D7, width)) {
       error = true;
-      return release();
+      release();
+      return false;
     }
+    return true;
+  }
+
+  void texture(uint32_t now) {
+    if (now-pulseAt<pulseMs) return;
+    const auto p=burst ? motor.burst(noise,now-attack) : motor.next(now);
+    if (!p.ms) return release();
+    pulseAt=now;
+    pulseMs=p.ms;
+    output(p.hz,(p.strength*duty[level]+127)/128);
+  }
+
+  void note() {
+    static constexpr uint8_t backing[] = {0, 2, 8, 24};
+    burst=false;
+    pulseMs=0;
+    if (!output(phrase[index].hz,melody ? backing[level] : duty[level])) return;
     playing = true;
     since = millis();
   }
@@ -94,6 +117,16 @@ class Speaker {
   bool failed() const { return error; }
   bool saveFailed() const { return unsaved || musicUnsaved; }
   bool musicEnabled() const { return music; }
+
+  void drive(Motor m) {
+    if (!m.active) {
+      if (motor.active && !playing) release();
+      motor.active=false;
+      return;
+    }
+    if (!level || error || !powered()) return;
+    motor.drive(m,millis());
+  }
 
   void track(Song next) {
     if (song==next) return;
@@ -172,18 +205,34 @@ class Speaker {
       case Cue::Squish:  return start({1175,32},{587,42},{880,48});
       case Cue::Clack:   return start({2093,19},{1047,27});
       case Cue::Roll:    if (!playing) start({1397,14}); return;
+      case Cue::Soft:    return start({349,26},{392,25});
+      case Cue::Split:   return start({1397,36},{698,37},{330,67});
+      case Cue::Merge:   return start({392,40},{587,53},{1175,66});
+      case Cue::Blast:
+      case Cue::Slosh:
+      case Cue::Splash:
+        playing=melody=false;
+        noise=cue;
+        burst=true;
+        pulseMs=0;
+        attack=millis();
+        return texture(attack);
     }
   }
 
   void stop() { song=Song::Silent; release(); }
   void poll() {
-    if (!playing && song==Song::Silent) return;
+    if (!playing && !burst && !motor.active && song==Song::Silent) return;
     if (!powered()) return stop();
     sequence();
-    if (!playing) return;
+    if (!playing) {
+      if (burst || motor.active) texture(millis());
+      return;
+    }
     if (millis()-since < phrase[index].ms) return;
     if (++index < 3 && phrase[index].hz) return note();
     playing = melody = false;
+    if (motor.active) return texture(millis());
     if (!ledcWrite(D7, 0)) {
       error = true;
       release();

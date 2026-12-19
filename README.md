@@ -2,15 +2,15 @@
 
 **What can you make with 128 × 128 pixels, one button and gravity?**
 
-A pocket-sized game platform built around a Seeed Studio XIAO ESP32-C6. Tilt it to pour sand, roll a marble, draw, squish a drop of jelly, line up a bullseye, pilot a starfighter or take a hairpin at speed. Add your own app with a C++ class and one entry in the launcher.
+A pocket-sized game platform built around a Seeed Studio XIAO ESP32-C6. Tilt it to pour sand or water, roll a marble, draw, squish a drop of jelly, line up a bullseye, pilot a starfighter or take a hairpin at speed. Add your own app with a C++ class and one entry in the launcher.
 
 [**Try Ink in your browser**](https://wareabouts.github.io/ESPKeychain/) · [**Make an app**](docs/apps.md) · [**Explore the wiring**](https://wareabouts.github.io/ESPKeychain/Wiring.html) · [**Download the sketch**](https://wareabouts.github.io/ESPKeychain/firmware/ESPKeychain.zip)
 
 > **Before uploading** — the default sketch now expects D1 HIGH in ON. [Rewire the slide for switched battery sensing](docs/battery.md) or set `KEYCHAIN_LEGACY_WIRING` to `1` in [PowerConfig.h](firmware/ESPKeychain/PowerConfig.h) for an original build that grounds D1.
 
-| Sand | Labyrinth | Ink |
+| Flow | Labyrinth | Ink |
 |:---:|:---:|:---:|
-| ![1,024 grains flowing across the OLED](firmware/Sand-preview.png) | ![Marble rolling toward a flag](firmware/Labyrinth-preview.png) | ![A tilt sketch](firmware/Ink-preview.png) |
+| ![Sand melting into liquid on the OLED](firmware/Sand-preview.png) | ![Marble rolling toward a checkered cup](firmware/Labyrinth-preview.png) | ![A tilt sketch](firmware/Ink-preview.png) |
 | **Jelly** | **Hunter** | **Orbit** |
 | ![A squishy drop bouncing off walls](firmware/Jelly-preview.png) | ![Three timed shooting galleries](firmware/Hunter-preview.png) | ![A spaceship dodging enemies](firmware/Orbit-preview.png) |
 
@@ -18,13 +18,15 @@ A pocket-sized game platform built around a Seeed Studio XIAO ESP32-C6. Tilt it 
 
 ## Play
 
-Slide ON to start Sand. **Hold the button for 0.7 seconds**, then release. **Tilt to aim the crosshairs and tap a tile.** As in Hunter, the farther you tilt, the farther the sight moves. Lay the keychain flat to center it. A press locks the highlighted tile or key. Give each tap 320 ms to register, or double-tap to go back.
+Slide ON to start **Flow** with 1,024 grains of sand. **Hold the button for 0.7 seconds**, then release. **Tilt to aim the crosshairs and tap a tile.** As in Hunter, the farther you tilt, the farther the sight moves. On first boot, level the keychain to center the sight. A press locks the highlighted tile or key. Give each tap 320 ms to register, or double-tap to go back.
 
-On the main menu, **Apps** and **Best** are on top, **Wi-Fi** and **Settings** below, with sound controls across the bottom. To race, tap **Apps** in the upper left, then **Racing** in the lower right. The other tiles are Sand, Maze and Ink across the top, Jelly and Hunter in the middle, and Orbit beside Racing.
+On the main menu, **Apps** and **Best** are on top, **Wi-Fi** and **Settings** below, with sound controls across the bottom. To race, tap **Apps** in the upper left, then **Racing** in the lower right. The other tiles are Flow, Maze and Ink across the top, Jelly and Hunter in the middle, and Orbit beside Racing.
+
+**Choose your play angle.** After you select any app, hold the screen still in a comfortable position, even upright. The bar fills in about a second. You can also tap to set the angle or double-tap to cancel. This becomes the center for the game, menus and initials keyboard. To change it, select the app again.
 
 | Screen | Tap | Double-tap |
 |---|---|---|
-| Sand | Scatter the pile | Turn the OLED off or on while the simulation continues |
+| Flow | Scatter the sand or launch a jet of water | Melt the pile into water or freeze it back into grains |
 | Labyrinth | Toggle precision steering, skip the intro or advance after a win | Restart the current board |
 | Ink | Lift or lower the pen | Clear the drawing |
 | Jelly | Bounce away from the wall | Recenter the drop |
@@ -34,19 +36,22 @@ On the main menu, **Apps** and **Best** are on top, **Wi-Fi** and **Settings** b
 | Menu tiles | Select the highlighted tile | Go up one level or resume play from the main menu |
 | Scoreboard | Next table in the group | Back to the game or board choices |
 | Diagnostic | Next instrument | Back to Settings |
+| OLED | Choose brightness or open the test pattern | Back to Settings |
 | Sound | Choose volume, toggle music or test the piezo | Back to the previous menu |
 
 All seven apps keep their place while you switch apps. Slide OFF puts the XIAO to sleep and disconnects the battery divider, screen and sensor. Wake or reset starts fresh. USB charging stays available.
 
-**[Labyrinth](firmware/Labyrinth-boards.png)** has 16 courses. The markings on the marble rotate as you roll it. The clock starts when the ball is released and resets on each attempt. In **Hunter**, take on 32 moving targets across Ridge, Tide and Moon. Each stage lasts 20 seconds. A hit scores 10, 20 or 30 by stage, with 10 extra for the center. In **Orbit**, tilt left and right through eight waves. Watch for diving enemies and finish quickly for bonus points. Both shooters fire on each short release.
+In **Flow**, tip the pool against a wall to hear the splash, then double-tap mid-wave to turn the water back into grains. In **Jelly**, fling the drop across the whole screen. A hard landing can split it in two. Tilt both pieces toward the same corner to join them again.
+
+**[Labyrinth](firmware/Labyrinth-boards.png)** has 16 courses. Roll past the plain holes into the checkered cup. The clock starts when the ball is released and resets on each attempt. In **Hunter**, take on 32 moving targets across Ridge, Tide and Moon. Each stage lasts 20 seconds. Targets shatter on impact. A hit scores 10, 20 or 30 by stage, with 10 extra for the center. In **Orbit**, tilt left and right through eight waves. Watch for diving enemies and finish quickly for bonus points. Both shooters fire on each short release.
 
 **[Racing](firmware/ESPKeychain/Racing.h)** runs in 3D on the XIAO. Nudge sideways to move one card. From **Ridge**, tilt right briefly for **Harbor** or hold right for half a second for **Mesa**. A steep tilt jumps to that end. The arrow fills as you hold, and the selection stays put when you straighten up.
 
-**Tap at your preferred driving angle**. Each start or retry sets that pitch as neutral. Hold the device like a steering wheel if you like. Pause and tow keep your calibration. All four cars line up side by side. Lean on the gas during the 3–2–1 countdown. The clock starts at GO.
+**Tap at your preferred driving angle**. Each start or retry centers both steering and pedals. Hold the device like a steering wheel if you like. Pause and tow keep your calibration. All four cars line up side by side. Lean on the gas during the 3–2–1 countdown and listen to the revs rise. The clock starts at GO.
 
 Tilt sideways to steer, forward for gas and back to brake. The **G** and **B** bars show your input. The hollow diamond on the map marks your car and dots mark your rivals. You steer every turn. Brake before the chevrons for a clean line.
 
-**Try a drift.** Carry speed into a bend and keep some gas on as you turn. When the tail swings out, ease off and steer toward the slide. Look for tyre smoke on asphalt, grit on the shoulder and sparks when you clip a rival or the rail. You can brush the edge without losing much speed. The gravel slows you progressively as you go wider. A fast sideways slide into gravel can catch the wheels and tip the car over.
+**Try a drift.** Carry speed into a bend and keep some gas on as you turn. When the tail swings out, ease off and steer toward the slide. Look for tyre smoke on asphalt, grit on the shoulder and sparks when you clip a rival or the rail. You can brush the edge without losing much speed. The tyres make a rougher sound on gravel. Listen for brake squeal, metal scrapes against the rail and heavier hits on hard contact. A fast sideways slide into gravel can catch the wheels and tip the car over.
 
 If you get stuck, wait for **TAP TO TOW** and tap once. You'll restart upright at the same point along the course. The clock keeps running.
 
@@ -54,21 +59,23 @@ If you get stuck, wait for **TAP TO TOW** and tap once. You'll restart upright a
 
 | Racing | Enter a record | Aim at a tile |
 |:---:|:---:|:---:|
-| ![Driving with a live minimap and gas and brake bars](firmware/Racing-preview.png) | ![Arrow pointing at letters on a tilt wheel](firmware/Scores-preview.png) | ![Crosshairs selecting apps, records, Wi-Fi and diagnostics](firmware/Games.png) |
+| ![Driving with a live minimap and gas and brake bars](firmware/Racing-preview.png) | ![Crosshairs typing initials on a QWERTY keyboard](firmware/Scores-preview.png) | ![Crosshairs selecting apps, records, Wi-Fi and diagnostics](firmware/Games.png) |
 
-**Tilt toward a letter and tap.** The arrow holds its position when you lay the screen flat. Pause briefly between letters. Double-tap to undo, or double-tap with no letters to return to Apps. The third confirmed letter saves the record. Tap to return to the game.
+**Aim at a letter and tap.** The initials keyboard enlarges the highlighted letter and locks it on press. Pause briefly between letters. Double-tap to undo, or double-tap with no letters to return to Apps. The third confirmed letter saves the record. Tap to return to the game.
 
 **Best** keeps the top five positive scores for each shooter, the five quickest three-lap times on each Racing course and the fastest successful attempt on each Labyrinth board. Tilt to choose a game. In Racing, tap to cycle through courses. Older times appear under Classic if present. For Labyrinth, choose a group of four boards. Names and records are stored locally in flash and survive sleep and reset. Erasing all flash removes them. A failed write keeps the entry on screen for another attempt.
 
 ### Battery, storage and sound
 
-The **top right** of each menu estimates battery charge in 5% steps. **Settings → Power** shows millivolts. A brief low-battery icon warns you during play. If the game pauses with a charge prompt, **slide OFF and charge**. The display and meter lose power in OFF, so use the red charging LED. [How the meter and warnings work](docs/battery.md#reading-the-meter)
+The **top right** of each menu estimates battery charge in 5% steps. **Settings → Power** shows millivolts. A plug inside the battery means a USB data host is active. Wall chargers can go undetected. Use the red LED to check charging. A brief low-battery icon warns you during play. If the game pauses with a charge prompt, **slide OFF and charge**. The display and meter lose power in OFF, so use the red charging LED. [How the meter and warnings work](docs/battery.md#reading-the-meter)
 
 The **top left** of Apps shows the percentage of the firmware slot in use. **Settings → Space** gives the used, total and free space in KiB. The separate NVS count tracks entries shared by scores, settings and system data. **Settings → System** shows working memory.
 
-Tap the **volume and music strip** on the main menu or open **Settings → Sound**. Choose **OFF**, **LOW**, **MED** or **HIGH** and tap **Test** to hear the current level. Volume starts muted. Music starts enabled and plays once you raise the volume. Tap **Music** for effects only. Both settings survive a restart.
+Open **Settings → OLED** for five brightness levels. Aim at a bar and tap to save it. **Test Pattern** opens the display check.
 
-All seven apps have effects. Try flipping a settled pile in Sand, listening to the marble speed up in Labyrinth or squashing Jelly into a wall. Hunter and Orbit play original chiptunes during a round. Shots and hits take priority over the melody. [Trace the optional piezo in 3D](https://wareabouts.github.io/ESPKeychain/Wiring.html#sound).
+Tap the **volume and music strip** on the main menu or open **Settings → Sound**. Tap the crossed speaker to mute, or choose a rising bar for **Low**, **Med** or **High**. Tap **Test** to hear the current level. Volume starts muted. Music starts enabled and plays once you raise the volume. Tap **Music** for effects only. Both settings survive a restart.
+
+All seven apps have effects. Try flipping a settled pile in Flow, listening to the marble speed up in Labyrinth or squashing Jelly into a wall. Hunter and Orbit play original chiptunes during a round. Shots and hits take priority over the melody. [Trace the optional piezo in 3D](https://wareabouts.github.io/ESPKeychain/Wiring.html#sound).
 
 ### Connections
 

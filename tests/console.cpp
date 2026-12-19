@@ -215,5 +215,24 @@ int main() {
   assert(!c.status().batteryMv && adcReads == before);
   if (!samples) assert(!adcReads);
   checkStation();
+  board.level[D1]=slideOn;
+  assert(c.status().brightness==3 && !c.status().usbHost);
+  usbHostActive=true;
+  assert(c.status().usbHost);
+  c.setBrightness(2);
+  assert(displayPrefs.contrast()==60 && !c.status().brightnessUnsaved);
+  DisplayPrefs restored;
+  assert(restored.get()==2);
+  const int writes=fakeNvs::writes;
+  c.setBrightness(2);
+  assert(writes==fakeNvs::writes);
+  fakeNvs::failWrite=true;
+  c.setBrightness(0);
+  assert(c.status().brightnessUnsaved && displayPrefs.contrast()>0);
+  fakeNvs::failWrite=false;
+  c.setBrightness(0);
+  assert(!c.status().brightnessUnsaved && displayPrefs.contrast()==10);
+  c.setBrightness(5);
+  assert(c.status().brightness==0);
   puts("Console passed: ADC, rollover, timeout, guests, slide, station, DHCP, retry, power");
 }

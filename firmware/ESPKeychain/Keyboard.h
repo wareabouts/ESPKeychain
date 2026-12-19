@@ -116,8 +116,39 @@ class Keyboard {
     }
   }
 
+  // The network editor and score overlay share key spacing, highlights and font.
+  static void drawRow(Screen& s,const char* keys,bool caps,int y,int height,char selected,bool pressed) {
+    const int count=strlen(keys);
+    for (int i=0;i<count;++i) {
+      const int x0=(128*i+count-1)/count, x1=(128*(i+1)+count-1)/count;
+      char k=keys[i];
+      if (caps && k>='a' && k<='z') k='A'+(k-'a');
+      if (i) pixel::dot(s,x0-1,y-1);
+      if (selected==k) cap(s,x0,y,x1-x0-1,height-1,!pressed);
+      typefont::glyph(s,(x0+x1)/2-3,y+(height-8)/2,k,1,selected!=k || pressed);
+    }
+  }
+  static constexpr int initialsTop=48, initialsHeight=21;
+  static constexpr const char* initialsRows[]={"QWERTYUIOP","ASDFGHJKL","ZXCVBNM"};
+
  public:
   enum class Result { Edit, Submit };
+
+  static char initial(const menu::Aim& aim) {
+    const int y=aim.y-initialsTop;
+    if (y<0 || y>=initialsHeight*3) return 0;
+    const auto* keys=initialsRows[y/initialsHeight];
+    return keys[aim.x*strlen(keys)/128];
+  }
+
+  static void drawInitials(Screen& s,const menu::Aim& aim,bool pressed) {
+    const char selected=initial(aim);
+    cap(s,99,15,28,28,pressed);
+    if (selected) typefont::glyph(s,108,22,selected,2,!pressed);
+    for (int i=0;i<3;++i)
+      drawRow(s,initialsRows[i],false,initialsTop+i*initialsHeight,initialsHeight,selected,pressed);
+    menu::crosshair(s,aim.x,aim.y,pressed);
+  }
 
   void reset(bool password) {
     secret=password;
@@ -154,16 +185,8 @@ class Keyboard {
     s.clear();
     const char selected=keyAt(x,y);
     field(s,selected,pressed && selected,buffer,error);
-    for (int r=0;r<4;++r) {
-      const int count=strlen(row(r)), y0=top+r*rowHeight;
-      for (int i=0;i<count;++i) {
-        const int x0=(128*i+count-1)/count, x1=(128*(i+1)+count-1)/count;
-        const char k=keyAt(x0,y0);
-        if (i) pixel::dot(s,x0-1,y0-1);
-        if (selected==k) cap(s,x0,y0,x1-x0-1,rowHeight-1,!pressed);
-        typefont::glyph(s,(x0+x1)/2-3,y0+4,k,1,selected!=k || pressed);
-      }
-    }
+    for (int r=0;r<4;++r)
+      drawRow(s,row(r),upper,top+r*rowHeight,rowHeight,selected,pressed);
     for (int i=0;i<5;++i) {
       const int x0=edges[i], x1=edges[i+1];
       const bool lit=selected==actions[i] && !pressed;

@@ -53,6 +53,39 @@ template<class Game> struct Device {
   void capture() const { fwrite(s.pixels,1,sizeof s.pixels,stdout); }
 };
 
+static keychain::Cue last;
+static void galleryEffects() {
+  using keychain::Cue;
+  Device<Hunter> d;
+  d.f.audio = [](Cue cue) { last=cue; };
+  constexpr float gx=-1.f/125, gy=-29.f/125;
+  d.step(1550,gx,gy);
+  d.step(200,gx,gy);
+  d.step(0,gx,gy,true);
+  assert(last==Cue::Blast && !d.lit(63,43)); // First ring has broken open.
+  d.step(120,1,1);
+  assert(last==Cue::Blast);
+  d.step(40,1,1);
+  assert(last==Cue::Hit && d.lit(63,52));   // A shard has left the old ring.
+  d.resume();
+  d.step(320,1,1);
+  assert(!d.lit(63,52));
+  d.step(20,1,1,true);
+  assert(last==Cue::Blast);                 // Misses also get the full blast.
+  d.step(160,1,1);
+  assert(last==Cue::Blast);
+
+  // Watch just the sky, water or stars, clear of the target and HUD.
+  Device<Hunter> scenery;
+  for (int scene=0;scene<3;++scene) {
+    const int row=scene==1 ? 112 : 16;
+    const Screen first=scenery.s;
+    scenery.step(400);
+    assert(memcmp(first.pixels+row*16,scenery.s.pixels+row*16,256));
+    if (scene<2) scenery.step(19600);
+  }
+}
+
 // Keep one reticle out of the way to observe the center of each target at
 // half life. Guide a second player to the observed position before firing.
 static void bullseyes() {
@@ -165,6 +198,7 @@ int main(int argc,char** argv) {
   if (argc==2 && !strcmp(argv[1],"--hunter")) hunterPreview();
   else if (argc==2 && !strcmp(argv[1],"--orbit")) orbit(true);
   else {
+    galleryEffects();
     bullseyes();
     timing();
     orbit(false);

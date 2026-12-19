@@ -49,7 +49,7 @@ Use a **passive, two-electrode piezo diaphragm** rated for a 3.3 V pulse drive. 
 
 1. Unplug USB and isolate the cell. With USB-C pointing right in the rear view, find **D7** at the lower left of the XIAO, next to D8. Wire **D7 → R4 (1 kΩ) → metallized centre**. Connect the **outer brass rim → XIAO GND**. Keep D7 free of UART RX wiring. No connection to BAT+, 3V3 or either switch pole is needed.
 2. R4 is a separate ¼ W resistor beside the button. Leave R3 in the switch circuit. The drive follows [Murata's direct-drive guidance, case 2](https://www.murata.com/en-sg/support/faqs/sound/diaphragm/char/sch0001). The resistor limits current during transitions. The disc can also generate voltage when flexed. Avoid bending or striking it and check the part maker's protection requirements for an impact-prone mounting.
-3. Prefer prewired leads. Insulate the joints and leave slack to open the lid. Test on USB alone. Hold and release D8, then aim at the volume strip on the main menu and tap. Choose **Low**, then **Test** to replay the sample. **Off** mutes both effects and music. If silent, unplug, verify the electrode connections and R4, and test with the centre free to vibrate. The XIAO can flag a timer error but cannot detect a disconnected disc.
+3. Prefer prewired leads. Insulate the joints and leave slack to open the lid. Test on USB alone. Hold and release D8, then aim at the volume strip on the main menu and tap. Choose the shortest bar for **Low**, then **Test** to replay the sample. **Off** mutes both effects and music. If silent, unplug, verify the electrode connections and R4, and test with the centre free to vibrate. The XIAO can flag a timer error but cannot detect a disconnected disc.
 4. Mount the rim on the inside of the back cover using [the case dimensions](../case/README.md#piezo-on-the-back-cover). The ceramic and solder joints face the lid. Insulate the brass face toward the pouch. Leave room for expansion and check the lid with a dummy pack before installing a cell. [Jauch's pouch enclosure guidance](https://www.jauch.com/downloadfile/5c8fa8421814625c73ecb3a6beacac920/white_paper_guide_to_the_design_of_lipo_batteries_02-2019_en.pdf#page=7)
 
 ## Power switch
@@ -114,11 +114,13 @@ For an optional LED-only USB test, replace `Launcher game(apps, &services, &reco
 - **OFF** should stop the blink and remove the USB port after sleep entry. Check cold startup in OFF too. Test the switch with the actual contacts connected for this step.
 - **ON again** should bring back the blink and USB port. Reopen the monitor to check for “Awake via D1”. Upload again without touching either onboard button. Then deliberately test the BOOT + RESET fallback with the cover dry-fitted. Do not seal the case until both paths work.
 
-### Play Sand and check direction
+### Play Flow and check direction
 
-With both modules connected, restore `Launcher game(apps, &services, &records);`, slide ON and upload again. Hold the screen facing you with the shared posts at the top. Lower the right edge, then the bottom edge, and make sure the grains follow. Try the other two edges, press D8 to scatter, then check OFF and ON while the grains are moving. A full sleep starts a fresh game. Try a second upload with the game running before closing the case.
+With both modules connected, restore `Launcher game(apps, &services, &records);`, slide ON and upload again. Hold the screen facing you with the shared posts at the top. Lower the right edge, then the bottom edge, and make sure the grains follow. Try the other two edges, press D8 to scatter, double-tap to try the liquid, then check OFF and ON while the grains are moving. A full sleep starts a fresh game. Try a second upload with the game running before closing the case.
 
 The mapping assumes a standard GY-521 mounted chip-side toward the glass as shown in the model. With a [±2 g MPU-6050](https://cdn.sparkfun.com/assets/a/4/6/8/e/MPU_6050.pdf#page=13), the default downhill vector is (−Y, −X) divided by 16,384. Board variants and panel scans can differ. To correct the entire display, use `displayQuarterTurns` (clockwise 0–3) or `mirrorX` in [Devices.h](../firmware/ESPKeychain/Devices.h). If only the motion is reversed, swap or negate the corresponding gravity assignments in [Keychain.cpp](../firmware/ESPKeychain/Keychain.cpp) once for all games. A wrapped panel image may require a different `displayOffset`. Upload and repeat the two edge checks.
+
+**Brightness.** Open Settings → OLED and tap a bar. The [SH1107 contrast register](https://files.seeedstudio.com/wiki/Grove-OLED-Display-1.12-%28SH1107%29_V3.0/res/SH1107V2.1.pdf#page=28) sets segment current. Five levels are available, with the fourth at the original 0x80. The setting persists. Tap Test Pattern to check the panel.
 
 ### Check both motion sensors
 
@@ -140,7 +142,7 @@ Choose **Settings → Power** to compare the battery reading with a meter. See t
 
 **No IP or lost link?** Verify that another device can get an address from the same router. Check that DHCP is enabled, move closer and try again. **Wi-Fi → Details** shows the IP after a successful connection. Wi-Fi credentials stay in RAM. After a disconnect, enter them again. For a missing hotspot, choose **Host** to show a fresh QR code after the ten-minute idle timeout.
 
-**Blank during play?** With the slide ON, press D8 to recall a [low-battery message](battery.md#when-the-battery-runs-low). If prompted, slide OFF and charge. If you turned off the panel in Sand, double-tap D8 to restore it.
+**Blank during play?** With the slide ON, press D8 to recall a [low-battery message](battery.md#when-the-battery-runs-low). If prompted, slide OFF and charge.
 
 **Blank after a verified upload?** If you used BOOT + RESET to enter programming mode, keep the slide ON, release BOOT and tap **R / RESET alone** once. The XIAO can stay in the USB bootloader even after verification. While it waits for another upload, the green sensor LED can be lit and the game button has no effect. The slide leaves the processor powered. For routine updates, slide ON and upload directly over USB. [Espressif’s explanation](https://docs.espressif.com/projects/esptool/en/latest/esp32c6/troubleshooting.html#leaving-download-mode-in-usb-serial-jtag-mode)
 

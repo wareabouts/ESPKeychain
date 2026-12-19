@@ -18,7 +18,8 @@ class Hunter final : public keychain::Game {
   uint32_t shots, debt;
   unsigned cleared;
   Point aim, pop;
-  int bonus, flash;
+  static constexpr int burstMs = 480;
+  int bonus, recoil, burst;
   bool repaint;
 
   static int clamp(int v, int a, int b) { return v < a ? a : v > b ? b : v; }
@@ -57,8 +58,7 @@ class Hunter final : public keychain::Game {
 
   void fire() {
     ++shots;
-    bonus = 0;
-    flash = 120;
+    recoil = 120;
     for (int i=0; i<stages[stage].targets; ++i) {
       Point p;
       if (!target(i,p)) continue;
@@ -73,7 +73,7 @@ class Hunter final : public keychain::Game {
         bonus += 10;
       }
       points += bonus;
-      flash = 380;
+      burst = burstMs;
       pop = p;
       return;
     }
@@ -107,10 +107,47 @@ class Hunter final : public keychain::Game {
     s.plot(p.x,p.y);
   }
 
-  static void landscape(Screen& s, int scene) {
+  // Break each ring into a dozen fragments. Give the pieces different
+  // speeds, a little lift up front and a common downward acceleration.
+  void fragments(Screen& s) const {
+    const int age = burstMs-burst;
+    if (age < 60) {
+      disk(s,pop.x,pop.y,10,false);
+      disk(s,pop.x,pop.y,8,true);
+      disk(s,pop.x,pop.y,4+age/15,false);
+    }
+    for (int k=0;k<12;++k) {
+      if (age > 300+((k*7)%12)*16) continue;
+      const int angle = k*256/12;
+      const int radius = 7+age*(23+(k*13)%29)/1000;
+      const int x = pop.x+arc(angle+64)*radius/16;
+      const int y = pop.y+arc(angle)*radius/16+age*(age-240)/7200;
+      if (y<17) continue;
+      pixel::fill(s,x-1,y-1,4,4,false);
+      s.plot(x,y);
+      if (age < 280) s.plot(x+(k&1),y+1);
+      if (age < 140) s.plot(x+1,y);
+    }
+  }
+
+  // Update the small background details at 12.5 Hz. Leave most pages
+  // static so the reticle and targets get the available OLED bandwidth.
+  static void landscape(Screen& s, int scene, int ms=0) {
+    const int frame = ms/80;
     if (scene == 0) {
       disk(s,100,39,11,true);
       for (int j=40; j<51; j+=3) pixel::fill(s,89,j,23,1,false);
+      // A formation of birds glides over the ridgeline.
+      for (int bird=0; bird<3; ++bird) {
+        const int x = (frame+45)%160-28-bird*11;
+        const int y = 25+arc(frame*3+bird*20)/5+bird*3;
+        const int wing = arc(frame*24+bird*64)/8;
+        s.plot(x,y);
+        for (int side=-1;side<=1;side+=2) {
+          s.plot(x+side,y+wing/2);
+          s.plot(x+2*side,y+wing);
+        }
+      }
       for (int i=0; i<128; ++i) {
         const int h = 124 - (i%48>24 ? 48-i%48 : i%48)*3/4;
         s.plot(i,h);
@@ -119,20 +156,34 @@ class Hunter final : public keychain::Game {
       }
     } else if (scene == 1) {
       for (int i=0; i<128; ++i) {
-        s.plot(i,116+arc(i*8)/6);
-        if (i%13 < 8) s.plot(i,123+arc(i*8+80)/6);
+        s.plot(i,116+arc(i*8-frame*7)/6);
+        if ((i+frame/2)%13 < 8) s.plot(i,123+arc(i*8+frame*5+80)/6);
       }
       pixel::fill(s,17,95,5,20);
       pixel::fill(s,15,99,9,2);
       pixel::fill(s,16,93,7,2);
       pixel::fill(s,18,95,3,4,false);
       for (int i=0; i<4; ++i) pixel::fill(s,16+i,92-i,7-2*i,1);
-      for (int i=0; i<10; ++i) {
-        s.plot(24+i,96-i/4);
-        s.plot(24+i,97+i/4);
+      const int beam=arc(frame*6);
+      for (int i=0; i<14; ++i) {
+        s.plot(24+i,96+i*(beam-7)/32);
+        s.plot(24+i,97+i*(beam+7)/32);
       }
     } else {
-      for (int i=0; i<38; ++i) s.plot((i*31)%127,18+(i*i*3)%95);
+      for (int i=0; i<38; ++i) {
+        const int x=(i*31)%127, y=18+(i*i*3)%95;
+        s.plot(x,y);
+        if ((frame+i*13)%47 < 3) {
+          pixel::fill(s,x-1,y,3,1);
+          pixel::fill(s,x,y-1,1,3);
+        }
+      }
+      const int meteor=(frame+3)%57;
+      if (meteor<36) {
+        const int x=127-meteor*4, y=18+meteor;
+        pixel::fill(s,x,y,2,2);
+        for (int i=2; i<12; i+=3) s.plot(x+i,y-i/4);
+      }
       disk(s,62,36,6,true);
       for (int i=-12; i<=12; ++i) {
         pixel::dot(s,62+i,36-i/3,false);
@@ -178,7 +229,8 @@ class Hunter final : public keychain::Game {
     using namespace pixel;
     s.clear();
     if (view != View::Range) return card(s);
-    landscape(s,stage);
+    landscape(s,stage,elapsed);
+    if (burst) fragments(s);
     const Stage& scene = stages[stage];
     fill(s,0,0,48,11);
     text(s,3,2,scene.title,1,false);
@@ -199,9 +251,10 @@ class Hunter final : public keychain::Game {
         fill(s,p.x-5,p.y+10,bar,1);
       }
     }
-    sight(s,aim,flash && (!bonus || flash > 260));
-    if (flash && bonus) {
-      const int x = clamp(pop.x-10,0,107), y = clamp(pop.y-10-(380-flash)/35,16,113);
+    sight(s,aim,recoil>0);
+    if (burst && burstMs-burst >= 80) {
+      const int rise = (burstMs-burst)/42;
+      const int x = clamp(pop.x-10,0,107), y = pop.y<44 ? pop.y+8+rise : pop.y-17-rise;
       snprintf(label,sizeof label,"+%d",bonus);
       fill(s,x,y,21,11);
       text(s,x+2,y+2,label,1,false);
@@ -216,7 +269,7 @@ class Hunter final : public keychain::Game {
 
   void begin() override {
     view = View::Title;
-    stage = elapsed = hits = centers = points = flash = bonus = 0;
+    stage = elapsed = hits = centers = points = recoil = burst = bonus = 0;
     shots = debt = cleared = 0;
     aim = {64,70};
     repaint = true;
@@ -236,20 +289,26 @@ class Hunter final : public keychain::Game {
     // Fire at the last *visible* positions on release, before moving either
     // the target or the reticle. Single-tap confirmation would add 320 ms.
     if (f.tapReleased) {
-      const int previous = hits;
       fire();
-      f.play(previous == hits ? keychain::Cue::Shoot : keychain::Cue::Hit);
+      f.play(keychain::Cue::Blast);
     }
     debt += f.deltaMs;
     if (debt < 16 && !f.tapReleased && !f.redraw) return;
     const int dt = int(debt < 60000u ? debt : 60000u);
     debt = 0;
     elapsed += dt;
-    flash = flash > dt ? flash-dt : 0;
+    if (!f.tapReleased) {
+      recoil = recoil > dt ? recoil-dt : 0;
+      const int previousBurst = burst;
+      burst = burst > dt ? burst-dt : 0;
+      // One piezo voice. Let the blast finish before the impact response.
+      if (!recoil && previousBurst > burstMs-135 && burst <= burstMs-135 && burst)
+        f.play(keychain::Cue::Hit);
+    }
     while (elapsed >= stageMs) {
       elapsed -= stageMs;
       cleared = 0;
-      flash = 0;
+      recoil = burst = 0;
       if (++stage == 3) {
         view = View::Result;
         f.play(keychain::Cue::Finish);

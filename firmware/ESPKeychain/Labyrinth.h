@@ -2,7 +2,7 @@
 #include "Pixel.h"
 #include <stdio.h>
 
-// Roll to the checkered flag. Tap for finer control, double-tap to retry.
+// Roll to the checkered cup. Tap for finer control, double-tap to retry.
 class Labyrinth final : public keychain::Game {
   using Screen = keychain::Screen;
   struct Point { uint8_t x, y; };
@@ -226,13 +226,15 @@ class Labyrinth final : public keychain::Game {
       }
   }
 
-  static void flag(Screen& s, int px, int py) {
-    pixel::fill(s, px-5, py-7, 12, 9, false);
-    pixel::fill(s, px-5, py-7, 1, 14);
-    pixel::fill(s, px-7, py+6, 6, 1);
-    for (int i = 0; i < 5; ++i)
-      for (int j = 0; j < 4; ++j)
-        if (!((i+j) & 1)) pixel::fill(s, px-4+2*i, py-7+2*j, 2, 2);
+  static void cup(Screen& s, int px, int py) {
+    // A solid inner lip and two rows of checks around the 7 px goal radius.
+    for (int j=-9; j<=9; ++j)
+      for (int i=-9; i<=9; ++i) {
+        const int r = i*i+j*j;
+        if (r > 90) continue;
+        const bool check = ((i+9)/2+(j+9)/2)%2 == 0;
+        pixel::dot(s, px+i, py+j, r >= 20 && (r < 31 || check));
+      }
   }
 
   void ball(Screen& s, int px, int py, int radius) const {
@@ -283,7 +285,7 @@ class Labyrinth final : public keychain::Game {
       if (!p.x) break;
       pit(s,p.x,p.y);
     }
-    flag(s, board.goal.x, board.goal.y);
+    cup(s, board.goal.x, board.goal.y);
     const char id[] = {char('0'+(level+1)/10), char('0'+(level+1)%10), '/',
                        char('0'+levels/10), char('0'+levels%10), 0};
     pixel::fill(s, 0, 0, 33, 11);
@@ -303,8 +305,8 @@ class Labyrinth final : public keychain::Game {
     pixel::fill(s, 6, 61, 116, 39, false);
     center(s, 43, intro ? "LABYRINTH" : clear ? "CLEAR!" : "ALL CLEAR", 2, false);
     if (intro) {
-      flag(s, 21, 72);
-      pixel::text(s, 36, 68, "TILT TO FLAG");
+      cup(s, 19, 71);
+      pixel::text(s, 36, 68, "TILT TO CUP");
       center(s, 80, "TAP FOR SLOW");
       center(s, 90, "DOUBLE TAP RETRY");
     } else {

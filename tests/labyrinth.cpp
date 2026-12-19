@@ -59,7 +59,7 @@ struct Simulation {
   }
 
   // Tilt toward a waypoint. Estimate speed from the last visible step.
-  void aim(Point target, bool flag=false, bool slow=false) {
+  void aim(Point target, bool goal=false, bool slow=false) {
     const unsigned dt = slow ? 24 : 32;
     Point previous = findBall(screen);
     auto tilt = [dt,slow](int distance, int change) {
@@ -67,7 +67,7 @@ struct Simulation {
       return std::clamp(g, -.54f, .54f);
     };
     for (unsigned ms=0; ms<4600; ms+=dt) {
-      if (flag && card(screen)) return;
+      if (goal && card(screen)) return;
       Point ball = findBall(screen);
       if (ball.x < 0) {
         std::fprintf(stderr, "Fell after %d,%d aiming at %d,%d (%u ms)\n",
@@ -75,7 +75,7 @@ struct Simulation {
         std::abort();
       }
       const int dx = target.x-ball.x, dy = target.y-ball.y;
-      if (!flag && std::abs(dx) <= 2 && std::abs(dy) <= 2) return;
+      if (!goal && std::abs(dx) <= 2 && std::abs(dy) <= 2) return;
       tick(tilt(dx,ball.x-previous.x), tilt(dy,ball.y-previous.y), dt);
       previous = ball;
     }
@@ -99,7 +99,7 @@ static constexpr Point routes[][26] = {
   {{13,87},{42,91},{42,64},{34,64},{34,23},{68,23},{68,50},
    {108,50},{108,80},{116,84},{116,107},{89,107},{86,72}},
   {{10,67},{35,67},{34,112},{58,119},{99,119},{109,94},{62,97},
-   {61,25},{78,29},{113,29},{113,70}},
+   {61,25},{78,29},{113,29},{112,70}},
   {{84,26},{84,55},{33,55},{33,81},{55,81},{55,101},{76,101},{76,118},{107,118},{113,108}},
   {{58,22},{68,29},{110,29},{110,43},{38,43},{34,50},{18,50},{18,73},{62,73},{70,65},
    {109,65},{109,95},{67,95},{47,95},{46,87},{22,87},{15,94},{15,112},{46,112},{55,120},
@@ -140,6 +140,16 @@ static void solve(bool slow, bool boards) {
       {99,103},{99,116},{119,116},{119,82},{112,69},{}
     };
     const Point* route = i == 2 && slow ? lower : routes[i];
+    // The goal has a dark center, a bright lip and two-pixel checks.
+    int last=0;
+    while (route[last+1].x) ++last;
+    const Point goal=route[last];
+    for (int d=-3;d<=3;++d) {
+      assert(!lit(sim.screen,goal.x+d,goal.y));
+      assert(!lit(sim.screen,goal.x,goal.y+d));
+    }
+    for (int d=5;d<=9;++d)
+      assert(lit(sim.screen,goal.x+d,goal.y)==(d==5 || d==7 || d==8));
     for (unsigned k=0; route[k].x; ++k) sim.aim(route[k], !route[k+1].x, slow);
     assert(card(sim.screen));
     const auto score = sim.game.takeScore();

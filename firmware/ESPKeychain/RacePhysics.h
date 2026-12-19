@@ -103,9 +103,25 @@ struct Heat {
   uint32_t elapsed;
   unsigned rank;
 
+  // Keep the loudest player contact per step. Closing speed drives the
+  // impact. Relative sliding speed along the contact drives a scrape,
+  // even when it is too gentle to spawn visible sparks.
+  struct ContactSound {
+    float crash, scrape;
+    bool rail;
+    void record(float closing,float sliding,bool barrier) {
+      const float strength=clamp((closing-.8f)/12,0,1);
+      const float rub=clamp(fabsf(sliding)/18,0,1);
+      if(strength>crash || (!crash && rub>scrape))rail=barrier;
+      crash=fmaxf(crash,strength);
+      scrape=fmaxf(scrape,rub);
+    }
+  } sound{};
+
   void reset(unsigned id) {
     if(track.id!=id || !track.length) track.build(id);
     elapsed=0;rank=1;effects.reset();
+    sound={};
     for(int i=0;i<4;++i) {
       auto& c=cars[i];
       c={};
@@ -128,6 +144,7 @@ struct Heat {
       hit=track.locate(next,hit.index);
       const float closing=c.velocity.dot(normal);
       if(closing>0) {
+        if(&c==cars)sound.record(closing,c.velocity.dot(edge),true);
         const float impulse=1.18f*closing;
         const float scrape=clamp(c.velocity.dot(edge),-.94f*impulse,.94f*impulse);
         const Vec change=normal*impulse+edge*scrape;
@@ -229,6 +246,10 @@ struct Heat {
     const Vec tangent=arm.right();
     const float torque=tangent.dot(normal);
     const float closing=(a.velocity-b.velocity).dot(normal)+(a.yawRate+b.yawRate)*torque;
+    if(&a==cars || &b==cars) {
+      const Vec slip=a.velocity-b.velocity+tangent*(a.yawRate+b.yawRate);
+      sound.record(closing,slip.dot(normal.right()),false);
+    }
     if(closing>0) {
       const float j=1.28f*closing/(2+2*torque*torque/Car::yawInertia);
       const Vec impulse=normal*j;
@@ -246,6 +267,7 @@ struct Heat {
   }
 
   void step(float wheel,float pedal) {
+    sound={};
     elapsed+=tick;
     effects.step(dt);
     for(int i=0;i<4;++i) {

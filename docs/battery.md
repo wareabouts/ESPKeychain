@@ -80,7 +80,7 @@ All games share two warnings. Each requires two consecutive voltage readings fiv
 
 | During play | Charge reminder | After recovery while ON |
 |---|---|---|
-| ![LOW icon over Sand](../firmware/Battery-Low.png) | ![Slide OFF and charge](../firmware/Battery-Pause.png) | ![Tap to resume](../firmware/Battery-Resume.png) |
+| ![LOW icon over Flow](../firmware/Battery-Low.png) | ![Slide OFF and charge](../firmware/Battery-Pause.png) | ![Tap to resume](../firmware/Battery-Resume.png) |
 
 | Battery voltage | What happens |
 |---|---|
@@ -88,6 +88,8 @@ All games share two warnings. Each requires two consecutive voltage readings fiv
 | At or below 3.50 V | Play pauses, sound stops and the firmware requests Wi-Fi shutdown and motion sensor sleep. **Slide OFF and charge.** The message goes dark after ten seconds. |
 
 While still ON, press D8 to check again. After at least 30 seconds of readings at or above 3.75 V, press D8 again when you see **TAP TO RESUME** to continue the same session. If the meter loses its reading, play stays paused. Sliding OFF puts the XIAO to sleep. The next wake starts a fresh game.
+
+**USB plug icon.** The [USB Serial/JTAG driver](https://github.com/espressif/esp-idf/blob/v5.5.5/components/esp_driver_usb_serial_jtag/include/driver/usb_serial_jtag.h) detects USB frames from a host such as a laptop. The icon can disappear when the host sleeps and can stay absent with a wall adapter or power bank. A full battery can still show a plug. The [charger schematic](https://files.seeedstudio.com/wiki/SeeedStudio-XIAO-ESP32C6/XIAO_ESP32_C6_v1.0_SCH_260114.pdf#page=4) routes charge status to the red LED. The current build has no GPIO connection to that signal.
 
 **Charging in OFF** works because the pack stays connected to BAT±. With a compatible pack attached and USB connected, the [red LED](https://wiki.seeedstudio.com/xiao_esp32c6_getting_started/#battery-usage) flashes during charging and goes out when charging finishes. A live percentage in OFF would require rewiring to power the OLED, read the divider and wake the XIAO.
 

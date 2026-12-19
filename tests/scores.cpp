@@ -26,12 +26,15 @@ struct Run {
   Frame f{};
   Run() { f.nowMs=UINT32_MAX-170; }
   void tilt(char c) {
-    const float angle=6.28318530718f*(c-'A')/26;
-    f.gravityX=.6f*std::sin(angle);
-    f.gravityY=-.6f*std::cos(angle);
+    const char* rows[]={"QWERTYUIOP","ASDFGHJKL","ZXCVBNM"};
+    for (int i=0;i<3;++i) if (auto* key=strchr(rows[i],c)) {
+      f.gravityX=(128*(key-rows[i]+.5f)/strlen(rows[i])-64)/125.f;
+      f.gravityY=(58+21*i-64)/125.f;
+    }
   }
   Result step(unsigned ms=34) {
     f.nowMs+=ms;
+    f.deltaMs=ms;
     auto result=scores.update(f,s);
     f.singleTap=f.tapReleased=f.doubleTap=f.pressed=false;
     return result;
@@ -58,20 +61,21 @@ struct Run {
   void initials(const char* chars) {
     for (;*chars;++chars) {
       tilt(*chars);
-      step();
+      for (int i=0;i<12;++i) step(16);
       assert(tap()==Result::Stay);
     }
   }
 };
 
-void checkWheel() {
-  // Verify all 26 radial sectors and latching across a change in tilt.
+void checkKeys() {
+  // Verify all 26 letter keys and latching across a change in tilt.
   for (char c='A'; c<='Z'; ++c) {
     fakeNvs::flash.clear();
     Run r;
     assert(r.offer(Table::Hunter,1270));
     assert(r.scores.state==State::Initials);
     r.tilt(c);
+    for (int i=0;i<12;++i) r.step(16);
     r.f.pressed=true;
     r.step();
     r.tilt('F');
@@ -205,10 +209,12 @@ void checkLauncher() {
   Frame f{};
   auto tick=[&](unsigned ms) {
     f.nowMs+=ms;
+    f.deltaMs=ms;
     launcher.update(f,s);
     f.singleTap=f.tapReleased=false;
   };
   tick(0);
+  f.gravityX=-.455f; f.gravityY=.12f; // A on the second row.
   tick(950);
   assert(!strcmp(launcher.name(),"Scores"));
   for (unsigned j=0;j<4;++j) {
@@ -223,11 +229,11 @@ void checkLauncher() {
 
 int main(int argc,char**) {
   if (argc==1) {
-    checkWheel();
+    checkKeys();
     checkFlash();
     checkCourses();
     checkLauncher();
-    puts("Scores passed: 26 sectors, undo, cancel, points, 16 mazes, three circuits, Classic, pause, persistence and retry");
+    puts("Scores passed: 26 keys, undo, cancel, points, 16 mazes, three circuits, Classic, pause, persistence and retry");
     return 0;
   }
   preview=true;
@@ -235,14 +241,10 @@ int main(int argc,char**) {
   r.tilt('A');
   r.offer(Table::Hunter,680);
   capture(5);
-  for (int i=1;i<=16;++i) {
-    r.tilt('A'+(i<=13 ? i : 26-i));
-    r.step();
-    capture();
-    if (i==8 || i==13 || i==16) {
-      r.tap();
-      capture(i==16 ? 12 : 5);
-      if (i==16) break;
-    }
+  for (char c : {'I','N','K'}) {
+    r.tilt(c);
+    for (int i=0;i<5;++i) { r.step();capture(); }
+    r.tap();
+    capture(c=='K'?12:4);
   }
 }

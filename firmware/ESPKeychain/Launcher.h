@@ -1,5 +1,6 @@
 #pragma once
 #include "Scores.h"
+#include "PlayAngle.h"
 #include "JoinScreen.h"
 
 // The sketch owns the app list and each game's state. Menu navigation and
@@ -34,6 +35,8 @@ class Launcher final : public keychain::Game {
   }
 
   const char* name() const override {
+    if (view==View::Center) return "Center";
+    if (view==View::Light) return "Brightness";
     if (view==View::Sound) return "Sound";
     if (view==View::Play) return apps[active].title;
     if (view==View::Entry || view==View::Browse) return "Scores";
@@ -49,6 +52,7 @@ class Launcher final : public keychain::Game {
   }
 
   void begin() override {
+    angle={};
     join.clear();
     active = selected = 0;
     view = View::Play;
@@ -68,6 +72,20 @@ class Launcher final : public keychain::Game {
       f.held = f.pressed = f.released = f.tapReleased = false;
       f.singleTap = f.doubleTap = f.longPress = false;
     }
+    if (view==View::Center) {
+      if (f.doubleTap || f.longPress) {
+        angle.apply(f);
+        return openGrid(Page::Apps,f,screen);
+      }
+      if (!center(f,screen)) return;
+      active=nextApp;
+      resume(f,screen);
+    }
+    if (view==View::Play && apps[active].game.centerOnPress()) {
+      if (f.pressed) centerPress=PlayAngle::Vector(f);
+      if (f.singleTap) angle.set(centerPress);
+    }
+    angle.apply(f,view==View::Play && !f.longPress && apps[active].icon==Icon::Car);
     if (view==View::Play) {
       if (f.longPress) return openGrid(Page::Home,f,screen);
     } else {
@@ -94,15 +112,20 @@ class Launcher final : public keychain::Game {
         if (page==Page::Boards) return openGrid(Page::Best,f,screen);
         if (page!=Page::Home) return openGrid(Page::Home,f,screen);
         resume(f,screen);
-      } else if (view==View::Tiles || view==View::Sound || view==View::Join) {
+      } else if (view==View::Tiles || view==View::Sound || view==View::Light || view==View::Join) {
         if (!f.singleTap) return point(f,screen);
         pending=false;
         if (view!=View::Tiles || page!=Page::Apps) return select(f,screen);
         const auto grid=layout();
         const unsigned choice=grid.index(grid.pick(aim));
         if (choice==count) return select(f,screen);
-        active=choice;
-        resume(f,screen);
+        if (choice>count) return;
+        nextApp=choice;
+        view=View::Center;
+        centerPress={};
+        centering.begin(frame.nowMs);
+        center(frame,screen);
+        return;
       } else return detail(f,screen);
     }
 
@@ -119,7 +142,7 @@ class Launcher final : public keychain::Game {
   }
 
  private:
-  enum class View { Play, Tiles, Join, QR, Credentials, Test, Sound, Browse, Entry };
+  enum class View { Play, Center, Tiles, Light, Join, QR, Credentials, Test, Sound, Browse, Entry };
   using Page = menu::Page;
   using Wifi = MenuServices::Wifi;
   using Status = MenuServices::Status;
@@ -138,6 +161,32 @@ class Launcher final : public keychain::Game {
   Status status() const { return services ? services->status() : Status{}; }
   menu::Aim aim;
   JoinScreen join;
+  PlayAngle angle;
+  PlayAngle::Vector centerPress;
+  Centering centering;
+  unsigned nextApp=0;
+
+  bool center(const Frame& f, Screen& screen) {
+    if (f.pressed) { centerPress=PlayAngle::Vector(f); pending=true; }
+    if (f.singleTap) {
+      pending=false;
+      if (angle.set(centerPress)) return true;
+    }
+    if (!pending && !f.held && centering.sample(f,angle)) return true;
+    const int step=centering.samples ? int((f.nowMs-centering.since)/16) : 0;
+    if (step==centering.progress && !f.redraw) return false;
+    centering.progress=step;
+    screen.clear();
+    pixel::fill(screen,0,0,128,15);
+    menu::center(screen,4,apps[nextApp].title,1,false);
+    menu::icon(screen,apps[nextApp].icon,64,30,true);
+    menu::center(screen,46,"HOLD STILL",2);
+    menu::center(screen,69,"AT YOUR PLAY ANGLE");
+    menu::frame(screen,13,87,102,10);
+    pixel::fill(screen,15,89,menu::bound(step*5,0,98),6);
+    menu::gestures(screen,"SET",nullptr);
+    return false;
+  }
   int lastX=64, lastY=64;
   unsigned sheet=0;
   menu::Grid layout() const {
@@ -213,9 +262,14 @@ class Launcher final : public keychain::Game {
   }
 
   void select(Frame& f, Screen& screen) {
+    if (view==View::Light) {
+      if (aim.y>=89) { view=View::Test; selected=3; }
+      else if (services) services->setBrightness(menu::barIndex(aim,5));
+      return paint(f,screen);
+    }
     if (view==View::Sound) {
       if (services) {
-        const unsigned option=menu::Grid{6,0}.pick(aim);
+        const unsigned option=menu::soundPick(aim);
         const auto info=status();
         if (option<4) services->setVolume(option);
         else if (option==4) services->setMusic(!info.music);
@@ -251,7 +305,7 @@ class Launcher final : public keychain::Game {
         view=View::Browse;
         return scores->draw(screen);
       case Page::Settings:
-        view=selected==menu::soundPage ? View::Sound : View::Test;
+        view=selected==menu::soundPage ? View::Sound : selected==3 ? View::Light : View::Test;
         break;
       case Page::Wifi: return selectWifi(f,screen);
     }
@@ -287,6 +341,7 @@ class Launcher final : public keychain::Game {
     if (view==View::Tiles)
       return menu::tiles(screen,page,layout(),aim,info,apps,scores!=nullptr,services!=nullptr,pending);
     if (view==View::Join) return join.draw(screen,aim,pending,info);
+    if (view==View::Light) return menu::lightPanel(screen,info,aim,pending);
     if (view==View::Sound) return menu::soundPanel(screen,info,services!=nullptr,aim,pending);
     menu::header(screen,info);
     if (view==View::Test) menu::diagnostics(screen,selected,f,info);

@@ -17,6 +17,9 @@ struct MenuServices {
     // Zero capacity means that measurement is unavailable.
     unsigned sketchBytes = 0, slotBytes = 0, nvsUsed = 0, nvsTotal = 0;
     unsigned volume = 0;  // 0 off, 1 low, 2 medium, 3 high
+    bool usbHost = false;
+    unsigned brightness = 3;
+    bool brightnessUnsaved = false;
     bool music = true;
     bool soundFault = false, volumeUnsaved = false;
   };
@@ -24,6 +27,7 @@ struct MenuServices {
   virtual void setWifi(bool on) = 0;
   virtual void joinWifi(const char*, const char*) {}
   virtual void setVolume(unsigned) {}
+  virtual void setBrightness(unsigned) {}
   virtual void setMusic(bool) {}
   virtual void drawQR(keychain::Screen& screen) const = 0;
   virtual ~MenuServices() = default;

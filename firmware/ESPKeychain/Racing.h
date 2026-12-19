@@ -9,7 +9,7 @@ class Racing final : public keychain::Game {
   View view;
   race::Heat heat;
   race::Renderer renderer;
-  uint32_t countdown,debt,lastSkid;
+  uint32_t countdown,debt;
   float pedal,neutralY,neutralZ;
   uint8_t course,scroll;
   int8_t lean;
@@ -30,6 +30,8 @@ class Racing final : public keychain::Game {
     return copysignf(sqrtf(r2),f.gravityY);
   }
   void setNeutral(const keychain::Frame& f) {
+    locked=true;
+    if(f.relativeTilt)return; // The launcher captured the complete pose.
     wheelPose=fabsf(f.gravityY)>.45f;
     const float y=downhill(f),z=f.accelZ;
     const float length=sqrtf(y*y+z*z);
@@ -38,7 +40,6 @@ class Racing final : public keychain::Game {
     const float scale=length>.1f?(z<-.05f?-1.f:1.f)/length:0;
     neutralY=y*scale;
     neutralZ=scale?z*scale:1;
-    locked=true;
   }
 
   void grid() {
@@ -51,7 +52,6 @@ class Racing final : public keychain::Game {
     }
     pedal=0;
     debt=0;
-    lastSkid=0;
     countdown=3000;
     view=View::Countdown;
     repaint=true;
@@ -98,10 +98,10 @@ class Racing final : public keychain::Game {
       scroll=length;
     }
   }
-  void advance(const keychain::Frame& f) {
+  void advance(const keychain::Frame& f,keychain::Motor& motor) {
     uint32_t ms=f.deltaMs;
     // Sine of the pitch difference, with the same dead zone as steering.
-    const float throttle=input(neutralY*f.accelZ-neutralZ*downhill(f));
+    const float throttle=input(f.relativeTilt ? -f.gravityY : neutralY*f.accelZ-neutralZ*downhill(f));
     if(view==View::Countdown) {
       const auto previous=countdown;
       countdown=ms<countdown?countdown-ms:0;
@@ -122,12 +122,17 @@ class Racing final : public keychain::Game {
     if(ms>160) { heat.elapsed+=ms-160;ms=160; }
     debt+=ms;
     const float wheel=input(f.gravityX);
-    const auto& player=heat.cars[0];
-    const bool bump=player.impacts>0, sliding=player.skid>.6f;
     while(debt>=race::Heat::tick) {
       debt-=race::Heat::tick;
       pedal=throttle;
       heat.step(wheel,pedal);
+      // Several 16 ms physics steps may share an OLED frame. Don't
+      // lose a short impact, or repeat one during a zero-step frame.
+      const auto& hit=heat.sound;
+      if(hit.crash>motor.crash || (!motor.crash && hit.scrape>motor.scrape))
+        motor.rail=hit.rail;
+      motor.crash=fmaxf(hit.crash,motor.crash);
+      motor.scrape=fmaxf(hit.scrape,motor.scrape);
       repaint=true;
       if(heat.cars[0].finished) {
         view=View::Result;
@@ -136,12 +141,22 @@ class Racing final : public keychain::Game {
         return;
       }
     }
-    // One chirp on a fresh slide, never a steady whine on long bends.
-    if(!bump && player.impacts)f.play(keychain::Cue::Bump);
-    else if(!sliding && player.skid>.6f && heat.elapsed-lastSkid>650) {
-      lastSkid=heat.elapsed;
-      f.play(keychain::Cue::Skid);
+  }
+
+  void engine(const keychain::Frame& f,keychain::Motor m) const {
+    if(!f.motor)return;
+    if(view!=View::Play && view!=View::Countdown)return f.motor({});
+    const auto& c=heat.cars[0];
+    m.active=true;
+    m.speed=c.velocity.length();
+    m.pedal=pedal;
+    m.skid=c.skid;
+    if(c.roadNoise>=0)m.gravel=c.roadNoise;
+    else {
+      if(c.tipped() && c.height<1.08f)m.scrape=fmaxf(m.scrape,race::clamp(m.speed/12,0,1));
+      m.speed=0; // No rolling noise when both wheels are clear.
     }
+    f.motor(m);
   }
 
   void courses(Screen& s) const {
@@ -266,7 +281,7 @@ class Racing final : public keychain::Game {
       const auto ms=heat.elapsed;
       snprintf(label,sizeof label,"%02u:%02u.%02u",unsigned(ms/60000),unsigned(ms/1000%60),unsigned(ms/10%100));
       center(s,69,label,2);
-    center(s,85,"SET YOUR ANGLE");
+      center(s,85,"SET YOUR ANGLE");
       center(s,97,"DOUBLE FOR COURSES");
       fill(s,16,109,96,15);
       center(s,113,"TAP TO RETRY",1,false);
@@ -278,6 +293,7 @@ class Racing final : public keychain::Game {
 
  public:
   const char* name() const override { return "Racing"; }
+  bool centerOnPress() const override { return view==View::Courses || view==View::Result; }
   void begin() override {
     view=View::Courses;
     course=0;
@@ -285,6 +301,7 @@ class Racing final : public keychain::Game {
     repaint=true;
   }
   void update(const keychain::Frame& f,Screen& s) override {
+    keychain::Motor motor{};
     if(f.doubleTap) {
       view=View::Courses;
       resetPicker(f.gravityX);
@@ -306,7 +323,8 @@ class Racing final : public keychain::Game {
       if(view==View::Play && heat.cars[0].towable())heat.tow(heat.cars[0]);
       else view=view==View::Play?View::Pause:View::Play;
       repaint=true;
-    } else if(view==View::Play || view==View::Countdown)advance(f);
+    } else if(view==View::Play || view==View::Countdown)advance(f,motor);
+    engine(f,motor);
     if(repaint || f.redraw)draw(s);
     repaint=false;
   }

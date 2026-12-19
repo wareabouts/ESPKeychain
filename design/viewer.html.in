@@ -237,7 +237,7 @@ footer{padding:15px 0 0;border-top:1px solid var(--line);font-size:13px;justify-
    <rect x="377" y="35" width="93" height="42" rx="8" fill="#153c3d"/>
    <text x="423" y="61" text-anchor="middle" fill="#fff">GND</text>
   </svg>
-  <p>Unplug USB and isolate the cell. Use a two-electrode passive diaphragm. Fit a separate ¼ W R4 beside the button, sleeve both joints and use flexible leads with enough slack to open the lid. Keep UART0 RX off D7. Test on USB in <b>Settings → Sound</b>. Tap to change from OFF to LOW, MED or HIGH. Hold to preview. Double-tap to go back.</p>
+  <p>Unplug USB and isolate the cell. Use a two-electrode passive diaphragm. Fit a separate ¼ W R4 beside the button, sleeve both joints and use flexible leads with enough slack to open the lid. Keep UART0 RX off D7. Test on USB in <b>Settings → Sound</b>. Tap a rising bar to set volume or the crossed speaker to mute. Tap Test to preview. Double-tap to go back.</p>
  </div>
  <div>
   <div class="eyebrow">Back cover · Ø27 × 0.4 mm</div>
@@ -307,19 +307,19 @@ footer{padding:15px 0 0;border-top:1px solid var(--line);font-size:13px;justify-
 </section>
 <section class="upload" aria-label="USB programming">
  <div class="firmware"><a href="firmware/Games.png"><img src="data:image/png;base64,/*GAMES*/" width="104" height="104" alt="Tilt menu with Apps, Best, Wi-Fi and Settings"></a>
-  <div><div class="eyebrow">Apps / Hold D8</div><h3>Hold for 0.7 seconds, then release</h3><p>Tilt toward Apps, Best, Wi-Fi or Settings. Tap to select. Double-tap to go up a level. Open Settings for sensor and power diagnostics.</p><p><a href="firmware/Benchmarks.html">Explore the hardware benchmarks →</a></p></div>
+  <div><div class="eyebrow">Apps / Hold D8</div><h3>Hold for 0.7 seconds, then release</h3><p>Tilt toward Apps, Best, Wi-Fi or Settings. Tap to select. Double-tap to go up a level. When you open a game, hold it at your preferred angle to set neutral. Use Settings → OLED to adjust brightness.</p><p><a href="firmware/Benchmarks.html">Explore the hardware benchmarks →</a></p></div>
  </div>
  <div class="firmware"><a href="firmware/Labyrinth-preview.png"><img src="data:image/png;base64,/*MAZE*/" width="104" height="104" alt="Labyrinth preview with scripted tilt"></a>
-  <div><div class="eyebrow">Game 2 / Labyrinth</div><h3>Roll to the flag</h3><p>Steer around the holes on 16 boards. Tap during play for slow, precise control. Double-tap to retry the board.</p><p><a href="firmware/Labyrinth-boards.png">Preview the boards →</a></p></div>
+  <div><div class="eyebrow">Game 2 / Labyrinth</div><h3>Roll to the checkered cup</h3><p>Steer around the holes on 16 boards. Tap during play for slow, precise control. Double-tap to retry the board.</p><p><a href="firmware/Labyrinth-boards.png">Preview the boards →</a></p></div>
  </div>
- <div class="firmware"><a href="firmware/Sand-preview.png" title="Open the simulated tilt preview"><img src="data:image/png;base64,/*PREVIEW*/" width="104" height="104" alt="Sand game preview with simulated tilt"></a>
-  <div><div class="eyebrow">Default game / Sand</div><h3>Tilt to pour the sand</h3><p>Tap D8 once to scatter. Double-tap to turn the screen off or on. Sand keeps running in the dark.</p><p><a href="firmware/ESPKeychain.zip" download>Download the Arduino sketch ↓</a></p></div>
+ <div class="firmware"><a href="firmware/Sand-preview.png" title="Open the simulated tilt preview"><img src="data:image/png;base64,/*PREVIEW*/" width="104" height="104" alt="Flow preview with simulated tilt"></a>
+  <div><div class="eyebrow">Default game / Flow</div><h3>Pour sand or water</h3><p>Double-tap D8 to switch between sand and water. Tap once to scatter grains or splash the water.</p><p><a href="firmware/ESPKeychain.zip" download>Download the Arduino sketch ↓</a></p></div>
  </div>
  <div><div class="eyebrow">USB-C / Normal update</div><h3>Slide ON and upload</h3><p>Unzip and open <b>ESPKeychain.ino</b> in its folder. Connect a data cable, select <b>XIAO_ESP32C6</b> and the port, then upload. Leave ON until verification finishes. EN stays unwired.</p></div>
  <div><div class="eyebrow">First test / USB only</div><h3>Check the switch before adding the battery</h3><p>For a test without the OLED or sensor, replace the launcher declaration with <code>SleepCheck game;</code> and upload. The LED should blink in ON and stop in OFF. Restore the launcher when the modules are ready.</p><p><a href="Wiring.html#battery">Switched battery sensing on D0 →</a></p></div>
  <div><div class="eyebrow">Recovery / No USB port</div><h3>Keep both onboard buttons reachable</h3><p>With USB connected and the slide ON, hold <b>BOOT (B)</b>, tap <b>RESET (R)</b>, then release B. Select the new port and upload. Tap R with B released to run. Check both buttons with the cable seated.</p></div>
  <details><summary>Blank screen or flashing user LED?</summary>
-  <p><b>Blank during play?</b> Leave the slide ON and double-tap D8 to restore the screen. If the panel was off, your current game returns. Switching the slide OFF and ON starts a new game.</p>
+  <p><b>Blank during play?</b> Tap D8 to check for a low battery reminder. Slide OFF and charge if prompted. Switching the slide OFF and ON starts a new game.</p>
   <p><b>Blank after a verified upload?</b> If you used BOOT + RESET, leave the slide ON, release BOOT and tap <b>R / RESET alone</b> once. The green sensor light can be on while the XIAO is still waiting for an upload. The game button and slide cannot exit that mode.</p>
   <p>Count the flashes in two seconds. <b>1</b> means the I²C bus failed to start. <b>2</b> points to the OLED, <b>3</b> to the motion sensor and <b>4</b> to an unexpected sensor ID. Unplug USB and isolate the battery before checking VCC, GND, D4 and D5. With power restored, press <b>D8</b> to retry.</p>
   <p><b>5 flashes</b> means sleep setup failed. USB stays available. Slide ON, check the board selection and upload SleepCheck.</p>
@@ -494,7 +494,7 @@ footer{padding:15px 0 0;border-top:1px solid var(--line);font-size:13px;justify-
   </div>
   <div><div class="eyebrow">What changes from V1</div><h2>SPI needs a different breakout</h2>
    <p>The <a href="https://goldenmorninglcd.com/oled-display-module/1.5-inch-128x128-sh1107-gme128128-01-iic/">four-pin GME128128-01-IIC</a> exposes only I²C. Its measured full write averaged <a href="firmware/Benchmarks.html">51.31 ms</a>. A separate <a href="https://goldenmorninglcd.com/oled-display-module/1.5-inch-128x128-sh1107-gme128128-01/">SPI-capable SH1107</a> at <a href="https://goldenmorninglcd.com/wp-content/uploads/2025/06/SH1107.pdf#page=52">4 MHz with 3.3 V logic</a> would take about 4.19 ms on the wire for 2,048 monochrome bytes plus 48 command bytes.</p>
-   <p>The round TFT carries 16 bits per pixel. For Sand, expand only changed regions to color. For Labyrinth, refresh the ball’s old and new positions. The panel can scan more slowly than memory updates.</p>
+   <p>The round TFT carries 16 bits per pixel. For Flow, expand only changed regions to color. For Labyrinth, refresh the ball’s old and new positions. The panel can scan more slowly than memory updates.</p>
    <p><b>Backlight check.</b> This seven-wire plan has no brightness pin. A black frame or display-off command may leave the LED backlight drawing power. Confirm full darkness and near-zero switched voltage in OFF.</p>
   </div>
  </section>

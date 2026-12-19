@@ -5,6 +5,8 @@
 #include "MenuServices.h"
 #include "PowerConfig.h"
 #include "Sound.h"
+#include "UsbHost.h"
+#include "DisplayPrefs.h"
 #include <esp_ota_ops.h>
 
 // The menu asks for a snapshot. Only an explicit user action starts a radio.
@@ -108,6 +110,9 @@ class Console final : public MenuServices {
  public:
   Battery& battery() { return meter; }
   void setVolume(unsigned level) override { keychain::speaker.setVolume(level); }
+  void setBrightness(unsigned level) override {
+    if (keychain::powered()) displayPrefs.set(level);
+  }
   void setMusic(bool enabled) override { keychain::speaker.setMusic(enabled); }
 
   void setWifi(bool on) override {
@@ -167,6 +172,9 @@ class Console final : public MenuServices {
   Status status() const override {
     Status s;
     storage(s);
+    s.usbHost = usbHostPresent();
+    s.brightness = displayPrefs.get();
+    s.brightnessUnsaved = displayPrefs.saveFailed();
     s.volume = keychain::speaker.volume();
     s.music = keychain::speaker.musicEnabled();
     s.soundFault = keychain::speaker.failed();

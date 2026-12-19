@@ -10,7 +10,12 @@ enum class Song : uint8_t { Silent, Gallery, Starfield };
 // Games request short effects. The runtime owns the timer and sound pin.
 enum class Cue : uint8_t {
   Tick, Go, Bump, Skid, Finish, Fall, Shoot, Hit, Scatter, Bounce, PenUp, PenDown,
-  Pour, Squish, Clack, Roll
+  Pour, Squish, Clack, Roll, Blast, Slosh, Splash, Soft, Split, Merge
+};
+struct Motor {
+  bool active;
+  float speed, pedal, gravel, skid, scrape, crash;
+  bool rail;
 };
 struct Frame {
   uint32_t nowMs, deltaMs;
@@ -24,6 +29,8 @@ struct Frame {
   float gyroX, gyroY, gyroZ;     // Angular velocity in degrees/s when enabled.
   bool gyroReady;
   void (*audio)(Cue) = nullptr;  // Absent in the silent benchmark and previews.
+  void (*motor)(Motor) = nullptr;
+  bool relativeTilt = false;  // Launcher has rotated gravity into the player's rest pose.
   void play(Cue cue) const { if (audio) audio(cue); }
 };
 
@@ -52,6 +59,7 @@ struct Game {
   virtual void begin() {}
   virtual void update(const Frame& frame, Screen& screen) = 0;
   virtual bool needsModules() const { return true; }
+  virtual bool centerOnPress() const { return false; }
   virtual bool needsGyro() const { return false; }
   virtual Song soundtrack() const { return Song::Silent; }
   virtual bool allowBatteryBadge() const { return true; }

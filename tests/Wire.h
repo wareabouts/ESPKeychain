@@ -8,7 +8,7 @@ struct FakeWire {
   int transfers = 0, busBytes = 0, tiltReads = 0;
   bool panelOn = false, gyroOn = false, motionAsleep = false;
   int gyroReads=0;
-  int panelCommands = 0;
+  int panelCommands = 0, contrast = -1;
   size_t capacity = 128;
   uint8_t ram[2048] = {};
   uint8_t oled = 0x3c, mpu = 0x68, id = 0x68, target = 0;
@@ -67,6 +67,7 @@ struct FakeWire {
       busBytes += 1 + int(tx.size());  // Include the I2C slave address.
       if (tx[0] == 0x00) {
         assert(tx.size() >= 2);
+        if (tx[1]==0x81) { assert(tx.size()==3); contrast=tx[2]; }
         if (tx[1] == 0xAE || tx[1] == 0xAF) {
           panelOn = tx[1] == 0xAF;
           ++panelCommands;

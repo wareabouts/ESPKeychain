@@ -31,7 +31,7 @@ struct Car {
   Vec position,heading,velocity;
   Contact road;
   float travel,steer,yawRate,roll,rollRate,height=cg,verticalSpeed;
-  float longitudinal,cornering,skid;
+  float longitudinal,cornering,skid,roadNoise; // Loaded tyre gravel fraction, negative in the air.
   int impacts,stranded;
   bool finished,braking;
   float speed() const { return velocity.dot(heading); }
@@ -136,10 +136,12 @@ inline void integrate(Car& c,Vec tangent,float wheel,float pedal,float dt,Partic
   Forces force{0,0,-gravity-.010f*airSpeed*co*co,0,left.x*left.load+right.x*right.load};
   force.up+=load;
   c.skid=0;
+  c.roadNoise=-1;
   if(load>0) {
     // Resolve both axles about the centre of mass. The rear wheels carry
     // more drive torque, and braking shifts normal load toward the nose.
     const float gravel=(left.gravel*left.load+right.gravel*right.load)/load;
+    c.roadNoise=gravel;
     const float transfer=clamp(.006f*c.longitudinal,-.12f,.12f);
     const float engine=fmaxf(0,pedal)*clamp((39-speed)*1.3f,0,12);
     const float brake=fmaxf(0,-pedal)*23;

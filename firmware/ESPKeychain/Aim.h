@@ -11,12 +11,16 @@ struct Aim {
 
   bool follow(const keychain::Frame& f, bool snap=false) {
     const int oldX=x, oldY=y;
-    const float blend=snap ? 1.f : f.deltaMs/(24.f+f.deltaMs);
+
     auto axis=[&](float& value, float g, int previous) {
       const float target=64+125*g;
+      // Damp hand tremor near a key, with a shorter time constant on a sweep.
+      const float distance=target>value ? target-value : value-target;
+      const float tau=distance<3 ? 48 : distance<10 ? 29 : 16;
+      const float blend=snap ? 1.f : f.deltaMs/(tau+f.deltaMs);
       value+=blend*((target<0 ? 0 : target>127 ? 127 : target)-value);
       // Hysteresis on the last fraction of a pixel suppresses idle jitter.
-      if (!snap && value>previous-.8f && value<previous+.8f) return previous;
+      if (!snap && value>previous-.92f && value<previous+.92f) return previous;
       return int(value+.5f);
     };
     x=axis(horizontal,f.gravityX,x);

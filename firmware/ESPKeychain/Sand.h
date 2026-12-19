@@ -1,11 +1,12 @@
 #pragma once
 #include "Keychain.h"
+#include "Liquid.h"
 
 // Each grain occupies one 2x2 OLED cell. Positions and velocities are stored
 // in 1/256-cell units. A fixed 8 ms step keeps motion independent of I2C speed.
 class Sand final : public keychain::Game {
-  // Temporary whine test. A press must always resolve before scattering.
-  static constexpr bool displayTest = true;
+  Liquid water;
+  bool liquid = false;
   static constexpr int side = 64, unit = 256, limit = side * unit - 1;
   static constexpr int count = 1024, stepMs = 8;
   struct Grain { uint16_t x, y; int16_t vx, vy; };
@@ -232,11 +233,24 @@ class Sand final : public keychain::Game {
   }
 
  public:
-  void begin() override { scatter(); }
+  const char* name() const override { return "FLOW"; }
+  void begin() override { liquid = false; scatter(); }
 
   void update(const keychain::Frame& f, keychain::Screen& screen) override {
-    if (displayTest && f.doubleTap) screen.panelOn = !screen.panelOn;
-    if (f.singleTap || (!displayTest && f.doubleTap)) {
+    if (f.doubleTap) {
+      liquid = !liquid;
+      if (liquid) {
+        water.melt(grains);
+        f.play(keychain::Cue::Slosh);
+      } else {
+        water.freeze(grains,filled);
+        debt = carry = quietMs = 0;
+        repaint = true;
+        f.play(keychain::Cue::Scatter);
+      }
+    }
+    if (liquid) return water.update(f,screen);
+    if (f.singleTap) {
       scatter();
       f.play(keychain::Cue::Scatter);
     }
@@ -247,8 +261,7 @@ class Sand final : public keychain::Game {
       debt -= stepMs;
       const int moved = simulate(ax, ay);
       repaint |= moved != 0;
-      // One cascade when a settled pile starts moving in bulk. The
-      // display-off whine test must not produce any motion sounds.
+      // One cascade when a settled pile starts moving in bulk.
       if (moved >= count/4) {
         if (quietMs >= 160 && screen.panelOn) f.play(keychain::Cue::Pour);
         quietMs = 0;

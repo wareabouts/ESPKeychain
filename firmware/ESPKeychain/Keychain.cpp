@@ -3,6 +3,8 @@
 #include "Devices.h"
 #include "PowerConfig.h"
 #include "Sound.h"
+#include "DisplayPrefs.h"
+#include "UsbHost.h"
 #include <Arduino.h>
 #include <Wire.h>
 #include "driver/gpio.h"
@@ -32,6 +34,7 @@ Frame frame;
 bool started, busStarted, sampledOn, rawButton, firstFrame;
 bool tapPending, consumed;
 bool gyroOn;
+uint8_t appliedContrast;
 bool badgeVisible, warningSent;
 uint32_t warningAt, reminderAt;
 unsigned reminderMv;
@@ -210,6 +213,9 @@ void play() {
     Wire.setTimeOut(20);
     const Result result = devices::begin();
     if (result != Result::Ok) return deviceFault(result);
+    appliedContrast=displayPrefs.contrast();
+    const Result light=devices::setContrast(appliedContrast);
+    if (light!=Result::Ok) return deviceFault(light);
     gyroOn = frame.gyroReady = false;
     screen.dirty = true;  // Restore the current game image after a module reset.
   }
@@ -217,6 +223,7 @@ void play() {
   if (!started) {
     speaker.begin();
     frame.audio = [](Cue cue) { speaker.play(cue); };
+    frame.motor = [](Motor m) { speaker.drive(m); };
     game->begin();
     started = true;
   }
@@ -317,6 +324,12 @@ void renderFrame(const Battery* battery) {
   const bool badge = warn && now-warningAt < 2000;
   if (badgeVisible != badge) screen.dirty = true;
   badgeVisible = badge;
+  if (busStarted && appliedContrast!=displayPrefs.contrast()) {
+    const uint8_t next=displayPrefs.contrast();
+    const Result changed=devices::setContrast(next);
+    if (changed!=Result::Ok) return deviceFault(changed);
+    appliedContrast=next;
+  }
   if (busStarted && screen.panelOn != wasOn) {
     const Result toggled = devices::setPanel(screen.panelOn);
     if (toggled != Result::Ok) return deviceFault(toggled);
@@ -385,6 +398,7 @@ void tick(Battery* battery) {
         Serial.print(game->name());
       }
       Serial.println(frame.held ? " | D8 pressed" : " | D8 released");
+      if (usbHostPresent()) Serial.println("USB host detected");
       if (battery && battery->mv) {
         char reading[48];
         snprintf(reading,sizeof reading,"Battery %u mV | est %d%%",battery->mv,Battery::percent(battery->mv));
