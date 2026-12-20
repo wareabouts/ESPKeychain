@@ -2,7 +2,7 @@
 
 **The prompt** — design a one-minute game that fits on a keyring. Tilt is your joystick. One physical button gives you a tap and a double-tap. You have 16,384 pixels, each either on or off. What would you keep on screen if moving every pixel cost you three frames?
 
-[Play with Ink](https://wareabouts.github.io/ESPKeychain/) · [Source](../firmware/ESPKeychain/Ink.h) · [Input and drawing types](../firmware/ESPKeychain/Keychain.h) · [Launcher](../firmware/ESPKeychain/Launcher.h)
+[Play Thimble](https://alexfiel.com/Thimble/) · [Play with Ink](https://wareabouts.github.io/ESPKeychain/) · [Source](../firmware/ESPKeychain/Ink.h) · [Input and drawing types](../firmware/ESPKeychain/Keychain.h) · [Launcher](../firmware/ESPKeychain/Launcher.h)
 
 ## Start with Ink
 
@@ -35,36 +35,69 @@ An app is one instance of a C++ class derived from `keychain::Game`. It lives in
 
 Tilt aims a cursor, a tap toggles its size and a double-tap restores the small cursor.
 
-```cpp
-#pragma once
-#include "Keychain.h"
-#include "Pixel.h"
-#include "Bezel.h"
+Paste this whole block into `Sight.h`. The launcher calls `update()` repeatedly. Each call reads one snapshot of the controls, decides whether the picture needs to change and returns control to the launcher.
 
+```cpp
+#pragma once           // Skip repeat includes while compiling one source file.
+#include "Keychain.h"  // The Game interface, input Frame and Screen buffer.
+#include "Pixel.h"     // Drawing helpers such as pixel::fill().
+#include "Bezel.h"     // The rounded opening in Thimble's case.
+
+// Inherit from Game so the launcher can run Sight like any other app.
 class Sight final : public keychain::Game {
+  // These fields survive between calls. Remember the last position we drew
+  // and the size the player picked. No pixel has coordinate -1, so the
+  // first valid position always counts as a move.
   int x = -1, y = -1;
   bool large = false;
 
+  // Map one axis of tilt directly to a position. At rest, g is near zero
+  // and the cursor sits near the center. At +0.5 g it moves 30 pixels.
+  // Increase 60 if you want less wrist movement to cover the same distance.
   static int target(float g) {
     int p = 64 + int(g * 60);
+
+    // Pixels run from 0 to 127. Leave three on each side for the largest
+    // cursor, so its center can range from 3 to 124.
     return p < 3 ? 3 : p > 124 ? 124 : p;
   }
 
  public:
+  // Read input through f and draw into s. Both are passed by reference,
+  // so each frame can reuse the same 2 KB screen buffer.
   void update(const keychain::Frame& f, keychain::Screen& s) override {
+    // Wait for a confirmed single tap. Acting on the first release of a
+    // double-tap would briefly enlarge the cursor before shrinking it.
     if (f.singleTap) large = !large;
     if (f.doubleTap) large = false;
+
+    // Positive X points right and positive Y points down. Work out the
+    // next position before overwriting the last one.
     int nx = target(f.gravityX), ny = target(f.gravityY);
+
+    // The straight edges are safe, but the case covers part of each corner.
+    // Adjust both coordinates in place. 1 means whole pixels and 3 reserves
+    // room to grow the cursor without moving its center when the player taps.
     bezel::keepInside(nx,ny,1,3);
+
+    // Skip an unchanged frame to save drawing and OLED traffic. A tap can
+    // resize a stationary cursor. After a menu, f.redraw asks us to
+    // rebuild the picture because the menu used the same screen buffer.
     if (!f.redraw && !f.singleTap && !f.doubleTap && nx == x && ny == y) return;
     x = nx;
     y = ny;
+
+    // Clear the old square so it leaves no trail. fill() takes the top-left
+    // corner, width and height. Count r pixels on each side plus the center
+    // pixel to get a 3 x 3 or 7 x 7 square.
     const int r = large ? 3 : 1;
     s.clear();
     pixel::fill(s, x-r, y-r, 2*r+1, 2*r+1);
   }
 };
 ```
+
+**Try it.** Hold Thimble still, tap once and wait for the square to grow. Tilt toward a corner, then double-tap. The square should shrink around the same center. Open the menu and return to Sight without tilting. The square reappears because `f.redraw` bypasses the early return.
 
 ## What the runtime gives you
 
