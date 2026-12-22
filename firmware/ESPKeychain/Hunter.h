@@ -5,6 +5,9 @@
 
 // A one-minute shooting gallery. The same 32 flights repeat on each run,
 // so comparisons between players use identical targets and time limits.
+// This game mixes two spaces. target() and fire() work in display pixels.
+// Only the scenery goes through Camera::project(), so a distant ridge
+// can slide behind a target without moving its hit area.
 class Hunter final : public keychain::Game {
   using Screen = keychain::Screen;
   struct Point { int x, y; };
@@ -28,6 +31,9 @@ class Hunter final : public keychain::Game {
   // Quarter-cycle in pixels. Interpolate to keep diagonal motion smooth.
   static int arc(int angle) {
     static constexpr int quarter[] = {0, 3, 6, 9, 11, 13, 15, 16, 16};
+    // One full turn takes 256 counts. Mirror the first quarter with bit 6,
+    // then flip the sign for the second half with bit 7. Between samples,
+    // the low three bits tell us how far to blend toward the next value.
     int t = angle & 63;
     if (angle & 64) t = 64-t;
     const int n = t / 8;
@@ -39,17 +45,26 @@ class Hunter final : public keychain::Game {
   // gets its entire lifetime before the stage clock expires.
   int target(int index, Point& p) const {
     const Stage& scene = stages[stage];
+    // Space the starts evenly from zero to the last legal launch time.
+    // A negative age means this flight is still waiting. Once hit, its bit
+    // in cleared keeps it out of both the drawing and the scoring loops.
     const int age = elapsed - index*(stageMs-scene.lifeMs)/(scene.targets-1);
     if (age < 0 || age >= scene.lifeMs || (cleared & (1u << index))) return 0;
+    // Map every lifetime onto 0..255. The same motion formulas now work
+    // for any stage duration. The low bit of the index alternates lanes.
     const int t = age*256/scene.lifeMs;
     const int lane = index & 1;
     if (stage == 0) {
       p.x = lane ? 113-98*t/256 : 14+98*t/256;
+      // At t = 128 the product peaks at 16384. Subtracting 20 pixels
+      // at that point lifts the target because screen Y increases downward.
       p.y = 61+lane*43 - 20*t*(256-t)/16384 - (index*5)%12;
     } else if (stage == 1) {
       p.x = 35+lane*57+arc(t+index*40);
       p.y = 105-76*t/256;
     } else {
+      // A quarter-turn offset makes X and Y trace an ellipse. Doubling
+      // the vertical swing makes the orbit twice as tall as it is wide.
       const int a = t+index*53;
       p.x = 36+lane*55+arc(a);
       p.y = 68+2*arc(a+64);
@@ -64,11 +79,15 @@ class Hunter final : public keychain::Game {
       Point p;
       if (!target(i,p)) continue;
       const int dx = aim.x-p.x, dy = aim.y-p.y;
+      // Compare squared distances so a miss needs no square root.
+      // An 8-pixel radius gives 64 here, and a 3-pixel bullseye gives 9.
       const int r2 = dx*dx + dy*dy;
       if (r2 > 64) continue;
       ++hits;
       cleared |= 1u << i;
       // Four points off per pixel from the center in every scene.
+      // sqrt(16 * r2) gives four times the distance. A hit 3 pixels
+      // right and 4 down is 5 pixels off center, worth 40 - 20 = 20.
       bonus = 40-int(sqrtf(float(16*r2))+.5f);
       if (r2 <= 9) ++centers;
       points += bonus;
@@ -117,6 +136,9 @@ class Hunter final : public keychain::Game {
     }
     for (int k=0;k<12;++k) {
       if (age > 300+((k*7)%12)*16) continue;
+      // Recreate each fragment from its index and time since the hit.
+      // The vertical term is negative at 120 ms and zero at 240 ms,
+      // so the pieces rise and fall without storing twelve velocities.
       const int angle = k*256/12;
       const int radius = 7+age*(23+(k*13)%29)/1000;
       const int x = pop.x+arc(angle+64)*radius/16;
@@ -134,10 +156,16 @@ class Hunter final : public keychain::Game {
   struct Camera {
     Point aim;
     Point project(int x,int y,int z) const {
+      // Depth z is positive. The 96 scales the image and 38 is eye
+      // height. Subtract aim offsets before dividing by depth to get
+      // parallax. A point twice as far away shifts half as many pixels.
       return {64+(96*x-44*(aim.x-64))/z,66+(96*(38-y)-26*(aim.y-70))/z};
     }
   };
 
+  // Bresenham's line algorithm joins two projected points. Each step
+  // uses the accumulated error to move in X, Y or both, keeping even
+  // steep edges continuous with only integer arithmetic.
   static void edge(Screen& s,Point a,Point b) {
     const int dx=a.x>b.x ? a.x-b.x : b.x-a.x;
     const int dy=a.y>b.y ? a.y-b.y : b.y-a.y;
@@ -267,6 +295,8 @@ class Hunter final : public keychain::Game {
 
   void landscape(Screen& s) const {
     const Camera camera{aim};
+    // The background animation advances every 80 ms. We still project
+    // with the latest aim on every draw so the camera feels responsive.
     const int frame=elapsed/80;
     if (!stage) ridge(s,camera,frame);
     else if (stage==1) tide(s,camera,frame);
@@ -371,6 +401,9 @@ class Hunter final : public keychain::Game {
       fire();
       f.play(keychain::Cue::Blast);
     }
+    // Batch short intervals until a new frame is due. Use the actual
+    // elapsed time to evaluate the paths directly. A release or a menu
+    // return can request an immediate picture between those frames.
     debt += f.deltaMs;
     if (debt < 16 && !f.tapReleased && !f.redraw) return;
     const int dt = int(debt < 60000u ? debt : 60000u);
@@ -399,6 +432,9 @@ class Hunter final : public keychain::Game {
     auto follow = [dt](int from, int to) {
       const int delta = to-from;
       if (!dt || !delta) return from;
+      // Move a fraction dt / (24 + dt) of the remaining distance.
+      // At 24 ms that is half the gap. The signed adjustment rounds
+      // toward the goal so even a one-pixel gap closes.
       return from+(delta*dt+(delta<0 ? -24 : 24))/(24+dt);
     };
     aim.x = follow(aim.x, clamp(int(64.5f+f.gravityX*125),10,117));

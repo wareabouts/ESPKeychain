@@ -5,11 +5,17 @@
 
 // SWARM. The lantern keeper travels through a scrolling field. Coordinates
 // are relative to the keeper, in 1/64 pixels. One physics step takes 20 ms.
+// Start at update() for the controls, then follow one step() through
+// spawning, automatic fire and enemy steering. field() draws the result.
+// Only time spent in the field counts toward the next boss or unlock.
 class Swarm final : public keychain::Game {
   friend struct SwarmDriver;
   using Frame=keychain::Frame;
   using Screen=keychain::Screen;
   using Cue=keychain::Cue;
+  // At 50 steps per second, 30 * 50 is a 30-second boss interval.
+  // The fixed arrays below put an upper bound on memory use even when
+  // a player survives for hours.
   static constexpr int unit=64, pool=48, bossSlots=3, wave=30*50;
   static constexpr int goal[]={60*50,120*50}; // Ticks to unlock the next arena.
   static constexpr int scoreLimit=999999999;
@@ -35,11 +41,16 @@ class Swarm final : public keychain::Game {
     Vec operator-(Vec b) const { return {x-b.x,y-b.y}; }
     Vec operator+(Vec b) const { return {x+b.x,y+b.y}; }
     int squared() const { return x*x+y*y; }
+    // For a circular hit test, compare two squared lengths in the same
+    // units. Multiplying by unit twice converts pixels squared to the
+    // smaller units used by x and y. No square root is needed.
     bool within(int px) const { return squared()<=px*px*unit*unit; }
     Vec withSpeed(int speed) const {
       // Octagonal approximation to length, keeping all hot loops integer.
       const int a=x<0?-x:x, b=y<0?-y:y;
       const int len=a>b ? a+b*3/8 : b+a*3/8;
+      // Scale both components by the same factor to keep the direction.
+      // An enemy at the origin has no direction, so leave it still.
       return len ? Vec{x*speed/len,y*speed/len} : Vec{};
     }
   };
@@ -74,8 +85,13 @@ class Swarm final : public keychain::Game {
     return int((randomState>>16)*n>>16);
   }
   static int limit(int n,int lo,int hi) { return n<lo?lo:n>hi?hi:n; }
+  // The keeper always draws at (64,64). A relative X of 128 means
+  // two pixels to the right, which lands at display column 66.
   static int x(Vec p) { return 64+p.x/unit; }
   static int y(Vec p) { return 64+p.y/unit; }
+  // Divide a circle into 32 directions. Reflect a quarter of a sine
+  // wave to fill the rest, then offset X by eight steps for cosine.
+  // Spawns, orbiting blades and particle sprays all use this helper.
   static Vec radial(int i,int radius) {
     static constexpr int q[]={0,25,49,71,90,106,118,126,128};
     auto sine=[](int t) {
@@ -179,6 +195,9 @@ class Swarm final : public keychain::Game {
       {Wing,Lancer,Mite,Archer,Shell,Wing,Lancer,Mite},
       {Mite,Mite,Wing,Wing,Lancer,Nest,Archer,Shell}
     };
+    // Each nine-second cycle starts with 95 ticks of grouped spawns.
+    // During ordinary spawns, widen the choice of enemy types as the
+    // run progresses by sampling more entries in the current arena's row.
     const bool rush=age%450<95;
     const int face=roll(32);
     const int pack=rush ? 3+threat/5 : 1;
@@ -205,6 +224,9 @@ class Swarm final : public keychain::Game {
     if (a.hp>power) { a.hp-=power; return; }
     a.hp=0;
     if(kills<scoreLimit) ++kills;
+    // Score rewards the kill immediately. Ordinary enemies drop the
+    // experience as a gem, so collecting an upgrade takes movement too.
+    // A boss grants experience directly and can restore health.
     const int worth=a.boss()?50:a.kind==Shell || a.kind==Nest?3:a.kind==Mite || a.kind==Sprout?1:2;
     award(worth*10);
     spray(a.pos);
@@ -243,6 +265,9 @@ class Swarm final : public keychain::Game {
     charge=cooldown();
     f.play(Cue::Scatter);
     const int reach=36+12*loot[Coil];
+    // The pulse clears every hostile shot right away. Only enemies
+    // inside its reach take damage. The expanding ring in field() is
+    // visual feedback for this single hit.
     for(auto& seed:seeds) seed.life=0;
     for(auto& a:foes) if(a.hp && a.pos.within(reach+a.size())) {
       if (!a.boss()) { a.stun=11; a.velocity=a.pos.withSpeed(138); }
@@ -266,6 +291,8 @@ class Swarm final : public keychain::Game {
     }
     static constexpr int speeds[]={16,25,11,15,14,12,29,19,21,16};
     int speed=(speeds[a.kind]+room*3+threat*2)*(10-loot[Frost])/10;
+    // A foe's position points from the keeper to the foe. Reverse
+    // that direction to chase, then let each kind modify the pursuit.
     Vec velocity=Vec{}-a.pos.withSpeed(speed);
     if(a.stun) {
       --a.stun;
@@ -274,6 +301,8 @@ class Swarm final : public keychain::Game {
       switch (a.kind) {
         case Wing: {
           const int side=(a.age/21+id)%2?1:-1;
+          // Swapping components and negating one turns a vector 90 degrees.
+          // Adding that sideways motion on alternating sides gives a zigzag.
           velocity=velocity+Vec{side*velocity.y,-side*velocity.x};
           break;
         }
@@ -283,6 +312,8 @@ class Swarm final : public keychain::Game {
           break;
         case Lancer: case Wraith: {
           const int phase=a.age%(a.boss()?103:134);
+          // Pause to signal the dash, then commit to the direction on
+          // tick 62. Holding that velocity lets the player dodge sideways.
           if (phase==62) a.velocity=Vec{}-a.pos.withSpeed(a.boss()?124:102);
           if (phase>=48 && phase<62) velocity={};
           if (phase>=62 && phase<81) velocity=a.velocity;
@@ -301,6 +332,9 @@ class Swarm final : public keychain::Game {
     a.pos=a.pos+velocity;
     if(a.boss() && !a.pos.within(48)) a.pos=a.pos.withSpeed(48*unit);
     // Separate nearby bodies so a cluster reads as a crowd.
+    // Only visit lower indices so each pair is checked once. Nudge
+    // the current foe a quarter pixel away. If both centers coincide,
+    // choose a direction explicitly or they would stay stuck together.
     for (int j=0;j<id;++j) if(foes[j].hp) {
       const Vec d=a.pos-foes[j].pos;
       if (d.within(a.size()+foes[j].size()))
@@ -316,6 +350,8 @@ class Swarm final : public keychain::Game {
     if (zap) --zap;
     if (arc) --arc;
     if (shots && (!loot[Storm] || zap)) return;
+    // Both weapons can share one nearest-enemy search when ready.
+    // Squared distance preserves the ordering and sets a 72-pixel range.
     int first=-1, best=72*72*unit*unit;
     for(int j=0;j<pool;++j) if(foes[j].hp) {
       const int range=foes[j].pos.squared();
@@ -348,6 +384,9 @@ class Swarm final : public keychain::Game {
       m.pos=m.pos+m.velocity-move;
       for(int i=0;i<pool;++i) {
         auto& a=foes[i];
+        // A piercing dart may spend several ticks inside the same
+        // body. Remember its last hit so it can travel through that
+        // enemy before spending another hit on the next one.
         if (a.hp && m.last!=i && (a.pos-m.pos).within(a.size()+2)) {
           hit(a,m.damage);
           m.last=i;
@@ -366,6 +405,8 @@ class Swarm final : public keychain::Game {
   void choose() {
     view=View::Choose;
     fieldTap=false;
+    // Pay the current level's price before raising it. Any extra
+    // experience carries over toward the following upgrade.
     xp-=cost();
     if(level<999) ++level;
     locked=false;
@@ -415,6 +456,9 @@ class Swarm final : public keychain::Game {
       regain=0;
       if (hp<hearts()) ++hp;
     }
+    // Keep the player at the origin by subtracting movement from
+    // everything else. Move right one pixel and a stationary gem slides
+    // left one pixel. Only the repeating floor needs a wrapped offset.
     trail.x=(trail.x+move.x+128*unit)%(128*unit);
     trail.y=(trail.y+move.y+128*unit)%(128*unit);
     for(auto& a:foes)if(a.hp)a.pos=a.pos-move;
@@ -428,6 +472,8 @@ class Swarm final : public keychain::Game {
       d.pos=d.pos+d.speed-move;
       --d.life;
     }
+    // Order matters. Darts can kill a foe before hunt() tests contact
+    // with the keeper. Check for defeat before offering a level-up.
     arrive(f);
     fire();
     missiles(move,f);
@@ -471,6 +517,9 @@ class Swarm final : public keychain::Game {
       {6,12,24,62,12,24,48},      // Lightning
       {8,20,34,73,34,20,8}        // Gem
     };
+    // Each row packs seven pixels into one byte. Start with bit 6
+    // on the left. A row of 34 (0100010 in binary) lights two pixels.
+    // At scale 2, each lit pixel becomes a 2 by 2 block.
     for(int i=0;i<7;++i) for(int j=0;j<7;++j)
       if(glyph[which][j]&(64>>i))
         pixel::fill(s,cx+i*scale-scale*7/2,cy+j*scale-scale*7/2,scale,scale);
@@ -740,11 +789,16 @@ public:
           fieldTap=!f.doubleTap;
           if(!charge) { discharge(f); draw=true; }
         }
+        // Accumulate elapsed milliseconds and spend them in 20 ms
+        // steps. Keep the remainder. Stop stepping as soon as a level-up
+        // or defeat changes the view, then draw the new view once.
         debt+=f.deltaMs>160?160:f.deltaMs;
         if (debt>=20) {
           draw=true;
           Vec velocity={int(f.gravityX*160),int(f.gravityY*160)};
           int speed=54+loot[Boots]*10;
+          // Ignore tiny tilts, then cap the length of the whole vector.
+          // Capping each axis alone would let diagonal movement run faster.
           if(velocity.squared()<49) velocity={};
           else if(velocity.squared()>speed*speed) velocity=velocity.withSpeed(speed);
           while(debt>=20 && view==View::Field) {
@@ -755,6 +809,8 @@ public:
       }
     } else if(view==View::Choose) {
       if(f.redraw) locked=false;
+      // Lock the highlighted row on press so moving the device while
+      // releasing the button cannot accidentally equip another item.
       if(f.pressed) locked=true;
       if(!locked && aim.follow(f)) draw=true;
       if(f.tapReleased) {

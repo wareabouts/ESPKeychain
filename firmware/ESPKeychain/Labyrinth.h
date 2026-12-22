@@ -14,6 +14,9 @@ class Labyrinth final : public keychain::Game {
     Wall walls[11];  // Ordered endpoints of each rail's centerline.
     Point holes[9];  // Unused entries have x == 0.
   };
+  // A level is data shared by drawing and collision detection. For
+  // RIBBON, the first rail runs from (1,50) to (89,50). To move it
+  // down a pixel, change both 50s to 51. Unused slots default to zero.
   static constexpr Board boards[] = {
     {"RIBBON", {14,27}, {111,108},
      {{1,50,89,50}, {39,87,126,87}},
@@ -84,6 +87,9 @@ class Labyrinth final : public keychain::Game {
   static constexpr unsigned levels = sizeof boards / sizeof boards[0];
   static_assert(levels < 100);
 
+  // update() handles one phase at a time. A fall, for example, has its
+  // own shrinking animation before Ready puts the ball back into play.
+  // The launcher can still handle a long press during these animations.
   enum class Phase { Intro, Ready, Rolling, Falling, Clear, Complete };
   Phase phase;
   unsigned level, falls, elapsed, debt, attemptMs;
@@ -102,6 +108,8 @@ class Labyrinth final : public keychain::Game {
   // Three pairs of opposite spots on a four-pixel sphere. Rotate each
   // diameter around the axis perpendicular to actual travel after collisions.
   // A midpoint update preserves length without trig or a square root.
+  // Store one direction per pair. Its x and y locate a mark on the
+  // projected ball and the sign of z tells ball() which end faces us.
   struct Diameter {
     float x, y, z;
     void rotate(int dx, int dy) {
@@ -115,6 +123,8 @@ class Labyrinth final : public keychain::Game {
   void enter(Phase next) {
     phase = next;
     if (next == Phase::Rolling) attemptMs = 0;
+    // Restart the animation clock and discard any unfinished physics
+    // steps so motion from the previous phase cannot leak through.
     elapsed = debt = 0;
     redraw = true;
   }
@@ -135,6 +145,8 @@ class Labyrinth final : public keychain::Game {
     int force = clamp(int(g * 256), -256, 256);
     int push = mag(force) > 10 ? 1 + (mag(force)-10) * (slow ? 16 : 30) / 256 : 0;
     int drag = slow ? 56 : push ? 61 : 59;
+    // Keep a fraction of the old speed, then add a push from tilt.
+    // When you level the device, drag slows the ball over several steps.
     return v * drag / 64 + (force < 0 ? -push : push);
   }
 
@@ -153,13 +165,20 @@ class Labyrinth final : public keychain::Game {
     if (mag(dx) >= radius || mag(dy) >= radius) return;
     if (!dy) return stop(x, vx, cx + (dx < 0 ? -radius : radius));
     if (!dx) return stop(y, vy, cy + (dy < 0 ? -radius : radius));
+    // The closest point is a corner. Compare squared distances first.
+    // For an overlap, build the integer distance one bit at a time.
     const int r2 = dx*dx + dy*dy;
     if (r2 >= radius*radius) return;
     int r = 0;
     for (int bit = 1024; bit; bit >>= 1)
       if ((r+bit)*(r+bit) <= r2) r += bit;
+    // Move the center out along the line from the corner to the ball.
+    // Two extra subpixels cover integer rounding at the contact.
     x = cx + dx*(radius+2)/r;
     y = cy + dy*(radius+2)/r;
+    // Project velocity onto that same line. Remove motion into the
+    // rail and give hard hits a small rebound. The velocity along
+    // the rail survives, letting the ball slide around a corner.
     const int inward = -(vx*dx + vy*dy);
     if (inward <= 0) return;
     const int impulse = inward > 64*r ? inward + inward/5 : inward;
@@ -179,6 +198,9 @@ class Labyrinth final : public keychain::Game {
     // Approximate the speed without a floating-point square root on the C6.
     const int a = mag(vx), b = mag(vy);
     const int speed = a > b ? a + 3*b/8 : b + 3*a/8;
+    // Cap both components with the same scale factor so direction
+    // is preserved. Even at full speed, check for collisions after
+    // less than one pixel of travel.
     const int limit = slow ? 96 : 224;
     if (speed > limit) {
       vx = vx*limit/speed;
@@ -206,6 +228,8 @@ class Labyrinth final : public keychain::Game {
       }
     }
     if (near(board.goal, 7*unit)) {
+      // Hand the time and board index to the launcher. It handles
+      // initials and storage, then signals scoreClosed on return.
       reportScore(attemptMs, level);
       return place(board.goal, level+1 == levels ? Phase::Complete : Phase::Clear);
     }
@@ -327,6 +351,8 @@ class Labyrinth final : public keychain::Game {
   }
 
   void draw(Screen& screen) const {
+    // Copy the 2 KB board before adding the moving ball and labels.
+    // This erases the old ball and restores any rail or pit it covered.
     memcpy(screen.pixels, backdrop.pixels, sizeof screen.pixels);
     screen.dirty = true;
     char count[] = {char('0'+falls/10), char('0'+falls%10), 0};
@@ -403,6 +429,9 @@ class Labyrinth final : public keychain::Game {
         attemptMs = f.deltaMs > UINT32_MAX-attemptMs ? UINT32_MAX : attemptMs+f.deltaMs;
         debt += dt;
         bool clack = false;
+        // Run as many complete 8 ms steps as fit, keeping the remainder.
+        // roll() can end the attempt mid-loop. enter() clears the debt,
+        // so no extra steps run after falling into a hole or reaching the cup.
         while (debt >= 8) {
           debt -= 8;
           roll(f.gravityX, f.gravityY, clack);
@@ -421,6 +450,8 @@ class Labyrinth final : public keychain::Game {
       if (phase == Phase::Falling) f.play(keychain::Cue::Fall);
       if (phase == Phase::Clear || phase == Phase::Complete) f.play(keychain::Cue::Finish);
     }
+    // Our redraw flag tracks visible changes. The launcher's flag
+    // also restores a motionless board when returning from a menu.
     if (redraw || f.redraw) draw(screen);
     redraw = false;
   }

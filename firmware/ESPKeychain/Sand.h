@@ -3,6 +3,9 @@
 #include "Liquid.h"
 #include "FlowPanel.h"
 
+// Flow starts here. Follow update() to see how tilt drives a pile of
+// grains. Double-tap to hand the same scene to Liquid.h, where particles
+// can overlap and push each other apart.
 // Each grain occupies one 2x2 OLED cell. Positions and velocities are stored
 // in 1/256-cell units. A fixed 8 ms step keeps motion independent of I2C speed.
 class Sand final : public keychain::Game {
@@ -14,6 +17,9 @@ class Sand final : public keychain::Game {
   int count=capacity;
   struct Grain { uint16_t x, y; int16_t vx, vy; };
   Grain grains[capacity];
+  // grains holds motion. filled answers "is there room here?" in one
+  // lookup per cell, even with 1,024 grains. The rounded corners count
+  // as occupied cells too.
   bool filled[side * side];
   uint16_t nextGrain[capacity];
   uint32_t seed = 0x6952a731;
@@ -96,6 +102,8 @@ class Sand final : public keychain::Game {
     int sign = (nextRandom() & 1) ? 1 : -1;
     for (int i = 0; i < 2; ++i, sign = -sign) {
       const int xx = x + sign*dy, yy = y + sign*dx;
+      // This dot product measures the proposed diagonal along gravity.
+      // A positive result means rolling that way will take us downhill.
       const int descent = (dx + sign*dy)*ax + (dy + sign*dx)*ay;
       if (descent > 0 && freeCell(xx+dx, yy+dy)) {
         nx = (xx+dx)*unit + unit/2;
@@ -115,6 +123,8 @@ class Sand final : public keychain::Game {
     int nx = advance(p.x, p.vx, ax, step.dragX), ny = advance(p.y, p.vy, ay, step.dragY);
     // advance clips both coordinates. Most steps change only the fractional
     // byte, so skip all grid reads until the grain crosses a cell boundary.
+    // XOR marks changed bits. Values below 256 mean only the low
+    // eight bits changed, leaving both integer cell coordinates intact.
     if (((nx ^ p.x) | (ny ^ p.y)) < unit) {
       p.x = nx;
       p.y = ny;
@@ -124,6 +134,8 @@ class Sand final : public keychain::Game {
     const int xx = unsigned(nx)/unit, yy = unsigned(ny)/unit;
     const int dx = xx - x, dy = yy - y;
     if (dx && dy) {
+      // A diagonal step touches a corner. If both side cells are full,
+      // the grain is wedged even when the destination itself is empty.
       const bool alongX = !filled[y*side+xx], alongY = !filled[yy*side+x];
       if (!alongX && !alongY) {
         p.vx = p.vy = 0;
@@ -166,6 +178,9 @@ class Sand final : public keychain::Game {
     return true;
   }
 
+  // At steep angles, try one whole cell downhill. In open space the
+  // chance of taking that step rises with speed. Independent draws
+  // let grains spread out as they fall across the empty screen.
   bool fall(Grain& p, const Step& step, int dx, int dy, bool horizontal) {
     const int x = p.x/unit, y = p.y/unit;
     int xx = x + dx, yy = y + dy;
@@ -203,12 +218,16 @@ class Sand final : public keychain::Game {
 
   int simulate(int ax, int ay) {
     int moved = 0;
+    // Each move changes filled immediately, so order affects who wins a
+    // free cell. Vary the first grain to spread that advantage around.
     int k = nextRandom() % count;
     static constexpr int damping[]={64,63,59,53};
     const int drag=damping[panel.resistance(false)];
     const Step step{ax, ay, ax ? drag : 54, ay ? drag : 54};
     const int mx = ax < 0 ? -ax : ax, my = ay < 0 ? -ay : ay;
     const int major = mx > my ? mx : my, minor = mx > my ? my : mx;
+    // For gentle tilts, accumulate tiny changes in each grain's position.
+    // Strong tilts use the ordered fall() pass below to empty a pile quickly.
     if (major < 9) {
       carry = 0;
       for (int i = 0; i < count; ++i) {
@@ -219,6 +238,8 @@ class Sand final : public keychain::Game {
     }
 
     // Approximate the tilt angle by mixing diagonal and axial steps.
+    // For example, a force of (12, 4) adds 4 each step. Every third step
+    // the sum reaches 12, so we try to move down as well as right.
     carry = minor ? carry + minor : 0;
     const bool diagonal = carry >= major;
     if (diagonal) carry -= major;
@@ -227,6 +248,8 @@ class Sand final : public keychain::Game {
 
     // Grains closer to the lowered corner go first. This gives neighbors
     // room to move into the cells they vacate in the same 8 ms step.
+    // Bucket grains by distance to the corner, avoiding a full sort.
+    // Each link holds a grain index plus one. Zero ends the list.
     uint16_t head[side*2] = {};
     for (int i = 0; i < count; ++i) {
       const int x = grains[k].x/unit, y = grains[k].y/unit;
@@ -246,6 +269,9 @@ class Sand final : public keychain::Game {
   void begin() override { liquid=false; panel={}; count=capacity; scatter(); }
 
   void update(const keychain::Frame& input,keychain::Screen& screen) override {
+    // The settings panel owns the controls while open. When it closes,
+    // restore the previous tilt and consume the menu gesture so selecting
+    // a setting cannot also switch materials.
     const auto action=panel.update(input,screen,liquid);
     if (action==FlowPanel::Paused) return;
     auto f=input;
@@ -280,6 +306,9 @@ class Sand final : public keychain::Game {
     }
     repaint |= f.redraw;
     const int ax = acceleration(f.gravityX), ay = acceleration(f.gravityY);
+    // Simulate any complete 8 ms steps, then draw the final state once.
+    // A cap of 96 ms limits work after a stall to 12 steps. Fractional
+    // motion alone leaves the displayed cells unchanged.
     debt += f.deltaMs < 96 ? int(f.deltaMs) : 96;
     while (debt >= stepMs) {
       debt -= stepMs;
@@ -298,6 +327,8 @@ class Sand final : public keychain::Game {
     for (int i=0;i<count;++i) {
       const auto& grain=grains[i];
       const unsigned x = grain.x/unit, y = grain.y/unit;
+      // An OLED byte holds eight vertical pixels, or four grain rows.
+      // For row 5 we use the second page of bytes and bits 2 and 3.
       const unsigned shift = (y & 3)*2;
       // Texture follows the cell, so swapping two grains in a packed area
       // leaves both OLED bytes untouched.

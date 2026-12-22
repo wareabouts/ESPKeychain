@@ -44,6 +44,9 @@ class Particles {
     if(distance<=0)return;
     const float dust=distance*gravel*(1.8f+.45f*skid);
     const float smoke=distance*(1-gravel)*skid*1.4f;
+    // Split one random number into three possible outcomes. A value
+    // below dust emits grit, the next interval emits smoke, and the rest
+    // leave a gap. At most one new particle appears per call.
     const float pick=sample();
     if(pick>=dust+smoke)return;
     const bool loose=pick<dust;
@@ -51,6 +54,8 @@ class Particles {
     const float rise=loose?2+1.8f*sample():1+1.2f*sample();
     pool[nextTyre]={x,y+.12f,z,carry*vx+2*scatter(),rise,carry*vz+2*scatter(),
                     1,(loose?2.8f:2.3f)+.8f*sample(),loose?Kind::Dust:Kind::Smoke};
+    // Wrap back to slot zero after the last slot. New trails can
+    // overwrite old ones without ever growing the pool.
     nextTyre=(nextTyre+1)%trails;
   }
 
@@ -67,6 +72,9 @@ class Particles {
     }
   }
 
+  // Life starts at 1. A decay of 4 per second gives a quarter-second
+  // lifetime. Applying gravity to velocity before moving the particle
+  // turns an upward spray of grit into a falling arc.
   void step(float dt) {
     for(auto& p:pool) {
       if(p.life<=0)continue;

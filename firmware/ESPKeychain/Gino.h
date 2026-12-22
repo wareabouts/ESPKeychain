@@ -5,6 +5,9 @@
 
 // Gino carries a spark across the sky islands. Positions describe the
 // middle of his feet. A ledge supports them only on a downward crossing.
+// Read update() for the controls, step() for one physics tick and
+// playfield() for the picture. Keeping those jobs separate lets Gino
+// take several short physics steps before the next screen refresh.
 class Gino final : public keychain::Game {
   friend struct GinoDriver;
   using Frame=keychain::Frame;
@@ -46,6 +49,9 @@ class Gino final : public keychain::Game {
     }}
   };
   static constexpr int stageCount=sizeof stages/sizeof *stages;
+  // Fixed-point movement keeps fractions between ticks. One pixel is
+  // 128 units, so a velocity of 64 moves half a pixel every 10 ms.
+  // Platforms and the camera use whole pixels. Divide by unit to draw.
   static constexpr int unit=128, tickMs=10;
   struct Point { int x,y; };
   View view=View::Title;
@@ -61,6 +67,8 @@ class Gino final : public keychain::Game {
 
   static int limit(int n,int a,int b) { return n<a?a:n>b?b:n; }
   static int mag(int n) { return n<0?-n:n; }
+  // Fold time into a repeating climb and descent. Varying the time
+  // divisor changes speed, and adding an offset staggers the lifts.
   static int wave(unsigned t,int amplitude) {
     return amplitude-mag(int(t%(4*amplitude))-2*amplitude);
   }
@@ -70,6 +78,8 @@ class Gino final : public keychain::Game {
   int surface(int i) const {
     return island(i).top + (island(i).feature==Lift ? wave(time/6+i*9,6) : 0);
   }
+  // This checks horizontal overlap only. Allow the center of Gino's
+  // feet a few pixels past either edge before he loses his footing.
   bool on(int i) const { return x>=(left[i]-3)*unit && x<=(right(i)+2)*unit; }
   bool present(int i) const { return !(taken & (1u<<i)); }
   bool foe(int i) const {
@@ -99,6 +109,9 @@ class Gino final : public keychain::Game {
   void startStage() {
     time=run=debt=taken=0;
     left[0]=checkpoint=invulnerable=0;
+    // Build absolute world positions once, from left to right. Gate
+    // marks the end, so each route needs one within its array bounds.
+    // Changing one island's width shifts every later island with it.
     for(end=0;island(end).feature!=Gate;++end)
       left[end+1]=right(end)+island(end+1).gap;
     place(0);
@@ -146,11 +159,17 @@ class Gino final : public keychain::Game {
       return;
     }
     if(foe(i)) {
+      // The shock wave expands from the spot where the spark fired,
+      // even as Gino runs away. Compare squared distances to test the
+      // circle without taking a square root for every enemy.
       const int ax=p.x-origin.x,ay=p.y-origin.y;
       const int r=(25-blast)*4;
       if(blast && ax*ax+ay*ay<=r*r) {
         points+=25;
       } else if(dx<=8 && dy<=10) {
+        // Check the previous foot height too. Overlapping a foe while
+        // rising or running into its side costs a heart. Arriving from
+        // above while descending gives the bounce below.
         if(vy<0 || oldY/unit>p.y+1) return hurt(f,false);
         // Spring off the enemy. A stomp doesn't use an item.
         points+=25;
@@ -181,6 +200,9 @@ class Gino final : public keychain::Game {
     }
     if(dust)--dust;
     if(blast)--blast;
+    // Ride a moving platform by matching its current height. grace
+    // counts down after stepping off, while queued remembers a jump
+    // pressed just before landing. Either can forgive a near miss.
     if(ground>=0) { y=surface(ground)*unit; grace=8; }
     else if(grace)--grace;
     if(queued) {
@@ -193,6 +215,8 @@ class Gino final : public keychain::Game {
       }
     }
 
+    // Tilt sets a target speed. Close the gap by a limited amount
+    // each tick, so reversing takes longer in the air than on land.
     const int accel=ground>=0 ? 13 : 8;
     vx+=limit(desired-vx,-accel,accel);
     x=limit(x+vx,9*unit,(right(end)-9)*unit);
@@ -200,10 +224,16 @@ class Gino final : public keychain::Game {
     if(ground>=0 && !on(ground)) ground=-1;
     const int oldY=y;
     if(ground<0) {
+      // Y grows downward. A negative launch speed first carries Gino
+      // up, then gravity adds 8 each tick until he falls. Limiting the
+      // downward speed keeps each fall step under three pixels.
       vy=limit(vy+8,-247,300);
       y+=vy;
       for(int i=0;i<=end;++i) if(on(i)) {
         const int top=surface(i)*unit;
+        // The feet can skip over the exact platform height in one tick.
+        // Look for a crossing from above, allowing a lift one pixel of
+        // motion. Upward jumps can pass straight through the ledge.
         const int slop=island(i).feature==Lift ? unit : 0;
         if(vy>=0 && oldY<=top+slop && y>=top) {
           y=top;
@@ -219,6 +249,9 @@ class Gino final : public keychain::Game {
       if(y>141*unit) return hurt(f,true);
     } else run+=mag(vx);
     // Keep the left edge stable when backtracking. Look ahead when moving right.
+    // Clamp the camera into a window around Gino. While his screen
+    // X stays between 34 and 50 the camera can stay still. The second
+    // clamp stops the view from scrolling past either end of the map.
     camera=limit(camera,x/unit-50,x/unit-34);
     camera=limit(camera,0,right(end)-128);
     for(int i=0;i<=end && view==View::Play;++i)
@@ -228,6 +261,8 @@ class Gino final : public keychain::Game {
   // In the sprite rows, space shows the scene, a dot is a dark cutout
   // and # lights a pixel. The bandana and boots move separately.
   static void row(Screen& s,int x,int y,const char* bits,int direction=1,int scale=1) {
+    // A negative direction walks across the screen from right to left.
+    // That lets both facings share the same drawing.
     for(;*bits;++bits,x+=direction*scale) if(*bits!=' ')
       pixel::fill(s,x,y,scale,scale,*bits=='#');
   }
@@ -281,6 +316,9 @@ class Gino final : public keychain::Game {
   void objectArt(Screen& s,int i) const {
     using namespace pixel;
     const Point p=object(i);
+    // The camera stores the world X of the screen's left edge. An object
+    // at world X 200 appears at pixel 50 when the camera reaches 150.
+    // Leave a little room offscreen so a partly visible sprite still draws.
     const int cx=p.x-camera, cy=p.y;
     if(cx<-15 || cx>142)return;
     const auto kind=island(i).feature;
@@ -474,6 +512,8 @@ class Gino final : public keychain::Game {
       if(present(i)) objectArt(s,i);
     }
     if(!fallen && (!invulnerable || time%8<5)) {
+      // Use distance traveled on the ground to cycle the three running
+      // poses. Five pixels always buy one stride frame, even at low speed.
       int pose=ground<0 ? 4 : mag(vx)<10 ? 0 : 1+(run/unit/5)%3;
       runner(s,x/unit-camera,y/unit,facing,pose);
     }
@@ -553,10 +593,14 @@ class Gino final : public keychain::Game {
         draw=true;
       }
       const float g=f.gravityX;
+      // A small dead zone filters hand tremor. Subtract its width before
+      // scaling the tilt so motion starts smoothly at the threshold.
       const int desired=g<-.045f || g>.045f ?
         limit(int((g+(g<0?.045f:-.045f))*300),-90,90) : 0;
       debt+=f.deltaMs<120 ? f.deltaMs : 120;
       // Limit presentation to 50 Hz without slowing the fixed-step clock.
+      // For 27 ms of debt, simulate twice and keep 7 ms. This keeps
+      // gravity and jump timing consistent across uneven display updates.
       if(debt>=2*tickMs) {
         draw=true;
         while(debt>=tickMs && view==View::Play) {

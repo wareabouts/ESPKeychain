@@ -29,6 +29,9 @@ struct Track {
     return paths[map][(i+knots)%knots];
   }
 
+  // A Catmull-Rom spline draws a smooth road through a few landmarks.
+  // As t runs from 0 to 1 the point moves from b to c. Neighbours a and
+  // d set the entry and exit directions, so adjacent sections join smoothly.
   static Vec curve(unsigned map,int i,float t) {
     const Vec a=knot(map,i-1),b=knot(map,i),c=knot(map,i+1),d=knot(map,i+2);
     return b+((c-a)+((a*2-b*5+c*4-d)+((b-c)*3+d-a)*t)*t)*(.5f*t);
@@ -50,6 +53,9 @@ struct Track {
       points[i].center=curve(id,j,t)*9;
       points[i].height=h+(heights[id][(j+1)%knots]-h)*t*t*(3-2*t);
     }
+    // Equal steps in the curve parameter can cover different distances.
+    // Measure each stretch in metres so lap progress and braking distances
+    // agree even when two landmarks are much farther apart than usual.
     length=0;
     for(int i=0;i<count;++i) {
       auto& p=points[i];
@@ -66,6 +72,10 @@ struct Track {
       const float curvature=fabsf(a.forward.right().dot(b.forward))/(b.center-a.center).length();
       points[i].entry=12/fmaxf(curvature,.012f);
     }
+    // Keep squared speeds until the last pass. Over distance d, braking
+    // at 10 m/s^2 removes 2 * 10 * d from speed squared. Walking backwards
+    // twice lets a tight bend just after the start affect the previous
+    // lap's final straight as well.
     for(int i=count*2-1;i>=0;--i) {
       auto& p=points[i%count];
       p.entry=fminf(p.entry,at(i+1).entry+2*10*p.length);
@@ -81,6 +91,10 @@ struct Track {
       const auto& a=at(n);
       const auto& b=at(n+1);
       const Vec edge=b.center-a.center;
+      // Project the car onto this short straight. Clamp the result to
+      // its endpoints, so the nearest point stays on this stretch. The
+      // remaining offset gives both distance to the road and which side
+      // of the centreline the car is on.
       const float t=clamp((pos-a.center).dot(edge)/(a.length*a.length),0,1);
       const Vec delta=pos-(a.center+edge*t);
       const float dist=delta.dot(delta);
@@ -159,6 +173,9 @@ struct Heat {
         }
       }
     }
+    // Crossing the finish resets the local distance to zero. Choose
+    // the short change round the loop, so going from metre 499 to 1
+    // on a 500 m circuit adds 2 metres. Reversing subtracts 2.
     float d=hit.distance-c.road.distance;
     if(d>track.length*.5f)d-=track.length;
     if(d< -track.length*.5f)d+=track.length;
@@ -201,6 +218,9 @@ struct Heat {
   void computer(int i,float& wheel,float& pedal) const {
     const auto& c=cars[i];
     const int n=c.road.index;
+    // Aim three road samples ahead to anticipate the bend. Each rival
+    // keeps a different lane offset. The target's sideways component
+    // sets which way to steer, and the braking plan sets the pedal.
     const auto& ahead=track.at(n+3);
     const float lane=grid[i]*.58f;
     const Vec aim=ahead.center+ahead.forward.right()*lane-c.position;
@@ -229,6 +249,9 @@ struct Heat {
     const Vec axes[]={a.heading,a.heading.right(),b.heading,b.heading.right()};
     float overlap=10;
     Vec normal{};
+    // Imagine the shadows of both boxes on a line. Any gap proves the
+    // cars miss. If every pair of shadows overlaps, use the shallowest
+    // overlap to push them apart with as little movement as possible.
     for(Vec axis:axes) {
       const float along=fabsf(axes[0].dot(axis))+fabsf(axes[2].dot(axis));
       const float across=fabsf(axes[1].dot(axis))+fabsf(axes[3].dot(axis));
@@ -251,6 +274,9 @@ struct Heat {
       sound.record(closing,slip.dot(normal.right()),false);
     }
     if(closing>0) {
+      // An off-centre hit also sets the cars spinning. The larger the
+      // lever arm across the collision normal, the smaller the impulse
+      // needed to separate the two contact points.
       const float j=1.28f*closing/(2+2*torque*torque/Car::yawInertia);
       const Vec impulse=normal*j;
       a.velocity=a.velocity-impulse;
@@ -270,6 +296,9 @@ struct Heat {
     sound={};
     elapsed+=tick;
     effects.step(dt);
+    // Car zero consumes the player's controls first. Each rival then
+    // supplies its own pair of controls to the same driving physics.
+    // Move all cars before checking each distinct pair once.
     for(int i=0;i<4;++i) {
       if(cars[i].finished)continue;
       if(i) {

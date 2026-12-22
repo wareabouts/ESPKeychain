@@ -17,6 +17,9 @@ inline void clear(bool (&filled)[4096]) {
 }
 }
 
+// The Flow app calls update() below when you switch from sand to water.
+// Each step predicts where the water will move, separates crowded parcels
+// and uses the corrected positions to get their new speeds.
 // Position-based liquid. Each moving parcel pushes against its neighbours.
 // The display shows a smooth surface where their density fields overlap.
 class Liquid {
@@ -64,6 +67,8 @@ class Liquid {
     if (!x && !y) x=unit;
     const int r2=(x*x+y*y)>>10;  // squared half-pixel distance
     if (r2>=256) return;
+    // At 8 pixels the squared distance in half-pixel units reaches
+    // 16 x 16. Closer pairs contribute more strongly to the local density.
     const int w=256-r2;
     if (pass==Measure) {
       const int density=(w*w)>>8;
@@ -72,6 +77,8 @@ class Liquid {
     }
     // Mix tangential velocities most strongly between close neighbours.
     // Shifting the two previous positions transfers equal momentum.
+    // Later we set velocity to position minus old position. Moving
+    // a.oldX forward reduces a's next horizontal velocity by that amount.
     const int mix=(w*viscosity)>>6;
     const int vx=symmetric((a.vx-b.vx)*mix), vy=symmetric((a.vy-b.vy)*mix);
     a.oldX+=vx; b.oldX-=vx;
@@ -91,6 +98,9 @@ class Liquid {
     memset(head,0,sizeof head);
     for (int n=0;n<count;++n) {
       Parcel& a=water[n];
+      // The interaction radius equals the bin width. Search only this
+      // bin and its eight neighbors. Testing every possible pair of
+      // 192 parcels would cost 18,336 checks on every pass.
       const int bin=(1+a.y/(8*unit))*18+1+a.x/(8*unit);
       // Insert after testing, so each pair acts exactly once per pass.
       for (int row=bin-18;row<=bin+18;row+=18)
@@ -107,6 +117,8 @@ class Liquid {
   }
 
   void step(const keychain::Frame& f, int ax, int ay,unsigned viscosity) {
+    // Thicker settings mix nearby velocities more strongly (shear)
+    // and retain less speed from one step to the next (drag / 64).
     static constexpr int shear[]={2,11,23,35};
     static constexpr int drag[]={63,62,59,54};
     const int damping=(!ax && !ay) ? 49 : drag[viscosity];
@@ -124,12 +136,16 @@ class Liquid {
       if ((p.x!=p.oldX+vx && vx*vx>96*96) ||
           (p.y!=p.oldY+vy && vy*vy>96*96)) ++impacts;
     }
+    // Everyone needs a density before either partner can compute
+    // pressure. A second pass distributes the resulting corrections.
     neighbours<Measure>(0);
     neighbours<Push>(shear[viscosity]);
     int energy=0;
     for (int i=0;i<count;++i) {
       auto& p=water[i];
       contain(p);
+      // The displacement over this fixed 12 ms interval already includes
+      // contact with walls and other parcels. Carry it into the next step.
       p.vx=speed(p.x-p.oldX);
       p.vy=speed(p.y-p.oldY);
       // Pressure can launch the pool back up on a hard impact. Dissipate
@@ -148,6 +164,8 @@ class Liquid {
       f.play(keychain::Cue::Slosh);
       silence=125;
     }
+    // Two thresholds keep the sound from restarting when the pool's
+    // speed hovers near the point where a slosh begins.
     if (energy>count*32*32) moving=true;
     if (energy<count*12*12) moving=false;
   }
@@ -162,6 +180,9 @@ class Liquid {
     const int norm=mx>my ? mx+my*3/8 : my+mx*3/8;
     for (int i=0;i<count;++i) {
       auto& p=water[i];
+      // Project the offset from the pool center onto the direction
+      // across gravity. The jet stays strongest near its center line,
+      // even when the device is held sideways.
       const int side=((p.x-x)*ay-(p.y-y)*ax)/norm;
       const int lift=465-(side<0 ? -side : side)/3;
       if (lift<=0) continue;
@@ -172,6 +193,9 @@ class Liquid {
 
   const uint8_t* sample(int x,int y) const { return field+(y+3)*stride+x+3; }
 
+  // Build an image separately from the pressure calculations. Spread
+  // each parcel's contribution across a small patch of the field.
+  // Overlapping patches make a continuous pool on the one-bit screen.
   void draw(keychain::Screen& screen) {
     memset(field,0,sizeof field);
     for (int i=0;i<count;++i) {
@@ -199,6 +223,9 @@ class Liquid {
         const auto* q=sample(x,y);
         const int a=q[0], b=q[1], c=q[stride], d=q[stride+1];
         if (!(a|b|c|d)) continue;
+        // Use four samples to shade a 2 x 2 pixel block. Comparing
+        // a + c to 16 tests whether their average reaches 8. The upper
+        // cutoff leaves alternating pixels dark inside deep water.
         const int left=(a>=8) | ((a+c>=16 && a+c<46)<<1);
         const int right=(a+b>=16 && a+b<46) | ((a+b+c+d>=32)<<1);
         dst[2*x]|=left<<shift;
@@ -228,6 +255,9 @@ class Liquid {
   void melt(const Grain (&grains)[1024],int sandCount,int amount) {
     count=amount;
     for (int i=0;i<count;++i) {
+      // Sample grains across the full array. Sand uses 256 units per
+      // two pixels and water uses 64 per pixel. Halving the coordinates
+      // preserves their visible positions when changing materials.
       const auto& p=grains[i*sandCount/count];
       water[i]={int16_t(clip(p.x/2)),int16_t(clip(p.y/2)),0,0,0,0,0,0};
       contain(water[i]);
@@ -240,6 +270,9 @@ class Liquid {
   // Freeze the most densely filled cells of the last visible frame.
   template<typename Grain>
   void freeze(Grain (&grains)[1024],bool (&filled)[4096],int target) const {
+    // Count cells at each density, then work from dense to sparse
+    // until we can place the requested number of grains. Only take
+    // enough tied cells at the cutoff to finish the pile.
     uint16_t histogram[256]={};
     for (int y=0;y<64;++y)
       for (int x=flow::inset(y);x<64-flow::inset(y);++x) ++histogram[*sample(x,y)];
@@ -269,6 +302,8 @@ class Liquid {
     if (ax!=lastX || ay!=lastY || f.singleTap) still=0;
     lastX=ax;
     lastY=ay;
+    // After 16 quiet steps the surface can rest. Keep the particle
+    // positions so a menu redraw restores the same pool.
     if (still>=16) {
       if (f.redraw) draw(screen);
       return;

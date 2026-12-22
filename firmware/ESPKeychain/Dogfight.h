@@ -23,6 +23,9 @@ class Dogfight final : public keychain::Game {
     float dot(Vec b) const { return x*b.x+y*b.y+z*b.z; }
     float lengthSquared() const { return dot(*this); }
   };
+  // Imagine three arrows fixed to the plane. Yaw swings the nose left
+  // or right, pitch lifts or lowers it, and bank rotates the other two
+  // arrows around it. Their lengths stay 1 and they meet at right angles.
   struct Basis {
     Vec right,up,nose;
     Basis(float yaw,float pitch,float bank) {
@@ -33,6 +36,9 @@ class Dogfight final : public keychain::Game {
       right=wing*c-normal*s;
       up=normal*c+wing*s;
     }
+    // A dot product with a unit arrow measures distance along it.
+    // For example, local(p).z tells us how far ahead p lies. To go
+    // back, world() adds the three arrows scaled by those distances.
     Vec local(Vec p) const { return {p.dot(right),p.dot(up),p.dot(nose)}; }
     Vec world(float x,float y,float z) const { return right*x+up*y+nose*z; }
   };
@@ -50,6 +56,9 @@ class Dogfight final : public keychain::Game {
   uint32_t ticks=0,debt=0;
   int hull=3,kills=0,volley=0,kick=0,hit=0,damage=0,impact=0,spawn=0;
   float altitude=42,east=0,north=0,yaw=0,pitch=0,bank=0;
+  // These arrays cap the memory used in a busy fight. A life of zero
+  // marks a free slot. Bullets count down, while a live enemy counts
+  // up so its pilot can time the opening manoeuvre.
   Bandit foes[fleet]{};
   Tracer rounds[16]{},incoming[8]{};
   Burst fireballs[4]{};
@@ -125,8 +134,14 @@ class Dogfight final : public keychain::Game {
       a.escape=92;
       a.charge=0;
     }
+    // Estimate how many seconds a shot at 85 m/s will take to arrive.
+    // The player starts at our origin. Advance them by that much time,
+    // then subtract the enemy position to aim from the enemy's nose.
     const Vec target=playerSpeed*(distance/85)-a.pos;
     const float c=cosf(a.yaw),s=sinf(a.yaw);
+    // Measure the aim along the enemy's right and forward directions.
+    // A target directly behind can have almost zero sideways error.
+    // The sign of ahead tells us to keep turning in that case.
     const float cross=(target.x*c-target.z*s)/distance;
     const float ahead=(target.x*s+target.z*c)/distance;
     float wheel=ahead<0 ? (cross<0?-1.f:1.f) : bound(cross*2.5f,-1,1);
@@ -160,18 +175,26 @@ class Dogfight final : public keychain::Game {
       }
     } else if (!a.cooldown && !a.escape && distance<120 && distance>30 &&
                target.dot(nose)>.985f*sqrtf(target.lengthSquared())) a.charge=18;
+    // All positions here are relative to the player. If both planes
+    // fly north at 20 m/s their separation should stay exactly the same.
     a.pos=a.pos+(a.velocity-playerSpeed)*dt;
   }
 
   // Swept sphere in the target's moving frame, so a fast tracer cannot
   // tunnel through the wing between two fixed physics steps.
   static bool crosses(Vec end,Vec delta,float radius) {
+    // Trace the step backwards from end to end - delta. The dot product
+    // finds the closest point to the target centre. Clamp to this step
+    // so a hit on a future extension of the line cannot count early.
+    // The tiny denominator offset also handles zero relative motion.
     const float t=bound(end.dot(delta)/(delta.lengthSquared()+.00001f),0,1);
     return (end-delta*t).lengthSquared()<=radius*radius;
   }
 
   void shoot(Vec nose,const Frame& f) {
     if (!volley) return;
+    // One tap sets volley to 9. Fire on 9, 5 and 1, spacing the three
+    // shots four physics ticks (80 ms) apart even on a slow display.
     if (volley%4==1) {
       for (auto& p:rounds) if (!p.life) {
         p={nose*3,nose*186,55};
@@ -189,6 +212,9 @@ class Dogfight final : public keychain::Game {
     if (hit) --hit;
     if (kick) --kick;
     // Bank produces heading rate. Pulling back raises the nose.
+    // Ease 19% of the way to the requested bank each tick. Holding a
+    // tilt keeps changing yaw. Levelling the device stops the turn while
+    // preserving the new heading.
     bank+=(axis(f.gravityX)*.93f-bank)*.19f;
     yaw=wrap(yaw+bank*.037f);
     pitch=bound(pitch-axis(f.gravityY)*.018f,-.65f,.65f);
@@ -214,6 +240,9 @@ class Dogfight final : public keychain::Game {
     for (auto& p:rounds) if (p.life) {
       --p.life;
       p.pos=p.pos+(p.velocity-playerSpeed)*dt;
+      // Subtracting the enemy position gives the shot's offset from
+      // that enemy. Both positions moved with the player, so the player
+      // velocity cancels when we compute the relative step.
       for (auto& a:foes) if (a.life && crosses(p.pos-a.pos,(p.velocity-a.velocity)*dt,4.7f)) {
         p.life=0;
         fireballs[kills%4]={a.pos,a.velocity,33};
@@ -239,9 +268,14 @@ class Dogfight final : public keychain::Game {
   // Render in camera coordinates. Positive pitch lifts the horizon's
   // screen Y. Banking right tilts the landscape counterclockwise.
   static Point project(Vec v) {
+    // Perspective makes a wing twice as far away half as wide.
+    // 76 is the focal length in pixels. Subtract vertical displacement
+    // because a higher world point belongs on a smaller screen row.
     const float zoom=76.f/v.z;
     return {int(64.5f+v.x*zoom),int(54.5f-v.y*zoom)};
   }
+  // After local() rotates the scene, put the eye 5.6 m above and
+  // 13 m behind the player. The plane's centre now has positive depth.
   static Vec camera(Vec p) { return {p.x,p.y-5.6f,p.z+13.f}; }
 
   // Screen clipping bounds work for scenery passing close to the camera.
@@ -268,6 +302,9 @@ class Dogfight final : public keychain::Game {
     }
   }
   static void segment(Screen& s,Vec a,Vec b) {
+    // Only project the part of the line at least 6 m in front of the
+    // eye. If it crosses that plane, interpolate a new endpoint at z=6.
+    // This keeps scenery from flipping across the screen as we pass it.
     if(a.z<6 && b.z<6) return;
     if(a.z<6) a=a+(b-a)*((6-a.z)/(b.z-a.z));
     if(b.z<6) b=b+(a-b)*((6-b.z)/(a.z-b.z));
@@ -303,6 +340,8 @@ class Dogfight final : public keychain::Game {
     // Tiled farmland and a dashed runway on the moving ground plane.
     const int col=int(east/32),row=int(north/32);
     const Vec stepX=cam.local({32,0,0}),stepZ=cam.local({0,0,32});
+    // Start one row in camera space, then add stepX for each cell.
+    // Rotating the spacing vector once saves rotating every tile centre.
     for(int j=row-6;j<=row+6;++j) {
       Vec cell=camera(cam.local({float((col-6)*32)-east,-altitude,float(j*32)-north}));
       for(int i=col-6;i<=col+6;++i,cell=cell+stepX) {
@@ -347,6 +386,9 @@ class Dogfight final : public keychain::Game {
     if(origin.z<8) return;
     const Point focus=project(origin);
     if(!ours && (focus.x<-28 || focus.x>156 || focus.y<-28 || focus.y>156)) return;
+    // Turn the three body arrows into camera directions once. Every
+    // call to at() can then place a part by its distance along each
+    // arrow. For example, at(0,0,3) is 3 m ahead of this plane's centre.
     const Vec wing=cam.local(body.right),up=cam.local(body.up),nose=cam.local(body.nose);
     auto at=[&](float x,float y,float z) {
       return project(origin+wing*x+up*y+nose*z);
@@ -457,6 +499,8 @@ class Dogfight final : public keychain::Game {
     const float size=fabsf(x)+fabsf(y);
     if(size<.01f) return;
     x/=size; y/=size;
+    // Extend a ray toward the enemy. The smaller scale reaches a side
+    // or a top/bottom edge first and keeps the arrow inside the display.
     const float k=fminf(56/(fabsf(x)+.001f),(y<0?42:58)/(fabsf(y)+.001f));
     int u=64+int(k*x),v=60+int(k*y);
     // Follow the perimeter around the radar and the case corners.
@@ -489,6 +533,8 @@ class Dogfight final : public keychain::Game {
     line(s,{104,22},{106,18});
     line(s,{106,18},{108,22});
     for(auto& a:foes) if(a.life) {
+      // Use yaw alone for this overhead view. Banking the plane then
+      // leaves the radar level, with straight ahead at the top.
       const auto q=contact(level.local(a.pos));
       pixel::fill(s,q.x-1,q.y-1,3,3);
       const int sign=a.pos.y>5 ? -1 : a.pos.y<-5 ? 1 : 0;
@@ -549,6 +595,8 @@ class Dogfight final : public keychain::Game {
   }
 
   void fly(Screen& s) const {
+    // Follow less than half of the roll with the camera. This lets us
+    // see both the wing tilt against the screen and the horizon turning.
     const Basis cam(yaw,pitch,bank*.47f);
     terrain(s,cam);
     for(auto& a:foes) if(a.life) {
@@ -615,6 +663,10 @@ class Dogfight final : public keychain::Game {
       }
     } else {
       if(f.tapReleased && !impact) volley=9;
+      // The display can take a different time to draw each frame. Spend
+      // elapsed time in 20 ms steps and keep the remainder for next time.
+      // Starting with 47 ms gives two updates and 7 ms left. Limit catch-up
+      // after a stall, then draw just once after all the steps.
       debt+=f.deltaMs<160 ? f.deltaMs : 160;
       while(debt>=tickMs) {
         debt-=tickMs;

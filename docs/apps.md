@@ -99,6 +99,22 @@ class Sight final : public keychain::Game {
 
 **Try it.** Hold Thimble still, tap once and wait for the square to grow. Tilt toward a corner, then double-tap. The square should shrink around the same center. Open the menu and return to Sight without tilting. The square reappears because `f.redraw` bypasses the early return.
 
+## Follow a frame through a game
+
+Pick one visible action and trace it from `update()` to the pixels. A **tick** advances the game by a small slice of time. A **frame** shows the result. If a frame arrives late, a game can take several short ticks before drawing once.
+
+| Try this in [Thimble](https://alexfiel.com/Thimble/) | Follow the code |
+|---|---|
+| Hold a slight tilt in [Ink](../firmware/ESPKeychain/Ink.h). | Compare `move()` with Sight's `target()`. Ink adds a little distance every tick. Sight picks a position directly. Read the end of `update()` to see why lifting the pen leaves the page intact. |
+| Jump through a ledge in [Gino](../firmware/ESPKeychain/Gino.h). | Follow the feet in `step()` as they cross the ledge going up and coming down. Then find the camera offset in `playfield()`. Moving the camera changes where you draw a ledge while its collision tests stay in world coordinates. |
+| Fire in [Orbit](../firmware/ESPKeychain/Orbit.h) and [Swarm](../firmware/ESPKeychain/Swarm.h). | In Orbit, follow a laser slot from `shoot()` through `advanceLasers()`. In Swarm, follow `step()` into `fire()` and `missiles()` to see how automatic targeting works. |
+| Roll into a wall in [Labyrinth](../firmware/ESPKeychain/Labyrinth.h). | Follow `accelerate()`, `roll()` and `collide()`. Compare the component of velocity pointing into the wall with the component running along it. |
+| Pour sand, then double-tap for water in Flow. | [Sand](../firmware/ESPKeychain/Sand.h) checks whether a grain can enter another cell. [Liquid](../firmware/ESPKeychain/Liquid.h) uses nearby parcels to spread pressure and share velocity. Look for `freeCell()` and `neighbours()`. |
+| Stretch [Jelly](../firmware/ESPKeychain/Jelly.h) until it tears. | Compare `springs()` with `render()`. Nearby points exchange forces, then the display draws a smooth outline from their combined influence. |
+| Tilt across a scene in [Hunter](../firmware/ESPKeychain/Hunter.h). | Start in `project()` and compare the shift of two points at different depths. Find the same perspective divide in `cube()` in [Screen](../firmware/ESPKeychain/ScreenShow.h). |
+| Bank in [Dogfight](../firmware/ESPKeychain/Dogfight.h). | Follow a world point through `camera()` and `project()`. Watch which axis measures distance in front of the pilot and where the horizon gets its angle. |
+| Turn hard in [Racing](../firmware/ESPKeychain/Racing.h). | Trace `advance()` through the [physics step](../firmware/ESPKeychain/RacePhysics.h) into [tyre grip](../firmware/ESPKeychain/RaceDynamics.h). Then follow one triangle through the [renderer](../firmware/ESPKeychain/RaceRenderer.h) to see which car covers the other. |
+
 ## What the runtime gives you
 
 | Field or callback | Contract |

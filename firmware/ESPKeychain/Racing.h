@@ -2,6 +2,9 @@
 #include "RaceRenderer.h"
 #include <stdio.h>
 
+// To follow one frame, start at update() below. advance() feeds tilt
+// into Heat::step() in RacePhysics.h. RaceDynamics.h computes the motion,
+// then RaceRenderer.h draws the scene from the new car positions.
 class Racing final : public keychain::Game {
   friend struct RacingDriver; // Host test driver supplies tilt through update().
   using Screen=keychain::Screen;
@@ -21,6 +24,8 @@ class Racing final : public keychain::Game {
   uint8_t outline[4][36];
 
   static float input(float g) {
+    // Ignore the first 0.04 g of hand tremor. Map the next 0.34 g to the
+    // full range, then restore the sign for left/right or brake/throttle.
     const float amount=race::clamp((fabsf(g)-.04f)/.34f,0,1);
     return g<0?-amount:amount;
   }
@@ -48,6 +53,9 @@ class Racing final : public keychain::Game {
   void grid() {
     locked=false;
     heat.reset(course);
+    // The course stays fixed on the minimap. Cache its outline once
+    // in the OLED's byte layout so map() only has to copy it and add
+    // the four moving markers. Each byte holds eight vertical pixels.
     memset(outline,0,sizeof outline);
     for(auto& point:heat.track.points) {
       const int x=int(point.center.x/9+.5f),y=int(point.center.z/9+.5f);
@@ -118,12 +126,17 @@ class Racing final : public keychain::Game {
       }
       f.play(keychain::Cue::Go);
       view=View::Play;
+      // If this frame crossed GO, only its remaining milliseconds count
+      // toward driving. The countdown itself adds no distance or lap time.
       ms-=previous;
       repaint=true;
     }
     // A long stall counts against the race time. Limit physics catch-up
     // work so a single stall can't overload every following frame.
     if(ms>160) { heat.elapsed+=ms-160;ms=160; }
+    // Each tick advances the cars by 16 ms. Saving the leftover time
+    // keeps handling consistent across display rates. For example, a
+    // 35 ms frame with no previous debt runs two ticks and carries 3 ms.
     debt+=ms;
     const float wheel=input(f.gravityX);
     while(debt>=race::Heat::tick) {
@@ -327,6 +340,8 @@ class Racing final : public keychain::Game {
       confetti(s);
       return;
     }
+    // The track and cars share a 3D depth buffer. Draw the 2D map and
+    // instruments last so a passing car can never cover them.
     renderer.draw(s,heat);
     hud(s);
   }
@@ -374,6 +389,8 @@ class Racing final : public keychain::Game {
       repaint=true;
     } else if(view==View::Play || view==View::Countdown)advance(f,motor);
     engine(f,motor);
+    // A paused race can keep the last picture. The launcher requests
+    // a fresh one after its own menu has borrowed the same screen.
     if(repaint || f.redraw)draw(s);
     repaint=false;
   }

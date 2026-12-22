@@ -9,6 +9,9 @@ namespace race {
 // dark side of a car masks a white kerb, regardless of drawing order.
 class Renderer {
   using Screen=keychain::Screen;
+  // View coordinates are metres right, down and forward from the eye.
+  // After projection, Point holds a pixel column, a row and a depth
+  // score. A larger score means the surface is closer.
   struct View {
     float x,y,z;
     View operator+(View b) const { return {x+b.x,y+b.y,z+b.z}; }
@@ -29,16 +32,27 @@ class Renderer {
     const float down=along*sp-height*cp;
     return {across*cb+down*sb,down*cb-across*sb,along*cp+height*sp};
   }
+  // A position needs both translation and rotation. A direction like
+  // the car's right axis only needs basis(), since moving the eye
+  // cannot change which way the car faces.
   View camera(Vec p,float height) const { return basis(p-eye,height-elevation); }
   Point project(View v) const {
+    // Double the distance and a car spans half as many pixels. We also
+    // save a scaled 1/z because it changes linearly across a flat face
+    // on screen. That makes depth testing cheap between its corners.
     const float inv=1/v.z;
     return {int(64.5f-49*sb+v.x*(focal*inv)),int(horizon+.5f+v.y*(focal*inv)),int(64000*inv)};
   }
   static View clip(View a,View b) {
+    // Interpolate the point where this edge crosses the near plane.
+    // Cutting the edge before dividing by z keeps a road panel that
+    // extends behind the eye from flipping over the whole screen.
     const float t=(nearPlane-a.z)/(b.z-a.z);
     return {a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t,nearPlane};
   }
   void put(int x,int y,int z,bool ink) {
+    // The top rows belong to the instruments. Indexing from top saves
+    // their depth storage. Zero means nothing has drawn here yet.
     auto& old=depth[y-top][x];
     if(z<old)return;
     old=uint16_t(z);
@@ -47,6 +61,9 @@ class Renderer {
   // Scanline interpolation of reciprocal depth, with eight fractional
   // bits for the inner loop. Keep offscreen work bounded near the camera.
   void triangle(Point a,Point b,Point c,bool ink,int bias) {
+    // Sort the corners from top to bottom. Each row crosses the long
+    // edge a-c and one short edge. At b the short edge switches from
+    // a-b to b-c. Fill the pixels between those two crossings.
     if(a.y>b.y) { const Point t=a;a=b;b=t; }
     if(b.y>c.y) { const Point t=b;b=c;c=t; }
     if(a.y>b.y) { const Point t=a;a=b;b=t; }
@@ -113,9 +130,15 @@ class Renderer {
   };
   Point projected[Model::capacity];
   void model(const Model& mesh,View origin,View right,View up,View front) {
+    // The three rows turn a model vertex into a camera position.
+    // Each combines the model's origin with its right, up and forward
+    // axes. Cache the resulting pixel once for every face that uses it.
     const Row across(origin.x,right.x,up.x,front.x);
     const Row down(origin.y,right.y,up.y,front.y);
     const Row along(origin.z,right.z,up.z,front.z);
+    // For this integer projection, 1 metre is 2000 half-millimetres.
+    // Multiplying the usual 64000 by 2000 gives the same depth score
+    // as project(), so cars and road markings can hide one another.
     const int center=int((64.5f-49*sb)*64);
     for(int i=0;i<mesh.points;++i) {
       const auto v=mesh.vertices[i];
@@ -141,6 +164,9 @@ class Renderer {
     if(!player && (car.finished || pos.z<6.8f || pos.z>75 || fabsf(pos.x)>.8f*pos.z+3))return;
     const float slope=car.road.grade*car.heading.dot(track.at(car.road.index).forward);
     const float inv=1/sqrtf(1+slope*slope);
+    // Align the forward and up axes with the slope. Then rotate the
+    // up and right axes around the nose by the simulated roll angle.
+    // The mesh stays the same through a turn or even a rollover.
     const View f=basis(car.heading*inv,slope*inv);
     const View u=basis(car.heading*(-slope*inv),inv);
     const View r=basis(car.heading.right(),0);
@@ -232,6 +258,9 @@ class Renderer {
   }
   void road(const Track& track,int index) {
     const View up=basis({},1);
+    // Imagine a strip of ribbon. Each section spans the track from
+    // left to right. Join consecutive sections to make the road, then
+    // reuse those same offsets to place kerbs and rails on its edges.
     Section a=section(track.at(index-23));
     for(int n=index-23;n<index+23;++n) {
       const Section b=section(track.at(n+1));
@@ -240,6 +269,8 @@ class Renderer {
       if(start.center.z< -6 || start.center.z>90 ||
          fabsf(start.center.x)>.85f*start.center.z+17)continue;
       const int j=(n+Track::count)%Track::count;
+      // Draw the dark road first. A small positive depth bias on the
+      // painted lines keeps rounding from burying them in the asphalt.
       panel(start.at(-rail),start.at(rail),b.at(rail),b.at(-rail),false);
       if(j%2==0)line(start.center,b.center,true,80);
       if(j==0) {

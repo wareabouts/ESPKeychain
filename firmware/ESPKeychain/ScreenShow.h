@@ -14,6 +14,8 @@ class ScreenShow final : public keychain::Game {
   bool fresh=true, locked=false;
   uint32_t elapsed=0;
 
+  // Each effect draws from its own (0, 0). Clip before adding the tile
+  // offset so a spark at the edge of one preview cannot spill into the next.
   struct Canvas {
     Screen& s;
     int left,top,w,h;
@@ -35,6 +37,8 @@ class ScreenShow final : public keychain::Game {
     static constexpr uint8_t quarter[]={
       0,3,6,9,12,16,19,22,25,28,31,34,37,40,43,46,49,51,54,57,60,63,65,68,71,73,76,78,81,83,85,88,90,92,94,96,98,100,102,104,106,107,109,111,112,113,115,116,117,118,120,121,122,122,123,124,125,125,126,126,126,127,127,127,127
     };
+    // Mirror the first quarter to trace the entire positive half of the wave.
+    // Bit 7 flips its sign for the second half. Adding 64 gives a cosine.
     const int i=unsigned(phase)&127;
     const int v=quarter[i<=64 ? i : 128-i];
     return (unsigned(phase)&128) ? -v : v;
@@ -69,11 +73,15 @@ class ScreenShow final : public keychain::Game {
     }
     for (int row=0;row<c.h;++row) {
       const int y=64+(row-c.h/2)*step;
+      // Distance squared is dx*dx + dy*dy. Every pixel on this row shares
+      // the same vertical distance to each moving source, so do that part once.
       for (int i=0;i<7;++i) dy[i]=square(y-cy[i]);
       const int a=wave(4*y-2*t);
       const int warp=wave(2*y+2*t)/2;
       for (int col=0;col<c.w;++col) {
         const int x=64+(col-c.w/2)*step;
+        // One OLED pixel can only be on or off. Repeat a 4 by 4 grid of
+        // thresholds so a stronger field lights more dots and looks brighter.
         const int d=bayer[(row&3)*4+(col&3)];
         bool light;
         if (effect==Plasma) {
@@ -83,6 +91,8 @@ class ScreenShow final : public keychain::Game {
         } else if (effect==Waves) {
           const int p=field.radius[(dy[0]+square(x-cx[0]))>>4];
           const int q=field.radius[(dy[1]+square(x-cx[1]))>>4];
+          // Sample two ripples by distance from their centers. Where two
+          // crests meet the sum brightens. A trough can cancel a crest.
           const int v=wave(6*p-8*t)+wave(6*q-8*t);
           light=v>72+d*7 || v<-224;
         } else {
@@ -124,6 +134,8 @@ class ScreenShow final : public keychain::Game {
   }
 
   struct Point { int x,y,z; };
+  // Bresenham's line algorithm carries the rounding error to the next
+  // pixel. A weight of zero skips two of every five steps for a dashed edge.
   static void edge(Canvas c,Point a,Point b,int weight) {
     int dx=magnitude(b.x-a.x),dy=-magnitude(b.y-a.y);
     int err=dx+dy,step=0;
@@ -144,13 +156,21 @@ class ScreenShow final : public keychain::Game {
     const int sa=wave(2*t+31),ca=wave(2*t+95),sb=wave(3*t+15),cb=wave(3*t+79);
     Point v[8];
     for (int i=0;i<8;++i) {
+      // Three bits choose the signs of x, y and z. Counting from 0 to 7
+      // visits all eight corners without storing a separate model.
       const int x=i&1 ? 1 : -1,y=i&2 ? 1 : -1,z=i&4 ? 1 : -1;
+      // Rotate in the horizontal plane first, then tip the result up or down.
+      // The wave table uses 128 units per unit length, hence the rescaling.
       const int u=ca*x+sa*z,w=ca*z-sa*x;
       const int up=y*cb-w*sb/128,depth=y*sb+w*cb/128;
+      // Perspective shrinks distant points by dividing by camera distance.
+      // 740 keeps even the nearest corner in front of the camera.
       const int scale=740+depth;
       v[i]={c.w/2+u*c.h*3/(scale*2),c.h/2+up*c.h*3/(scale*2),depth};
     }
     for (int i=0;i<8;++i) {
+      // Flip one set bit to find a neighbor along one axis. Only the
+      // higher numbered endpoint draws each edge. Dash the distant ones.
       for (int bit=1;bit<8;bit*=2) if (i&bit) {
         const Point other=v[i^bit];
         edge(c,v[i],other,v[i].z+other.z>96 ? 0 : c.h==128 ? 2 : 1);
@@ -182,6 +202,9 @@ class ScreenShow final : public keychain::Game {
         const int trail=age<17 ? 5 : age<30 ? 3 : 1;
         Point head{};
         for (int j=0;j<trail && j<=age;++j) {
+          // Rewind the same flight by j ticks to draw a tail without saving
+          // old frames. The radius grows more slowly over time while the
+          // a*a term pulls the spark down faster each tick.
           const int a=age-j;
           const int r=(84-a)*a*speed*c.h/65536;
           const int dx=wave(angle)*r/128,dy=wave(angle+64)*r/128;
@@ -262,6 +285,8 @@ class ScreenShow final : public keychain::Game {
     if (mode==Gallery) {
       if (fresh || f.redraw) locked=false;
       if (!locked && aim.follow(f,fresh || f.redraw)) paint=true;
+      // Freeze the highlighted tile on button down. Tiny wrist movements
+      // while waiting for a confirmed tap should leave that choice alone.
       if (f.pressed) locked=paint=true;
     }
     fresh=false;

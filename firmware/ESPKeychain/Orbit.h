@@ -4,6 +4,9 @@
 
 // Eight formations descend toward the dotted line. A diving scout is
 // worth twice its usual score, but can ram the pilot on the way through.
+// Start in update() at the bottom. Each tap can launch a laser. step()
+// moves the ships and resolves hits. draw() turns the resulting positions
+// into pixels once, even if several steps ran since the last display update.
 class Orbit final : public keychain::Game {
   using Screen = keychain::Screen;
   struct Point { int x, y; };
@@ -22,6 +25,8 @@ class Orbit final : public keychain::Game {
 
   static int clamp(int n, int a, int b) { return n < a ? a : n > b ? b : n; }
   static int mag(int n) { return n < 0 ? -n : n; }
+  // Each enemy keeps its formation index for the whole wave. Bit i becomes
+  // 1 when that enemy dies, so surviving ships never change columns.
   bool alive(int i) const { return !(cleared & (1<<i)); }
   int seconds() const { return ((limit-tick)*tickMs+999)/1000; }
 
@@ -37,6 +42,8 @@ class Orbit final : public keychain::Game {
     for (auto& p : shots) p = {};
   }
 
+  // Drawing and collision checks both call this function with the same tick.
+  // The entire formation fits in a clock and a few numbers for the diver.
   Point position(int i) const {
     if (i == diver && diveAge >= warning) {
       // Fix the destination once at launch so a quick sidestep always works.
@@ -45,6 +52,9 @@ class Orbit final : public keychain::Game {
       return {diveX + (intercept-diveX)*t/duration,
               diveY + (pilotY-diveY)*t/duration};
     }
+    // Fold a repeating ramp into a triangle wave, from -11 to +11 and back.
+    // For ship 7, 7 % 5 gives column 2 and 7 / 5 gives the second row.
+    // The rows sway in opposite directions while the clock lowers both.
     const int phase = tick*(3+wave)/8;
     const int sway = 11-mag((phase+11)%44-22);
     const int x = 24+20*(i%5)+(i<5 ? sway : -sway);
@@ -61,6 +71,8 @@ class Orbit final : public keychain::Game {
 
   int choose(int seed) const {
     for (int j=0; j<fleetSize; ++j) {
+      // A stride of 3 visits every slot in a fleet of 10 before it repeats.
+      // That lets a shot pick a different survivor if the first choice is gone.
       const int i = (seed+3*j)%fleetSize;
       if (alive(i) && i!=diver) return i;
     }
@@ -104,6 +116,8 @@ class Orbit final : public keychain::Game {
     }
     for (auto& shot : shots) {
       if (!shot.y) continue;
+      // A step of 4 here is half a pixel. Keep the fractions between ticks
+      // and divide by 8 when comparing against the pilot's pixel position.
       shot.x += shot.dx;
       shot.y += 4+wave/2;
       if (mag(shot.y/8-pilotY)<=5 && mag(shot.x/8-shipX)<=5) {
@@ -114,6 +128,8 @@ class Orbit final : public keychain::Game {
     }
   }
 
+  // The lasers live in ten reusable slots. They stay below the score strip
+  // until they expire, so y == 0 can safely mean an empty slot.
   bool shoot() {
     for (auto& p : lasers) {
       if (!p.y) {
@@ -135,6 +151,8 @@ class Orbit final : public keychain::Game {
       for (int i=fleetSize-1; i>=0; --i) {
         if (!alive(i)) continue;
         const Point target = position(i);
+        // Test a small square around the enemy center. A laser can score
+        // once, so consume it and stop checking ships at the first hit.
         if (mag(p.y-target.y)>5 || mag(p.x-target.x)>5) continue;
         p.y = 0;
         ++kills;
@@ -163,10 +181,14 @@ class Orbit final : public keychain::Game {
     ++tick;
     if (shield) --shield;
     if (sparks) --sparks;
+    // Tilt picks a destination. Approach it by up to five pixels per tick
+    // so a sudden tilt still sends the pilot through the intervening space.
     shipX += clamp(aim-shipX,-5,5);
     attack();
     advanceLasers();
     if (!lives) return;
+    // For ten ships, this builds a mask with all ten low bits set.
+    // Checking it before the timeout lets a last-tick hit win the wave.
     if (cleared == (1<<fleetSize)-1) {
       bonus = seconds()*10;
       points += bonus;
@@ -176,6 +198,8 @@ class Orbit final : public keychain::Game {
   }
 
   // Rows run top to bottom. Center pixel in bit 5.
+  // Read the low eleven bits from left to right. For example, 0x020
+  // lights one pixel in the middle and 0x7ff lights the full row.
   static void sprite(Screen& s, int x, int y, const uint16_t* rows, int height) {
     for (int j=0; j<height; ++j)
       for (int i=0; i<11; ++i)
@@ -244,6 +268,9 @@ class Orbit final : public keychain::Game {
     static constexpr int kick[]={4,4,-4,-4,3,3,-2,-2,2,2,-1,-1,0,0,0,0,0};
     const int age=95-shield;
     if (age>=17) return;
+    // Each byte stores eight pixels stacked vertically. Shifting 128
+    // bytes sideways moves a whole strip. Start below the top 16 pixels
+    // and use memmove because the source and destination overlap.
     for (int page=2;page<16;++page) {
       int dx=kick[age];
       if ((page+age*3)%5==0) dx+=(page&1 ? -1 : 1)*(9-age/2);
@@ -338,12 +365,17 @@ class Orbit final : public keychain::Game {
     const bool fired = lives && f.tapReleased && shoot();
     const int priorLives = lives, priorKills = kills;
     const int aim = clamp(64+int(f.gravityX*132),9,118);
+    // Save leftover milliseconds in debt. For example, 35 ms buys two
+    // 16 ms steps and leaves 3 ms for next time. Cap each incoming delay
+    // so a stall cannot make us replay a long stretch in a single update.
     debt += int(f.deltaMs < 160 ? f.deltaMs : 160);
     if (debt<tickMs && !f.redraw && !f.tapReleased) return;
     while (debt >= tickMs && view==View::Play) {
       debt -= tickMs;
       step(aim);
     }
+    // The piezo plays one cue at a time. Compare totals with the start
+    // of this frame and let the most important event take priority.
     if (view==View::Result || view==View::Clear)
       f.play(view==View::Clear || won ? keychain::Cue::Finish : keychain::Cue::Fall);
     else if (lives < priorLives) f.play(keychain::Cue::Bump);

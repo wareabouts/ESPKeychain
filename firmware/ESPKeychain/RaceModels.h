@@ -17,6 +17,9 @@ struct Model {
   uint8_t points=0, count=0;
 
   constexpr static int16_t mm(float v) { return int16_t(v*1000+(v>=0?.5f:-.5f)); }
+  // Two neighbouring panels often name the same corner. Round to
+  // millimetres before looking it up so tiny differences in floating
+  // point calculations still give them the same vertex number.
   constexpr uint8_t index(Vertex v) {
     const Local p{mm(v.x),mm(v.y),mm(v.z)};
     for(uint8_t i=0;i<points;++i) {
@@ -45,6 +48,9 @@ constexpr Model sceneryModel(unsigned id,int variant) {
   return m;
 }
 
+// RaceCar.h describes the shapes in metres. The compiler builds
+// each variant here. During a race, switching the brake lights only
+// takes a different lookup in the second dimension.
 inline constexpr Model vehicles[][2]={{carModel(false,false),carModel(false,true)},
                                      {carModel(true,false),carModel(true,true)}};
 inline constexpr Model scenery[][2]={{sceneryModel(0,0),sceneryModel(0,1)},

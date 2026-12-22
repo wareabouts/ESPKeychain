@@ -34,6 +34,9 @@ struct Car {
   float longitudinal,cornering,skid,roadNoise; // Loaded tyre gravel fraction, negative in the air.
   int impacts,stranded;
   bool finished,braking;
+  // Heading is a unit arrow along the nose. Project world velocity
+  // onto that arrow and its perpendicular to separate forward and
+  // sideways motion. In a drift the nose and velocity point apart.
   float speed() const { return velocity.dot(heading); }
   float sideways() const { return velocity.dot(heading.right()); }
   bool tipped() const { return fabsf(roll)>1.1f; }
@@ -56,6 +59,10 @@ inline float soil(float offset) {
 inline Wheel suspension(const Car& c,float side,float co,float si,float across) {
   // The springs carry the car at rest with 4 cm of compression.
   constexpr float radius=Car::cg+.04f, stiffness=gravity/.08f;
+  // Rotate the wheel around the centre of mass by the current roll.
+  // Travel measures how far the fully extended tyre would poke through
+  // the road. The spring pushes up by that compression times stiffness.
+  // The damper resists the wheel's vertical speed to settle each bounce.
   const float x=side*co+radius*si,y=side*si-radius*co;
   const float travel=-(c.height+y), speed=c.verticalSpeed+x*c.rollRate;
   const float load=travel>0?fmaxf(0,stiffness*travel-11*speed):0;
@@ -66,6 +73,9 @@ struct Tyre { float forward,side,skid; };
 inline Tyre axle(float along,float lateral,float steering,float load,float gravel,
                  float drive,float brake,float dt) {
   if(load<=0)return {};
+  // Rotate velocity into the steered wheel's frame. The wheel rolls
+  // along its tread but tries to resist sideways motion (scrub). The
+  // 5 m/s floor keeps tiny sideways speeds from dominating near a stop.
   const float co=1/sqrtf(1+steering*steering),si=steering*co;
   const float speed=along*co+lateral*si;
   const float scrub=lateral*co-along*si;
@@ -79,6 +89,9 @@ inline Tyre axle(float along,float lateral,float steering,float load,float grave
   // only a backwards force on a steered wheel and produce opposite yaw.
   const float thrust=drive-braking;
   const float side=-slip*load*12;
+  // Think of grip as the radius of a circle. If the requested force
+  // falls outside, shrink it to the rim. Hard acceleration now leaves
+  // less grip to turn and a car can slide wide under power.
   const float demand2=thrust*thrust+side*side;
   const float scale=demand2>grip*grip?grip/sqrtf(demand2):1;
   const float skid=clamp((fabsf(scrub)-1.6f)*.25f,0,1)*clamp(fabsf(slip)*6,0,1);
@@ -131,6 +144,9 @@ inline void integrate(Car& c,Vec tangent,float wheel,float pedal,float dt,Partic
   const float co=cosf(c.roll),si=sinf(c.roll);
   const Wheel left=suspension(c,-Car::halfTrack,co,si,alignment);
   const Wheel right=suspension(c,Car::halfTrack,co,si,alignment);
+  // Use left and right contacts to work out how the body leans.
+  // Their combined support sets how much grip the front and rear
+  // axles share. A car in the air gets no steering force.
   const float load=left.load+right.load;
   const float airSpeed=speed*speed;
   Forces force{0,0,-gravity-.010f*airSpeed*co*co,0,left.x*left.load+right.x*right.load};
@@ -147,6 +163,9 @@ inline void integrate(Car& c,Vec tangent,float wheel,float pedal,float dt,Partic
     const float brake=fmaxf(0,-pedal)*23;
     const float steer=c.steer*(.49f/(1+.0016f*airSpeed));
     const float offset=(left.y*left.load+right.y*right.load)/load;
+    // Turning moves the nose sideways one way and the tail the other.
+    // Angular speed times distance from the centre gives the extra
+    // sideways speed that each axle sees.
     const float contact=lateral-offset*c.rollRate;
     const float spin=Car::axle*c.yawRate;
     const auto front=axle(speed,contact+spin,steer,load*(.5f-transfer),gravel,
@@ -156,6 +175,9 @@ inline void integrate(Car& c,Vec tangent,float wheel,float pedal,float dt,Partic
     const float resistance=load*(.04f+.12f*gravel)+gravel*.010f*airSpeed;
     force.along=front.forward+rear.forward;
     force.along-=clamp(speed/dt+force.along,-resistance,resistance);
+    // Both sideways forces move the car. Their difference turns it
+    // because they act on opposite ends. Their sum also rolls the body
+    // because the road pushes below the centre of mass.
     force.side=front.side+rear.side;
     force.yaw=(front.side-rear.side)*Car::axle;
     force.roll-=offset*force.side;
@@ -184,10 +206,15 @@ inline void integrate(Car& c,Vec tangent,float wheel,float pedal,float dt,Partic
   c.longitudinal+=(force.along-c.longitudinal)*.18f;
   c.cornering+=(force.side-c.cornering)*.12f;
   const float drag=.003f*c.velocity.length();
+  // Turn the forward and sideways forces back into map directions
+  // before updating the velocity. Heat::drive() uses that new velocity
+  // to move the car and resolve contact with the rails.
   const Vec accel=c.heading*force.along+c.heading.right()*force.side
                   -c.velocity*drag-tangent*(gravity*c.road.grade);
   c.velocity=c.velocity+accel*dt;
   c.yawRate+=dt*(force.yaw/Car::yawInertia-.68f*c.yawRate);
+  // For a small turn, move the nose a little along its right arrow.
+  // Normalising keeps repeated turns from lengthening the heading.
   c.heading=(c.heading+c.heading.right()*(dt*c.yawRate)).unit();
   c.verticalSpeed+=dt*force.up;
   c.height+=dt*c.verticalSpeed;
